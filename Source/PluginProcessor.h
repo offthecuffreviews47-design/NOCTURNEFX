@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <array>
+#include <cstdint>
 #include <vector>
 
 class NOCTURNEFXAudioProcessor final : public juce::AudioProcessor
