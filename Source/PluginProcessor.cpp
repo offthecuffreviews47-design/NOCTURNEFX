@@ -20,6 +20,10 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     delayTime = parameters.getRawParameterValue ("delayTime");
     delayFeedback = parameters.getRawParameterValue ("delayFeedback");
     delayMix = parameters.getRawParameterValue ("delayMix");
+    tapeSaturation = parameters.getRawParameterValue ("tapeSaturation");
+    tapeWow = parameters.getRawParameterValue ("tapeWow");
+    tapeFlutter = parameters.getRawParameterValue ("tapeFlutter");
+    tapePingPong = parameters.getRawParameterValue ("tapePingPong");
     reverbSize = parameters.getRawParameterValue ("reverbSize");
     reverbDamping = parameters.getRawParameterValue ("reverbDamping");
     reverbMix = parameters.getRawParameterValue ("reverbMix");
@@ -39,6 +43,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("delayTime", "Delay Time", juce::NormalisableRange<float> (40.0f, 1200.0f, 1.0f), 380.0f));
     p.push_back (std::make_unique<Float> ("delayFeedback", "Delay Feedback", juce::NormalisableRange<float> (0.0f, 0.88f, 0.001f), 0.32f));
     p.push_back (std::make_unique<Float> ("delayMix", "Delay Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
+    p.push_back (std::make_unique<Float> ("tapeSaturation", "Tape Saturation", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.22f));
+    p.push_back (std::make_unique<Float> ("tapeWow", "Tape Wow", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.12f));
+    p.push_back (std::make_unique<Float> ("tapeFlutter", "Tape Flutter", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.06f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("tapePingPong", "Tape Ping Pong", false));
     p.push_back (std::make_unique<Float> ("reverbSize", "Reverb Size", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.78f));
     p.push_back (std::make_unique<Float> ("reverbDamping", "Reverb Damping", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.48f));
     p.push_back (std::make_unique<Float> ("reverbMix", "Reverb Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.34f));
@@ -76,6 +84,8 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : delayLines)
         line.assign (delayCapacity, 0.0f);
     delayWritePositions = { 0, 0 };
+    tapeWowPhase = 0.0;
+    tapeFlutterPhase = 0.0;
 }
 
 void NOCTURNEFXAudioProcessor::releaseResources()
@@ -121,24 +131,59 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     juce::dsp::ProcessContextReplacing<float> context (block);
     chorus.process (context);
 
-    const int delayLength = juce::jlimit (1, static_cast<int> (delayLines[0].size()) - 1,
-        static_cast<int> (currentSampleRate * (*delayTime) / 1000.0f));
+    const float baseDelaySamples = currentSampleRate * (*delayTime) / 1000.0f;
     const float feedback = *delayFeedback;
     const float wet = *delayMix;
+    const float saturation = *tapeSaturation;
+    const float wowDepth = *tapeWow * static_cast<float> (currentSampleRate * 0.012);
+    const float flutterDepth = *tapeFlutter * static_cast<float> (currentSampleRate * 0.002);
+    const bool pingPong = tapePingPong->load() > 0.5f;
+    const auto capacity = static_cast<int> (delayLines[0].size());
 
-    for (int ch = 0; ch < numChannels; ++ch)
+    for (int i = 0; i < numSamples; ++i)
     {
-        auto* data = buffer.getWritePointer (ch);
-        auto& line = delayLines[static_cast<size_t> (ch)];
-        int& writePos = delayWritePositions[static_cast<size_t> (ch)];
-        for (int i = 0; i < numSamples; ++i)
+        const float wow = std::sin (static_cast<float> (tapeWowPhase)) * wowDepth;
+        const float flutter = std::sin (static_cast<float> (tapeFlutterPhase)) * flutterDepth;
+        const float modulatedDelay = juce::jlimit (1.0f, static_cast<float> (capacity - 2),
+                                                   baseDelaySamples + wow + flutter);
+        tapeWowPhase += juce::MathConstants<double>::twoPi * 0.23 / currentSampleRate;
+        tapeFlutterPhase += juce::MathConstants<double>::twoPi * 6.1 / currentSampleRate;
+        if (tapeWowPhase > juce::MathConstants<double>::twoPi) tapeWowPhase -= juce::MathConstants<double>::twoPi;
+        if (tapeFlutterPhase > juce::MathConstants<double>::twoPi) tapeFlutterPhase -= juce::MathConstants<double>::twoPi;
+
+        std::array<float, 2> delayedSamples { 0.0f, 0.0f };
+        for (int ch = 0; ch < numChannels; ++ch)
         {
-            const int readPos = (writePos - delayLength + static_cast<int> (line.size())) % static_cast<int> (line.size());
-            const float delayed = line[static_cast<size_t> (readPos)];
-            const float dry = data[i];
-            line[static_cast<size_t> (writePos)] = dry + delayed * feedback;
-            data[i] = dry * (1.0f - wet) + delayed * wet;
-            writePos = (writePos + 1) % static_cast<int> (line.size());
+            const auto& line = delayLines[static_cast<size_t> (ch)];
+            const int writePos = delayWritePositions[static_cast<size_t> (ch)];
+            float readPosition = static_cast<float> (writePos) - modulatedDelay;
+            while (readPosition < 0.0f) readPosition += static_cast<float> (capacity);
+            const int indexA = static_cast<int> (readPosition) % capacity;
+            const int indexB = (indexA + 1) % capacity;
+            const float fraction = readPosition - std::floor (readPosition);
+            delayedSamples[static_cast<size_t> (ch)] =
+                line[static_cast<size_t> (indexA)] * (1.0f - fraction)
+                + line[static_cast<size_t> (indexB)] * fraction;
+        }
+
+        std::array<float, 2> drySamples { 0.0f, 0.0f };
+        for (int ch = 0; ch < numChannels; ++ch)
+            drySamples[static_cast<size_t> (ch)] = buffer.getReadPointer (ch)[i];
+
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const int sourceChannel = (pingPong && numChannels == 2) ? 1 - ch : ch;
+            const float delayed = delayedSamples[static_cast<size_t> (ch)];
+            const float feedbackSource = delayedSamples[static_cast<size_t> (sourceChannel)];
+            const float tapeLevel = 1.0f + saturation * 3.0f;
+            const float saturatedRepeat = std::tanh (feedbackSource * tapeLevel) / std::tanh (tapeLevel);
+            auto& line = delayLines[static_cast<size_t> (ch)];
+            int& writePos = delayWritePositions[static_cast<size_t> (ch)];
+            line[static_cast<size_t> (writePos)] =
+                drySamples[static_cast<size_t> (ch)] + saturatedRepeat * feedback;
+            buffer.getWritePointer (ch)[i] =
+                drySamples[static_cast<size_t> (ch)] * (1.0f - wet) + delayed * wet;
+            writePos = (writePos + 1) % capacity;
         }
     }
 
