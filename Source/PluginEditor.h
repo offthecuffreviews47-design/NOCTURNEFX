@@ -39,12 +39,12 @@ private:
     std::unique_ptr<juce::Drawable> panelTextureArtwork;
     std::unique_ptr<juce::Drawable> voiceTextureArtwork;
 
-    static constexpr int parameterCount = 27;
+    static constexpr int parameterCount = 31;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
-    std::array<std::unique_ptr<juce::ToggleButton>, 4> bypassButtons;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> bypassAttachments;
+    std::array<std::unique_ptr<juce::ToggleButton>, 5> bypassButtons;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 5> bypassAttachments;
     juce::ToggleButton pingPongButton { "PING-PONG" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
