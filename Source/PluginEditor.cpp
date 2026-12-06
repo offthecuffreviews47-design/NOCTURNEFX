@@ -65,6 +65,18 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.setGradientFill (face);
     g.fillEllipse (cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f);
 
+    // Raised inner bevel: a second machined rim and a soft upper-left specular arc.
+    g.setColour (juce::Colour::fromRGB (177, 164, 199).withAlpha (0.34f));
+    g.drawEllipse (cx - faceR + 1.2f, cy - faceR + 1.2f,
+                   faceR * 2.0f - 2.4f, faceR * 2.0f - 2.4f, 1.1f);
+    juce::Path glint;
+    glint.addCentredArc (cx - 1.0f, cy - 1.0f, faceR - 2.0f, faceR - 2.0f,
+                         juce::degreesToRadians (-42.0f),
+                         juce::degreesToRadians (205.0f),
+                         juce::degreesToRadians (278.0f), true);
+    g.setColour (juce::Colours::white.withAlpha (0.16f));
+    g.strokePath (glint, juce::PathStrokeType (2.2f));
+
     // Fine machined radial index marks.
     for (int i = 0; i <= 30; ++i)
     {
@@ -227,30 +239,66 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (violet.withAlpha (0.18f));
     g.drawHorizontalLine (97, 26.0f, 974.0f);
 
-    // Custom vector eclipse-and-waveform insignia. No raster logo or external assets.
+    // Original thorn-crescent insignia and gothic wordmark, drawn entirely in vectors.
     const float logoX = 69.0f, logoY = 57.0f;
-    g.setColour (juce::Colour::fromRGB (10, 10, 16));
-    g.fillEllipse (logoX - 28.0f, logoY - 28.0f, 56.0f, 56.0f);
-    g.setColour (violet.withAlpha (0.20f));
-    g.drawEllipse (logoX - 29.0f, logoY - 29.0f, 58.0f, 58.0f, 5.0f);
-    juce::Path crescent;
-    crescent.addCentredArc (logoX, logoY, 24.0f, 24.0f, 0.0f,
-                            juce::degreesToRadians (48.0f),
-                            juce::degreesToRadians (312.0f), true);
+    g.setColour (juce::Colour::fromRGB (8, 7, 13));
+    g.fillEllipse (logoX - 30.0f, logoY - 30.0f, 60.0f, 60.0f);
+    g.setColour (violet.withAlpha (0.24f));
+    g.drawEllipse (logoX - 31.0f, logoY - 31.0f, 62.0f, 62.0f, 4.0f);
+    juce::Path sigil;
+    sigil.startNewSubPath (logoX, logoY - 24.0f);
+    sigil.cubicTo (logoX - 21.0f, logoY - 8.0f, logoX - 18.0f, logoY + 15.0f, logoX, logoY + 24.0f);
+    sigil.cubicTo (logoX + 18.0f, logoY + 15.0f, logoX + 21.0f, logoY - 8.0f, logoX, logoY - 24.0f);
+    sigil.closeSubPath();
+    g.setColour (violet.withAlpha (0.18f));
+    g.fillPath (sigil);
+    g.setColour (juce::Colour::fromRGB (222, 202, 255));
+    g.strokePath (sigil, juce::PathStrokeType (1.8f));
+    juce::Path spine;
+    spine.startNewSubPath (logoX, logoY - 25.0f);
+    spine.lineTo (logoX - 3.0f, logoY - 7.0f);
+    spine.lineTo (logoX + 2.0f, logoY + 2.0f);
+    spine.lineTo (logoX - 2.0f, logoY + 24.0f);
     g.setColour (violet);
-    g.strokePath (crescent, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::rounded));
-    for (int i = 0; i < 9; ++i)
-    {
-        const float h = (i == 4 ? 21.0f : (i % 2 == 0 ? 9.0f : 14.0f));
-        g.setColour (violet.withAlpha (i == 4 ? 1.0f : 0.72f));
-        g.fillRoundedRectangle (logoX - 16.0f + i * 4.0f, logoY - h * 0.5f, 1.7f, h, 0.8f);
-    }
+    g.strokePath (spine, juce::PathStrokeType (2.0f));
+    for (int side : { -1, 1 })
+        for (int i = 0; i < 4; ++i)
+        {
+            const float yy = logoY - 15.0f + i * 10.0f;
+            juce::Path thorn;
+            thorn.startNewSubPath (logoX + side * 11.0f, yy);
+            thorn.lineTo (logoX + side * (22.0f + (i % 2) * 3.0f), yy - 7.0f);
+            thorn.lineTo (logoX + side * 17.0f, yy + 2.0f);
+            g.setColour (violet.withAlpha (0.88f));
+            g.strokePath (thorn, juce::PathStrokeType (1.4f));
+        }
+
+    // The wordmark uses a high-contrast gothic serif with hand-drawn thorn terminals.
+    g.setColour (juce::Colour::fromRGB (12, 9, 18));
+    g.setFont (juce::Font (juce::FontOptions ("Didot", 38.0f, juce::Font::bold)));
+    g.drawText ("NOCTURNE", 111, 20, 430, 53, juce::Justification::left);
+    g.setColour (juce::Colour::fromRGB (239, 228, 255));
+    g.drawText ("NOCTURNE", 109, 18, 430, 53, juce::Justification::left);
+    juce::Path crown;
+    crown.startNewSubPath (112.0f, 23.0f);
+    crown.lineTo (102.0f, 12.0f);
+    crown.lineTo (120.0f, 19.0f);
+    crown.lineTo (132.0f, 10.0f);
+    crown.lineTo (140.0f, 20.0f);
+    crown.lineTo (153.0f, 13.0f);
+    crown.lineTo (148.0f, 24.0f);
+    g.setColour (violet);
+    g.strokePath (crown, juce::PathStrokeType (1.5f));
+    juce::Path underline;
+    underline.startNewSubPath (112.0f, 73.0f);
+    underline.lineTo (365.0f, 73.0f);
+    underline.lineTo (379.0f, 67.0f);
+    underline.lineTo (371.0f, 77.0f);
+    g.setColour (violet.withAlpha (0.9f));
+    g.strokePath (underline, juce::PathStrokeType (1.5f));
     g.setColour (bright);
-    g.setFont (juce::Font (juce::FontOptions (28.0f, juce::Font::bold)));
-    g.drawText ("NOCTURNE FX", 111, 31, 355, 42, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.78f));
-    g.fillRoundedRectangle (113.0f, 76.0f, 265.0f, 2.0f, 1.0f);
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.drawText ("FX", 390, 52, 36, 22, juce::Justification::left);
 
     const std::array<juce::String, 4> titles { "01  /  PREAMP", "02  /  CHORUS",
                                                "03  /  ECHO", "04  /  SPACE" };
