@@ -218,9 +218,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("NOCTURNE FX", 111, 31, 355, 42, juce::Justification::left);
     g.setColour (violet.withAlpha (0.78f));
     g.fillRoundedRectangle (113.0f, 76.0f, 265.0f, 2.0f, 1.0f);
-    g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions (8.5f, juce::Font::bold)));
-    g.drawText ("DARK SIGNAL / MODULAR ATMOSPHERICS", 113, 80, 300, 12, juce::Justification::left);
 
     const std::array<juce::String, 4> titles { "01  /  PREAMP", "02  /  CHORUS",
                                                "03  /  ECHO", "04  /  SPACE" };
