@@ -30,6 +30,8 @@ juce_add_plugin(NOCTURNEFX
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
 
+juce_generate_juce_header(NOCTURNEFX)
+
 target_sources(NOCTURNEFX PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
