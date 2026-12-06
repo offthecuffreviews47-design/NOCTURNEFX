@@ -29,8 +29,18 @@ jobs:
         run: |
           mkdir -p artifacts
           find build -type d \( -name "*.vst3" -o -name "*.app" \) -print
-          find build -type d -name "*.vst3" -exec ditto {} artifacts/ \;
-          find build -type d -name "*.app" -exec ditto {} artifacts/ \;
+          find build -type d -name "*.vst3" -exec sh -c '
+            for bundle do
+              ditto "$bundle" "artifacts/$(basename "$bundle")"
+            done
+          ' sh {} +
+          find build -type d -name "*.app" -exec sh -c '
+            for bundle do
+              ditto "$bundle" "artifacts/$(basename "$bundle")"
+            done
+          ' sh {} +
+          echo "Packaged artifacts:"
+          find artifacts -maxdepth 2 -print
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
