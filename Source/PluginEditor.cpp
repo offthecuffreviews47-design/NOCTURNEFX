@@ -12,20 +12,22 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 15> parameterIDs {
+    constexpr std::array<const char*, 20> parameterIDs {
         "drive", "tone",
         "chorusRate", "chorusDepth", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
         "reverbSize", "reverbDamping", "reverbMix",
-        "output"
+        "output",
+        "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix"
     };
 
-    constexpr std::array<const char*, 15> parameterNames {
+    constexpr std::array<const char*, 20> parameterNames {
         "DRIVE", "TONE",
         "RATE", "DEPTH", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
         "SIZE", "DAMPING", "MIX",
-        "OUTPUT"
+        "OUTPUT",
+        "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX"
     };
 }
 
@@ -148,7 +150,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 68, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
-        slider.setNumDecimalPlacesToDisplay (i == 5 || i == 11 ? 0 : 2);
+        slider.setNumDecimalPlacesToDisplay (i == 5 || i == 11 || i == 15 ? 0 : 2);
         addAndMakeVisible (slider);
 
         labels[static_cast<size_t> (i)] = std::make_unique<juce::Label>();
@@ -196,7 +198,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 
     // Set the editor size only after all child controls exist. JUCE calls resized()
     // immediately from setSize(), so doing this earlier dereferences uncreated controls.
-    setSize (1000, 590);
+    setSize (1000, 760);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
@@ -288,23 +290,38 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Justification::centred);
     }
 
-    // Master output strip.
-    g.setColour (juce::Colour::fromRGB (24, 27, 28));
-    g.fillRoundedRectangle (24.0f, 477.0f, static_cast<float> (getWidth() - 48), 91.0f, 7.0f);
+    // Modular Voice panel.
+    g.setColour (panel);
+    g.fillRoundedRectangle (24.0f, 480.0f, static_cast<float> (getWidth() - 48), 170.0f, 7.0f);
     g.setColour (panelEdge);
-    g.drawRoundedRectangle (24.0f, 477.0f, static_cast<float> (getWidth() - 48), 91.0f, 7.0f, 1.0f);
+    g.drawRoundedRectangle (24.0f, 480.0f, static_cast<float> (getWidth() - 48), 170.0f, 7.0f, 1.0f);
     g.setColour (violet);
-    g.fillRoundedRectangle (39.0f, 493.0f, 3.0f, 56.0f, 1.5f);
+    g.fillRoundedRectangle (38.0f, 495.0f, 3.0f, 26.0f, 1.5f);
     g.setColour (bright);
-    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-    g.drawText ("MASTER OUTPUT", 53, 493, 170, 20, juce::Justification::left);
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    g.drawText ("05  /  MODULAR VOICE", 51, 493, 250, 24, juce::Justification::left);
     g.setColour (muted);
     g.setFont (juce::Font (juce::FontOptions (9.0f)));
-    g.drawText ("FINAL LEVEL", 53, 515, 150, 18, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.18f));
-    g.fillEllipse (getWidth() - 49.0f, 504.0f, 15.0f, 15.0f);
+    g.drawText ("DYNAMICS-DRIVEN OSCILLATOR  /  SUB HARMONIC TEXTURE",
+                51, 518, 420, 16, juce::Justification::left);
+
+    // Master output strip.
+    g.setColour (juce::Colour::fromRGB (24, 27, 28));
+    g.fillRoundedRectangle (24.0f, 665.0f, static_cast<float> (getWidth() - 48), 78.0f, 7.0f);
+    g.setColour (panelEdge);
+    g.drawRoundedRectangle (24.0f, 665.0f, static_cast<float> (getWidth() - 48), 78.0f, 7.0f, 1.0f);
     g.setColour (violet);
-    g.fillEllipse (getWidth() - 45.0f, 508.0f, 7.0f, 7.0f);
+    g.fillRoundedRectangle (39.0f, 679.0f, 3.0f, 48.0f, 1.5f);
+    g.setColour (bright);
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.drawText ("MASTER OUTPUT", 53, 679, 170, 20, juce::Justification::left);
+    g.setColour (muted);
+    g.setFont (juce::Font (juce::FontOptions (9.0f)));
+    g.drawText ("FINAL LEVEL", 53, 702, 150, 18, juce::Justification::left);
+    g.setColour (violet.withAlpha (0.18f));
+    g.fillEllipse (getWidth() - 49.0f, 694.0f, 15.0f, 15.0f);
+    g.setColour (violet);
+    g.fillEllipse (getWidth() - 45.0f, 698.0f, 7.0f, 7.0f);
 }
 
 void NOCTURNEFXAudioProcessorEditor::resized()
@@ -343,8 +360,18 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
 
     pingPongButton.setBounds (margin + 2 * (cardWidth + gap) + 12, top + 310, cardWidth - 24, 22);
-    labels[14]->setBounds (getWidth() - 185, 486, 82, 18);
-    sliders[14]->setBounds (getWidth() - 185, 500, 82, 66);
+    const int voiceLeft = 300;
+    const int voiceWidth = (getWidth() - voiceLeft - 48) / 5;
+    for (int i = 0; i < 5; ++i)
+    {
+        const int index = 15 + i;
+        const int centre = voiceLeft + i * voiceWidth + voiceWidth / 2;
+        labels[static_cast<size_t> (index)]->setBounds (centre - 43, 522, 86, 16);
+        sliders[static_cast<size_t> (index)]->setBounds (centre - 43, 536, 86, 106);
+    }
+
+    labels[14]->setBounds (getWidth() - 185, 674, 82, 18);
+    sliders[14]->setBounds (getWidth() - 185, 688, 82, 52);
     presetSelector.setBounds (590, 40, 230, 30);
     savePresetButton.setBounds (835, 40, 125, 30);
 }
