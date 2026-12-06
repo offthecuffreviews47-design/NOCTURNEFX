@@ -149,7 +149,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     reverbParameters.width = 1.0f;
     reverbParameters.freezeMode = 0.0f;
     reverb.setParameters (reverbParameters);
-    reverb.process (buffer.getArrayOfWritePointers(), numChannels, numSamples);
+    if (numChannels >= 2)
+        reverb.processStereo (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples);
+    else if (numChannels == 1)
+        reverb.processMono (buffer.getWritePointer (0), numSamples);
 
     buffer.applyGain (outputGain);
 }
