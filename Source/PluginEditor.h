@@ -17,19 +17,26 @@ class NOCTURNEFXAudioProcessorEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor&);
-    ~NOCTURNEFXAudioProcessorEditor() override = default;
+    ~NOCTURNEFXAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void loadFactoryPreset (int index);
+    void refreshPresetList();
+    void saveUserPreset();
 
 private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
 
-    static constexpr int parameterCount = 12;
+    static constexpr int parameterCount = 15;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
+    juce::ComboBox presetSelector;
+    juce::TextButton savePresetButton { "SAVE PRESET" };
+    juce::File presetFolder;
+    bool changingPresetList = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
