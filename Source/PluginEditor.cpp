@@ -10,18 +10,18 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 12> parameterIDs {
+    constexpr std::array<const char*, 15> parameterIDs {
         "drive", "tone",
         "chorusRate", "chorusDepth", "chorusMix",
-        "delayTime", "delayFeedback", "delayMix",
+        "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
         "reverbSize", "reverbDamping", "reverbMix",
         "output"
     };
 
-    constexpr std::array<const char*, 12> parameterNames {
+    constexpr std::array<const char*, 15> parameterNames {
         "DRIVE", "TONE",
         "RATE", "DEPTH", "MIX",
-        "TIME", "FEEDBACK", "MIX",
+        "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
         "SIZE", "DAMPING", "MIX",
         "OUTPUT"
     };
@@ -89,6 +89,32 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 {
     setLookAndFeel (&nocturneLookAndFeel);
     setSize (1000, 590);
+    presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                       .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
+    presetFolder.createDirectory();
+    refreshPresetList();
+    presetSelector.onChange = [this]
+    {
+        if (changingPresetList) return;
+        const int id = presetSelector.getSelectedId();
+        if (id >= 1 && id <= 8) loadFactoryPreset (id - 1);
+        else if (id >= 1000)
+        {
+            juce::Array<juce::File> files;
+            presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
+            files.sort();
+            const int index = id - 1000;
+            if (juce::isPositiveAndBelow (index, files.size()))
+            {
+                auto xml = juce::XmlDocument::parse (files.getReference (index));
+                if (xml != nullptr)
+                    audioProcessor.parameters.replaceState (juce::ValueTree::fromXml (*xml));
+            }
+        }
+    };
+    savePresetButton.onClick = [this] { saveUserPreset(); };
+    addAndMakeVisible (presetSelector);
+    addAndMakeVisible (savePresetButton);
 
     for (int i = 0; i < parameterCount; ++i)
     {
@@ -128,14 +154,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (31.0f, 31.0f, 4.0f, 48.0f, 2.0f);
     g.setColour (bright);
     g.setFont (juce::Font (juce::FontOptions (27.0f, juce::Font::bold)));
-    g.drawText ("NOCTURNE", 48, 25, 280, 34, juce::Justification::left);
-    g.setColour (amber);
-    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-    g.drawText ("F X", 50, 62, 60, 18, juce::Justification::left);
-    g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions (10.0f)));
-    g.drawText ("POST-PUNK ATMOSPHERE PROCESSOR     /     ANALOG-INSPIRED SIGNAL PATH",
-                300, 43, 650, 24, juce::Justification::centredRight);
+    g.drawText ("NOCTURNE FX", 48, 32, 330, 42, juce::Justification::left);
 
     const std::array<juce::String, 4> titles { "01  /  PREAMP", "02  /  CHORUS",
                                                "03  /  ECHO", "04  /  SPACE" };
@@ -189,10 +208,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("FINAL LEVEL", 53, 515, 150, 18, juce::Justification::left);
     g.setColour (amber);
     g.fillEllipse (getWidth() - 45.0f, 508.0f, 7.0f, 7.0f);
-    g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions (9.0f)));
-    g.drawText ("V  0.1  /  INTEL", getWidth() - 190, 503, 130, 18,
-                juce::Justification::centredRight);
 }
 
 void NOCTURNEFXAudioProcessorEditor::resized()
@@ -201,8 +216,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     const int gap = 14;
     const int cardWidth = (getWidth() - margin * 2 - gap * 3) / 4;
     const int top = 119;
-    const std::array<int, 4> counts { 2, 3, 3, 3 };
-    const std::array<int, 4> starts { 0, 2, 5, 8 };
+    const std::array<int, 4> counts { 2, 3, 6, 3 };
+    const std::array<int, 4> starts { 0, 2, 5, 11 };
 
     for (int module = 0; module < 4; ++module)
     {
@@ -212,12 +227,86 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         for (int j = 0; j < count; ++j)
         {
             const int index = starts[static_cast<size_t> (module)] + j;
-            const int centre = x + 12 + j * cellWidth + cellWidth / 2;
-            labels[static_cast<size_t> (index)]->setBounds (centre - 42, top + 105, 84, 20);
-            sliders[static_cast<size_t> (index)]->setBounds (centre - 43, top + 128, 86, 125);
+            const int column = module == 2 ? j % 3 : j;
+            const int row = module == 2 ? j / 3 : 0;
+            const int centre = x + 12 + column * cellWidth + cellWidth / 2;
+            const int labelY = module == 2 ? top + 67 + row * 145 : top + 105;
+            const int sliderY = module == 2 ? top + 82 + row * 145 : top + 128;
+            labels[static_cast<size_t> (index)]->setBounds (centre - 39, labelY, 78, 18);
+            sliders[static_cast<size_t> (index)]->setBounds (centre - 39, sliderY, 78, 112);
         }
     }
 
-    labels[11]->setBounds (getWidth() - 185, 486, 82, 18);
-    sliders[11]->setBounds (getWidth() - 185, 500, 82, 66);
+    labels[14]->setBounds (getWidth() - 185, 486, 82, 18);
+    sliders[14]->setBounds (getWidth() - 185, 500, 82, 66);
+    presetSelector.setBounds (590, 40, 230, 30);
+    savePresetButton.setBounds (835, 40, 125, 30);
+}
+
+NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
+void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
+{
+    changingPresetList = true;
+    presetSelector.clear();
+    const std::array<juce::String, 8> names { "Cold Concrete", "Midnight Chorus",
+        "Distant Signal", "Rusty Tape", "Blackout Hall", "Post-Punk Clean",
+        "Drowned Guitar", "Nocturnal Drive" };
+    presetSelector.addSectionHeading ("FACTORY PRESETS");
+    for (int i = 0; i < 8; ++i) presetSelector.addItem (names[static_cast<size_t> (i)], i + 1);
+    presetSelector.addSeparator();
+    presetSelector.addSectionHeading ("USER PRESETS");
+    juce::Array<juce::File> files;
+    presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
+    files.sort();
+    for (int i = 0; i < files.size(); ++i)
+        presetSelector.addItem (files.getReference (i).getFileNameWithoutExtension(), 1000 + i);
+    presetSelector.setSelectedId (1, juce::dontSendNotification);
+    changingPresetList = false;
+}
+
+void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
+{
+    using V = std::array<float, 15>;
+    static const std::array<V, 8> bank {{
+        V {{ .08f,.48f,.62f,.72f,.42f,520,.46f,.28f,.12f,.10f,.04f,.86f,.58f,.42f,0 }},
+        V {{ .12f,.66f,.22f,.88f,.52f,340,.38f,.24f,.08f,.20f,.08f,.78f,.42f,.30f,0 }},
+        V {{ .05f,.42f,.14f,.48f,.18f,780,.62f,.42f,.18f,.34f,.14f,.92f,.72f,.48f,0 }},
+        V {{ .24f,.58f,.30f,.42f,.18f,460,.58f,.34f,.62f,.38f,.12f,.72f,.55f,.32f,0 }},
+        V {{ .06f,.52f,.18f,.35f,.12f,640,.32f,.24f,.06f,.08f,.02f,.98f,.68f,.62f,0 }},
+        V {{ .10f,.72f,.28f,.58f,.24f,290,.22f,.12f,.04f,.06f,.02f,.60f,.40f,.18f,0 }},
+        V {{ .18f,.38f,.42f,.76f,.48f,880,.72f,.52f,.32f,.26f,.12f,.99f,.78f,.70f,0 }},
+        V {{ .68f,.44f,.16f,.28f,.10f,220,.18f,.10f,.10f,.08f,.02f,.68f,.42f,.22f,0 }}
+    }};
+    const std::array<const char*, 15> ids { "drive","tone","chorusRate","chorusDepth",
+        "chorusMix","delayTime","delayFeedback","delayMix","tapeSaturation","tapeWow",
+        "tapeFlutter","reverbSize","reverbDamping","reverbMix","output" };
+    if (! juce::isPositiveAndBelow (index, 8)) return;
+    for (size_t i = 0; i < ids.size(); ++i)
+        if (auto* p = audioProcessor.parameters.getParameter (ids[i]))
+            p->setValueNotifyingHost (p->convertTo0to1 (bank[static_cast<size_t> (index)][i]));
+    if (auto* p = audioProcessor.parameters.getParameter ("tapePingPong"))
+        p->setValueNotifyingHost (0.0f);
+}
+
+void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
+{
+    juce::FileChooser chooser ("Save NOCTURNE FX preset", presetFolder, "*.xml");
+    chooser.launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+        [this] (const juce::FileChooser& result)
+        {
+            const auto file = result.getResult();
+            if (file == juce::File()) return;
+            auto state = audioProcessor.parameters.copyState();
+            std::unique_ptr<juce::XmlElement> xml (state.createXml());
+            if (xml != nullptr)
+            {
+                const auto destination = file.hasFileExtension ("xml") ? file : file.withFileExtension ("xml");
+                destination.replaceWithText (xml->toString());
+                refreshPresetList();
+            }
+        });
 }
