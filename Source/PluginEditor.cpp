@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "BinaryData.h"
 
 namespace
 {
@@ -169,6 +170,12 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&nocturneLookAndFeel);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
+                                                                      BinaryData::NocturneBackground_svgSize)))
+        backgroundArtwork = juce::Drawable::createFromSVG (*svg);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSigil_svg,
+                                                                      BinaryData::NocturneSigil_svgSize)))
+        sigilArtwork = juce::Drawable::createFromSVG (*svg);
     presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                        .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
     presetFolder.createDirectory();
@@ -252,260 +259,261 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 
     // Set the editor size only after all child controls exist. JUCE calls resized()
     // immediately from setSize(), so doing this earlier dereferences uncreated controls.
-    setSize (1200, 850);
+    setSize (1280, 900);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
     const float w = static_cast<float> (getWidth());
     const float h = static_cast<float> (getHeight());
-    g.fillAll (juce::Colour::fromRGB (8, 9, 13));
+    g.fillAll (juce::Colour::fromRGB (5, 6, 11));
 
-    // Layered blackened-steel substrate with a restrained amethyst light source.
-    juce::ColourGradient base (juce::Colour::fromRGB (42, 29, 55), 170.0f, 0.0f,
-                               juce::Colour::fromRGB (8, 10, 15), w, h, false);
-    g.setGradientFill (base);
+    juce::ColourGradient atmosphere (juce::Colour::fromRGB (49, 28, 69), 120.0f, 20.0f,
+                                     juce::Colour::fromRGB (5, 7, 13), w, h, false);
+    g.setGradientFill (atmosphere);
     g.fillAll();
-    for (int i = 0; i < 9; ++i)
-    {
-        const float inset = 10.0f + i * 2.0f;
-        g.setColour (juce::Colour::fromRGB (117, 91, 145).withAlpha (0.025f));
-        g.drawRoundedRectangle (inset, inset, w - inset * 2.0f, h - inset * 2.0f,
-                                12.0f, 1.0f);
-    }
+    if (backgroundArtwork != nullptr)
+        backgroundArtwork->drawWithin (g, juce::Rectangle<float> (0, 0, w, h),
+                                       juce::RectanglePlacement::stretchToFit, 0.92f);
 
-    // Brushed-metal microtexture and fine engraved guide lines.
-    g.setColour (juce::Colours::white.withAlpha (0.018f));
-    for (int y = 8; y < getHeight(); y += 5)
-        g.drawHorizontalLine (y, 8.0f, w - 8.0f);
-    g.setColour (juce::Colour::fromRGB (145, 113, 174).withAlpha (0.045f));
-    for (int x = 22; x < getWidth(); x += 64)
-    {
-        g.drawLine ((float) x, 112.0f, (float) x + 18.0f, 122.0f, 0.8f);
-        g.drawLine ((float) x + 18.0f, 122.0f, (float) x + 18.0f, h - 18.0f, 0.5f);
-    }
+    const auto steelDark = juce::Colour::fromRGB (10, 13, 21);
+    const auto steelMid = juce::Colour::fromRGB (31, 34, 47);
+    const auto silver = juce::Colour::fromRGB (168, 160, 181);
+    const auto lavender = juce::Colour::fromRGB (204, 161, 255);
 
     auto drawScrew = [&g] (float x, float y)
     {
-        juce::ColourGradient metal (juce::Colour::fromRGB (137, 133, 147), x - 3.0f, y - 3.0f,
-                                    juce::Colour::fromRGB (23, 24, 31), x + 3.0f, y + 3.0f, false);
+        juce::ColourGradient metal (juce::Colour::fromRGB (178, 170, 192), x - 3.0f, y - 3.0f,
+                                    juce::Colour::fromRGB (20, 21, 30), x + 4.0f, y + 4.0f, false);
         g.setGradientFill (metal);
         g.fillEllipse (x - 4.0f, y - 4.0f, 8.0f, 8.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.8f));
-        g.drawLine (x - 2.0f, y - 1.8f, x + 2.0f, y + 1.8f, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.9f));
+        g.drawLine (x - 2.0f, y + 1.5f, x + 2.0f, y - 1.5f, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.drawEllipse (x - 3.2f, y - 3.2f, 6.4f, 6.4f, 0.6f);
     };
 
-    // Header is a separate machined fascia with inset rails and hardware.
-    juce::Rectangle<float> header (18.0f, 16.0f, w - 36.0f, 98.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.8f));
-    g.fillRoundedRectangle (header.translated (0.0f, 4.0f), 9.0f);
-    juce::ColourGradient headMetal (juce::Colour::fromRGB (55, 47, 65),
-                                    header.getX(), header.getY(),
-                                    juce::Colour::fromRGB (18, 20, 27),
-                                    header.getRight(), header.getBottom(), false);
-    g.setGradientFill (headMetal);
-    g.fillRoundedRectangle (header, 9.0f);
-    g.setColour (juce::Colour::fromRGB (5, 6, 10));
-    g.drawRoundedRectangle (header, 9.0f, 2.0f);
-    g.setColour (juce::Colour::fromRGB (178, 156, 202).withAlpha (0.23f));
-    g.drawLine (30.0f, 19.0f, w - 30.0f, 19.0f, 1.0f);
-    g.setColour (violet.withAlpha (0.42f));
-    g.drawLine (30.0f, 111.0f, w - 30.0f, 111.0f, 1.0f);
+    // Top control fascia: a single continuous piece of dark machined alloy.
+    juce::Rectangle<float> header (18.0f, 16.0f, w - 36.0f, 112.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.9f));
+    g.fillRoundedRectangle (header.translated (0.0f, 6.0f), 10.0f);
+    juce::ColourGradient headerMetal (juce::Colour::fromRGB (65, 54, 78), 20.0f, 16.0f,
+                                      juce::Colour::fromRGB (13, 17, 27), w - 20.0f, 128.0f, false);
+    g.setGradientFill (headerMetal);
+    g.fillRoundedRectangle (header, 10.0f);
+    g.setColour (juce::Colour::fromRGB (4, 5, 9));
+    g.drawRoundedRectangle (header, 10.0f, 2.0f);
+    g.setColour (silver.withAlpha (0.25f));
+    g.drawRoundedRectangle (header.reduced (3.0f), 8.0f, 0.8f);
+    g.setColour (lavender.withAlpha (0.58f));
+    g.fillRoundedRectangle (30.0f, 121.0f, w - 60.0f, 1.2f, 0.6f);
+    g.setColour (juce::Colours::white.withAlpha (0.045f));
+    g.drawLine (34.0f, 20.0f, w - 34.0f, 20.0f, 1.0f);
     drawScrew (31.0f, 31.0f); drawScrew (w - 31.0f, 31.0f);
-    drawScrew (31.0f, 98.0f); drawScrew (w - 31.0f, 98.0f);
+    drawScrew (31.0f, 113.0f); drawScrew (w - 31.0f, 113.0f);
 
-    // Custom crescent insignia: luminous violet edge with a dark metallic body.
-    const float mx = 78.0f, my = 64.0f;
-    for (int i = 8; i >= 1; --i)
-    {
-        g.setColour (violet.withAlpha (0.018f * (float) i));
-        g.drawEllipse (mx - 31.0f - i * 2.0f, my - 31.0f - i * 2.0f,
-                       62.0f + i * 4.0f, 62.0f + i * 4.0f, 2.0f + i * 0.5f);
-    }
-    juce::Path moon;
-    moon.startNewSubPath (mx + 15.0f, my - 28.0f);
-    moon.cubicTo (mx - 24.0f, my - 25.0f, mx - 29.0f, my + 22.0f, mx + 12.0f, my + 28.0f);
-    moon.cubicTo (mx - 5.0f, my + 13.0f, mx - 5.0f, my - 13.0f, mx + 15.0f, my - 28.0f);
-    moon.closeSubPath();
-    g.setColour (juce::Colour::fromRGB (91, 51, 135).withAlpha (0.55f));
-    g.fillPath (moon);
-    g.setColour (juce::Colour::fromRGB (231, 207, 255));
-    g.strokePath (moon, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved,
-                                               juce::PathStrokeType::rounded));
-    juce::Path thorns;
-    thorns.startNewSubPath (mx - 23.0f, my - 15.0f);
-    thorns.lineTo (mx - 39.0f, my - 28.0f);
-    thorns.lineTo (mx - 32.0f, my - 10.0f);
-    thorns.startNewSubPath (mx + 19.0f, my + 12.0f);
-    thorns.lineTo (mx + 37.0f, my + 24.0f);
-    thorns.lineTo (mx + 29.0f, my + 6.0f);
-    thorns.startNewSubPath (mx - 5.0f, my - 29.0f);
-    thorns.lineTo (mx - 12.0f, my - 42.0f);
-    thorns.lineTo (mx + 3.0f, my - 32.0f);
-    g.setColour (violet);
-    g.strokePath (thorns, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved,
-                                                 juce::PathStrokeType::rounded));
+    // Original moon-and-thorn insignia asset, not a stock icon.
+    if (sigilArtwork != nullptr)
+        sigilArtwork->drawWithin (g, juce::Rectangle<float> (42.0f, 25.0f, 100.0f, 96.0f),
+                                  juce::RectanglePlacement::centred, 1.0f);
+    g.setFont (juce::Font (juce::FontOptions ("Papyrus", 55.0f, juce::Font::bold)));
+    g.setColour (juce::Colours::black.withAlpha (0.9f));
+    g.drawText ("NOCTURNE", 145, 32, 435, 65, juce::Justification::left);
+    g.setColour (violet.withAlpha (0.42f));
+    g.drawText ("NOCTURNE", 142, 28, 435, 65, juce::Justification::left);
+    g.setColour (juce::Colour::fromRGB (240, 233, 249));
+    g.drawText ("NOCTURNE", 144, 27, 435, 65, juce::Justification::left);
+    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
+    g.setColour (lavender);
+    g.drawText ("FX", 562, 69, 36, 22, juce::Justification::centredLeft);
 
-    // Thorned black-metal wordmark: sharp custom branches frame the lettering.
-    g.setFont (juce::Font (juce::FontOptions ("Papyrus", 53.0f, juce::Font::bold)));
-    g.setColour (juce::Colours::black.withAlpha (0.95f));
-    g.drawText ("NOCTURNE", 119, 30, 490, 62, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.26f));
-    g.drawText ("NOCTURNE", 115, 27, 490, 62, juce::Justification::left);
-    g.setColour (juce::Colour::fromRGB (236, 228, 247));
-    g.drawText ("NOCTURNE", 117, 25, 490, 62, juce::Justification::left);
-    g.setColour (juce::Colours::white.withAlpha (0.3f));
-    g.drawText ("NOCTURNE", 117, 24, 490, 62, juce::Justification::left);
-    juce::Path crown;
-    crown.startNewSubPath (119, 31); crown.lineTo (107, 16); crown.lineTo (128, 27);
-    crown.lineTo (145, 11); crown.lineTo (154, 27); crown.lineTo (173, 14);
-    crown.lineTo (168, 31); crown.lineTo (189, 22); crown.lineTo (181, 34);
-    g.setColour (violet.withAlpha (0.95f));
-    g.strokePath (crown, juce::PathStrokeType (1.8f));
-    juce::Path lowerThorns;
-    lowerThorns.startNewSubPath (123, 86); lowerThorns.lineTo (109, 98);
-    lowerThorns.lineTo (132, 92); lowerThorns.lineTo (146, 100);
-    lowerThorns.lineTo (157, 91); lowerThorns.lineTo (177, 96);
-    g.strokePath (lowerThorns, juce::PathStrokeType (1.2f));
-    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f, juce::Font::bold)));
-    g.setColour (bright);
-    g.drawText ("FX", 553, 66, 36, 22, juce::Justification::centredLeft);
+    // Preset controls are integrated into the fascia rather than floating over the panel.
+    g.setColour (muted);
+    g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold)));
+    g.drawText ("PATCH LIBRARY", 690, 34, 190, 12, juce::Justification::left);
+    g.drawText ("MASTER", 1088, 34, 150, 12, juce::Justification::left);
+    g.setColour (violet.withAlpha (0.25f));
+    g.drawLine (675.0f, 30.0f, 675.0f, 111.0f, 1.0f);
+    g.drawLine (1048.0f, 30.0f, 1048.0f, 111.0f, 1.0f);
 
-    // Each effect is a separate instrument-like metal module.
-    const std::array<juce::String, 4> names { "01  PREAMP", "02  CHORUS",
-                                               "03  TAPE ECHO", "04  SPACE" };
+    // Four tall, individually machined effect bays create a signal-console layout.
+    const std::array<juce::String, 4> names { "PREAMP", "CHORUS", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 4> descriptors {
-        "ANALOG SATURATION  /  TONE SHAPING",
-        "DETUNED MODULATION  /  STEREO WIDTH",
-        "MAGNETIC REPEATS  /  TAPE INSTABILITY",
-        "DARK REVERB  /  SPATIAL DECAY"
+        "INPUT / SATURATION", "MODULATION / WIDTH",
+        "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
     };
-    const int left = 24, top1 = 132, top2 = 410, cw = 564, ch = 260, gap = 24;
+    const std::array<juce::String, 4> indices { "01", "02", "03", "04" };
+    const std::array<juce::Colour, 4> accents {
+        juce::Colour::fromRGB (194, 129, 255),
+        juce::Colour::fromRGB (143, 133, 255),
+        juce::Colour::fromRGB (211, 116, 220),
+        juce::Colour::fromRGB (154, 157, 255)
+    };
+
     for (int i = 0; i < 4; ++i)
     {
-        const int x = left + (i % 2) * (cw + gap);
-        const int y = i < 2 ? top1 : top2;
-        juce::Rectangle<float> r ((float) x, (float) y, (float) cw, (float) ch);
-        g.setColour (juce::Colours::black.withAlpha (0.86f));
-        g.fillRoundedRectangle (r.translated (0.0f, 5.0f), 9.0f);
-        juce::ColourGradient steel (juce::Colour::fromRGB (57, 52, 66), x, y,
-                                    juce::Colour::fromRGB (17, 20, 27), x + cw, y + ch, false);
-        g.setGradientFill (steel);
-        g.fillRoundedRectangle (r, 9.0f);
-        g.setColour (juce::Colour::fromRGB (5, 6, 10));
-        g.drawRoundedRectangle (r, 9.0f, 2.0f);
-        g.setColour (juce::Colour::fromRGB (158, 143, 177).withAlpha (0.19f));
-        g.drawRoundedRectangle (r.reduced (2.0f), 7.0f, 1.0f);
-        // Bevelled header rail and violet edge-light.
-        juce::ColourGradient rail (juce::Colour::fromRGB (71, 61, 83), x + 8.0f, y + 8.0f,
-                                   juce::Colour::fromRGB (29, 28, 39), x + cw - 8.0f, y + 44.0f, false);
+        const float x = 22.0f + static_cast<float> (i) * 310.0f;
+        const float y = 150.0f;
+        const float pw = 296.0f;
+        const float ph = 520.0f;
+        const auto accent = accents[(size_t) i];
+        juce::Rectangle<float> bay (x, y, pw, ph);
+
+        g.setColour (juce::Colours::black.withAlpha (0.92f));
+        g.fillRoundedRectangle (bay.translated (0.0f, 6.0f), 8.0f);
+        juce::ColourGradient body (juce::Colour::fromRGB (49, 46, 62), x, y,
+                                   juce::Colour::fromRGB (12, 16, 26), x + pw, y + ph, false);
+        g.setGradientFill (body);
+        g.fillRoundedRectangle (bay, 8.0f);
+        g.setColour (juce::Colour::fromRGB (3, 5, 10));
+        g.drawRoundedRectangle (bay, 8.0f, 2.0f);
+        g.setColour (silver.withAlpha (0.18f));
+        g.drawRoundedRectangle (bay.reduced (2.0f), 6.0f, 0.8f);
+
+        // Recessed top rail and side rails; light is deliberately asymmetric.
+        juce::ColourGradient rail (juce::Colour::fromRGB (74, 63, 91), x + 8.0f, y + 8.0f,
+                                   juce::Colour::fromRGB (21, 24, 36), x + pw - 8.0f, y + 59.0f, false);
         g.setGradientFill (rail);
-        g.fillRoundedRectangle (x + 8.0f, y + 8.0f, cw - 16.0f, 40.0f, 5.0f);
-        g.setColour (violet.withAlpha (0.8f));
-        g.fillRoundedRectangle (x + 13.0f, y + 15.0f, 3.0f, 25.0f, 1.5f);
+        g.fillRoundedRectangle (x + 8.0f, y + 8.0f, pw - 16.0f, 56.0f, 5.0f);
+        g.setColour (accent.withAlpha (0.95f));
+        g.fillRoundedRectangle (x + 12.0f, y + 16.0f, 2.5f, 37.0f, 1.0f);
+        g.setColour (accent.withAlpha (0.22f));
+        g.fillRoundedRectangle (x + 15.0f, y + 68.0f, 1.0f, ph - 88.0f, 0.5f);
+        g.fillRoundedRectangle (x + pw - 16.0f, y + 68.0f, 1.0f, ph - 88.0f, 0.5f);
+
+        g.setColour (accent.withAlpha (0.17f));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 54.0f, juce::Font::bold)));
+        g.drawText (indices[(size_t) i], (int) x + 18, (int) y + 76, 80, 66,
+                    juce::Justification::left);
         g.setColour (bright);
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 16.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], x + 27, y + 13, 260, 26, juce::Justification::left);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
+        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, 170, 23,
+                    juce::Justification::left);
         g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions (8.5f)));
-        g.drawText (descriptors[(size_t) i], x + 28, y + 37, 350, 12, juce::Justification::left);
-        g.setColour (violet.withAlpha (0.24f));
-        g.drawLine ((float) x + 15, (float) y + 54, (float) x + cw - 15, (float) y + 54, 1.0f);
-        // Dark inset lower deck with subtle machining marks.
-        g.setColour (juce::Colours::black.withAlpha (0.18f));
-        g.fillRoundedRectangle (x + 13.0f, y + 60.0f, cw - 26.0f, ch - 72.0f, 6.0f);
-        g.setColour (juce::Colour::fromRGB (150, 130, 171).withAlpha (0.08f));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.drawText (descriptors[(size_t) i], (int) x + 25, (int) y + 43, 220, 13,
+                    juce::Justification::left);
+
+        // Etched waveform traces and measurement marks add depth without obscuring controls.
+        g.setColour (accent.withAlpha (0.075f));
+        juce::Path trace;
+        const float traceY = y + 105.0f;
+        trace.startNewSubPath (x + 24.0f, traceY + 18.0f);
+        for (int k = 0; k < 10; ++k)
+        {
+            const float px = x + 24.0f + static_cast<float> (k) * 27.0f;
+            const float py = traceY + 18.0f + std::sin (static_cast<float> (k) * 1.7f + i) * (7.0f + (i + 1) * 2.0f);
+            trace.lineTo (px, py);
+        }
+        g.strokePath (trace, juce::PathStrokeType (1.1f));
+        g.setColour (accent.withAlpha (0.16f));
         for (int k = 0; k < 8; ++k)
-            g.drawVerticalLine (x + 22 + k * 4, (float) y + 65, (float) y + ch - 18);
-        // Fasteners at the module corners.
-        drawScrew ((float) x + 12, (float) y + 12);
-        drawScrew ((float) x + cw - 12, (float) y + 12);
-        drawScrew ((float) x + 12, (float) y + ch - 12);
-        drawScrew ((float) x + cw - 12, (float) y + ch - 12);
+        {
+            const float tx = x + 25.0f + k * 34.0f;
+            g.drawLine (tx, y + 136.0f, tx, y + 143.0f + (k % 3) * 3.0f, 0.8f);
+        }
+
+        // Recessed instrument deck and tiny hardware fasteners.
+        g.setColour (steelDark.withAlpha (0.68f));
+        g.fillRoundedRectangle (x + 12.0f, y + 151.0f, pw - 24.0f, ph - 164.0f, 5.0f);
+        g.setColour (accent.withAlpha (0.13f));
+        g.drawRoundedRectangle (x + 13.0f, y + 152.0f, pw - 26.0f, ph - 166.0f, 4.0f, 0.8f);
+        g.setColour (juce::Colours::white.withAlpha (0.035f));
+        for (int k = 0; k < 15; ++k)
+            g.drawHorizontalLine ((int) (y + 160.0f + k * 31.0f), x + 18.0f, x + pw - 18.0f);
+        drawScrew (x + 12.0f, y + 12.0f);
+        drawScrew (x + pw - 12.0f, y + 12.0f);
+        drawScrew (x + 12.0f, y + ph - 12.0f);
+        drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
-    // Modular Voice becomes a fifth dedicated module, with its own illuminated rail.
-    juce::Rectangle<float> voice (24.0f, 688.0f, w - 48.0f, 140.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.85f));
-    g.fillRoundedRectangle (voice.translated (0.0f, 4.0f), 8.0f);
-    juce::ColourGradient voiceMetal (juce::Colour::fromRGB (48, 43, 58), 24.0f, 688.0f,
-                                     juce::Colour::fromRGB (17, 20, 27), w - 24.0f, 828.0f, false);
+    // The lower voice section is a wide modular expansion bay, not a fifth generic card.
+    juce::Rectangle<float> voice (22.0f, 690.0f, w - 44.0f, 184.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.94f));
+    g.fillRoundedRectangle (voice.translated (0.0f, 5.0f), 8.0f);
+    juce::ColourGradient voiceMetal (juce::Colour::fromRGB (53, 44, 68), 22.0f, 690.0f,
+                                     juce::Colour::fromRGB (10, 15, 25), w - 22.0f, 874.0f, false);
     g.setGradientFill (voiceMetal);
     g.fillRoundedRectangle (voice, 8.0f);
-    g.setColour (juce::Colour::fromRGB (5, 6, 10));
+    g.setColour (juce::Colour::fromRGB (4, 5, 10));
     g.drawRoundedRectangle (voice, 8.0f, 1.8f);
-    g.setColour (violet.withAlpha (0.8f));
-    g.fillRoundedRectangle (39.0f, 701.0f, 3.0f, 25.0f, 1.5f);
+    g.setColour (lavender.withAlpha (0.7f));
+    g.fillRoundedRectangle (34.0f, 704.0f, 3.0f, 46.0f, 1.5f);
     g.setColour (bright);
-    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 14.0f, juce::Font::bold)));
-    g.drawText ("05  MODULAR VOICE", 53, 699, 245, 23, juce::Justification::left);
+    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
+    g.drawText ("05  MODULAR VOICE", 49, 704, 235, 22, juce::Justification::left);
     g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions (8.5f)));
-    g.drawText ("DYNAMICS-DRIVEN OSCILLATOR  /  SUB HARMONIC TEXTURE",
-                53, 720, 390, 13, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.2f));
-    g.drawLine (40.0f, 737.0f, w - 40.0f, 737.0f, 1.0f);
-    g.setColour (muted.withAlpha (0.6f));
-    g.setFont (juce::Font (juce::FontOptions (8.0f)));
-    g.drawText ("OUTPUT STAGE", 1000, 91, 150, 12, juce::Justification::right);
+    g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f)));
+    g.drawText ("DYNAMICS-DRIVEN OSCILLATOR", 50, 730, 220, 13, juce::Justification::left);
+    g.drawText ("SUB TEXTURE / MODULATION", 50, 745, 220, 13, juce::Justification::left);
+    g.setColour (violet.withAlpha (0.22f));
+    g.drawLine (300.0f, 705.0f, 300.0f, 858.0f, 1.0f);
+    g.setColour (lavender.withAlpha (0.24f));
+    g.drawLine (36.0f, 862.0f, w - 36.0f, 862.0f, 1.0f);
 
-    // A small footer line gives the instrument a finished hardware-panel edge.
-    g.setColour (violet.withAlpha (0.28f));
-    g.drawLine (25.0f, h - 8.0f, w - 25.0f, h - 8.0f, 1.0f);
+    // Minimal etched legends below the signal bays.
+    g.setColour (muted.withAlpha (0.62f));
+    g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
+    g.drawText ("SIGNAL FLOW  /  INPUT  →  MODULATION  →  MAGNETIC DELAY  →  SPACE",
+                30, 676, 650, 10, juce::Justification::left);
+    g.drawText ("NOCTURNE FX  •  ANALOG-INSPIRED PROCESSING",
+                30, 882, 500, 10, juce::Justification::left);
 }
 
 void NOCTURNEFXAudioProcessorEditor::resized()
 {
-    const int left = 24, top1 = 132, top2 = 410, cw = 564, ch = 260, gap = 24;
+    const int panelTop = 150;
+    const int panelWidth = 296;
+    const int panelGap = 14;
     const std::array<int, 4> counts { 2, 3, 6, 3 };
     const std::array<int, 4> starts { 0, 2, 5, 11 };
 
     for (int module = 0; module < 4; ++module)
     {
-        const int x = left + (module % 2) * (cw + gap);
-        const int y = module < 2 ? top1 : top2;
+        const int x = 22 + module * (panelWidth + panelGap);
         const int count = counts[(size_t) module];
-        const int columns = module == 2 ? 3 : count;
-        const int cell = (cw - 38) / columns;
+        const int columns = module == 0 ? 2 : (module == 2 ? 3 : 3);
+        const int cell = (panelWidth - 28) / columns;
         for (int j = 0; j < count; ++j)
         {
             const int index = starts[(size_t) module] + j;
-            const int col = module == 2 ? j % 3 : j;
+            const int col = module == 0 ? j : (module == 2 ? j % 3 : j);
             const int row = module == 2 ? j / 3 : 0;
-            const int centre = x + 19 + col * cell + cell / 2;
-            const int labelY = y + (module == 2 ? 61 + row * 91 : 76);
-            const int sliderY = y + (module == 2 ? 73 + row * 91 : 92);
-            const int sliderH = module == 2 ? 82 : 130;
-            labels[(size_t) index]->setBounds (centre - 43, labelY, 86, 17);
-            sliders[(size_t) index]->setBounds (centre - 45, sliderY, 90, sliderH);
+            const int centre = x + 14 + col * cell + cell / 2;
+            const int labelY = panelTop + (module == 2 ? 244 + row * 198 : 190);
+            const int sliderY = panelTop + (module == 2 ? 258 + row * 198 : 207);
+            const int sliderH = module == 2 ? 164 : (module == 0 ? 190 : 188);
+            const int sliderW = module == 0 ? 118 : (module == 2 ? 84 : 86);
+            labels[(size_t) index]->setBounds (centre - 45, labelY, 90, 18);
+            sliders[(size_t) index]->setBounds (centre - sliderW / 2, sliderY, sliderW, sliderH);
         }
     }
 
-    // Physical-style illuminated active/bypass switches sit in each module header.
+    // Each module keeps its own hard bypass control in the top rail.
     for (int module = 0; module < 4; ++module)
     {
-        const int x = left + (module % 2) * (cw + gap);
-        const int y = module < 2 ? top1 : top2;
-        bypassButtons[(size_t) module]->setBounds (x + cw - 102, y + 15, 88, 27);
+        const int x = 22 + module * (panelWidth + panelGap);
+        bypassButtons[(size_t) module]->setBounds (x + panelWidth - 101, panelTop + 17, 88, 27);
     }
-    pingPongButton.setBounds (left + (cw + gap) + cw - 211, top1 + 15, 98, 27);
+    pingPongButton.setBounds (22 + 2 * (panelWidth + panelGap) + panelWidth - 207,
+                              panelTop + 17, 98, 27);
 
-    // Five independent voice controls in a single recessed lower deck.
-    const int voiceLeft = 310;
-    const int voiceWidth = (getWidth() - voiceLeft - 56) / 5;
+    // Voice controls share one horizontal expansion bay, with a dedicated title zone.
+    const int voiceControlsLeft = 318;
+    const int voiceControlsWidth = getWidth() - voiceControlsLeft - 36;
+    const int voiceCell = voiceControlsWidth / 5;
     for (int i = 0; i < 5; ++i)
     {
         const int index = 15 + i;
-        const int centre = voiceLeft + i * voiceWidth + voiceWidth / 2;
-        labels[(size_t) index]->setBounds (centre - 43, 700, 86, 16);
-        sliders[(size_t) index]->setBounds (centre - 44, 712, 88, 112);
+        const int centre = voiceControlsLeft + i * voiceCell + voiceCell / 2;
+        labels[(size_t) index]->setBounds (centre - 43, 704, 86, 17);
+        sliders[(size_t) index]->setBounds (centre - 46, 719, 92, 142);
     }
 
-    // Master output remains available in the header; no audio controls are removed.
-    labels[14]->setBounds (getWidth() - 174, 43, 74, 16);
-    sliders[14]->setBounds (getWidth() - 180, 54, 170, 52);
-    presetSelector.setBounds (650, 48, 210, 30);
-    savePresetButton.setBounds (874, 48, 116, 30);
+    labels[14]->setBounds (getWidth() - 185, 39, 74, 15);
+    sliders[14]->setBounds (getWidth() - 190, 53, 166, 61);
+    presetSelector.setBounds (690, 52, 180, 31);
+    savePresetButton.setBounds (884, 52, 122, 31);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshPresetList()

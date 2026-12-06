@@ -32,6 +32,12 @@ juce_add_plugin(NOCTURNEFX
 
 juce_generate_juce_header(NOCTURNEFX)
 
+juce_add_binary_data(NOCTURNEFXArtwork
+    SOURCES
+        Assets/NocturneBackground.svg
+        Assets/NocturneSigil.svg
+)
+
 target_sources(NOCTURNEFX PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
@@ -44,6 +50,7 @@ target_compile_definitions(NOCTURNEFX PUBLIC
 )
 
 target_link_libraries(NOCTURNEFX PRIVATE
+    NOCTURNEFXArtwork
     juce::juce_audio_utils
     juce::juce_dsp
     PUBLIC

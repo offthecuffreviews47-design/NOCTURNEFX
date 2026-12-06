@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900">
+<defs>
+ <radialGradient id="a" cx="18%" cy="7%" r="76%"><stop offset="0" stop-color="#a45de0" stop-opacity=".20"/><stop offset=".42" stop-color="#39244f" stop-opacity=".09"/><stop offset="1" stop-color="#080b13" stop-opacity="0"/></radialGradient>
+ <linearGradient id="b" x2="1" y2="1"><stop stop-color="#d9b8ff" stop-opacity=".20"/><stop offset=".48" stop-color="#8c62c2" stop-opacity=".035"/><stop offset="1" stop-color="#050812" stop-opacity="0"/></linearGradient>
+ <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#c5a3e8" stroke-opacity=".045" stroke-width=".7"/><circle cx="0" cy="0" r="1.1" fill="#d9baff" fill-opacity=".13"/></pattern>
+ <pattern id="micro" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 6.5H7" stroke="#d4c3e7" stroke-opacity=".025" stroke-width=".5"/></pattern>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#d9b8ff" stop-opacity=".16"/><stop offset=".5" stop-color="#a276d5" stop-opacity=".035"/><stop offset="1" stop-color="#090b14" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="900" fill="url(#a)"/><rect width="1280" height="900" fill="url(#grid)"/><rect width="1280" height="900" fill="url(#micro)"/>
+<g fill="none" stroke="url(#b)" stroke-width="1.1">
+ <path d="M0 160L160 0M0 210L210 0M0 260L260 0M1280 120L1160 0M1280 170L1110 0M1280 220L1060 0"/>
+ <path d="M0 740L240 900M0 790L165 900M1280 720L1100 900M1280 770L1150 900"/>
+</g>
+<g fill="none" stroke="#bd91e8" stroke-opacity=".11">
+ <path d="M18 142H1262M18 680H1262M18 882H1262" stroke-width="1"/>
+ <path d="M22 140V130H38M1242 140V130H1258M22 680V690H38M1242 680V690H1258"/>
+ <path d="M18 18H1262V882H18Z" stroke-opacity=".06"/>
+</g>
+<g fill="none" stroke="#c8a5e9" stroke-opacity=".07" stroke-width="1">
+ <circle cx="640" cy="450" r="390"/><circle cx="640" cy="450" r="405"/><circle cx="640" cy="450" r="420"/>
+ <path d="M640 0V128M640 874V900M0 450H22M1258 450H1280"/>
+</g>
+<rect width="1280" height="900" fill="url(#edge)"/>
+</svg>
