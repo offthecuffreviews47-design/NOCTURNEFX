@@ -42,6 +42,9 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
+    std::array<std::vector<float>, 2> flangerLines;
+    std::array<int, 2> flangerWritePositions { 0, 0 };
+    double flangerPhase = 0.0;
     std::array<std::vector<float>, 2> pitchLines;
     std::array<std::vector<float>, 2> subLines;
     std::array<std::vector<float>, 2> combLines;
@@ -86,6 +89,11 @@ private:
     std::atomic<float>* chorusRate = nullptr;
     std::atomic<float>* chorusDepth = nullptr;
     std::atomic<float>* chorusMix = nullptr;
+    std::atomic<float>* flangerRate = nullptr;
+    std::atomic<float>* flangerDepth = nullptr;
+    std::atomic<float>* flangerFeedback = nullptr;
+    std::atomic<float>* flangerMix = nullptr;
+    std::atomic<float>* flangerBypass = nullptr;
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
     std::atomic<float>* delayMix = nullptr;
