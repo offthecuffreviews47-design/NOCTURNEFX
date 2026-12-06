@@ -13,7 +13,7 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 32> parameterIDs {
+    constexpr std::array<const char*, 39> parameterIDs {
         "drive", "tone",
         "modulationAmount", "modulationSpeed", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
@@ -21,10 +21,11 @@ namespace
         "output",
         "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
         "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold",
-        "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix", "compressorAmount"
+        "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix", "compressorAmount",
+        "tremoloRate", "tremoloDepth", "eqLow", "eqMid", "eqHigh", "overdriveGain", "overdriveTone"
     };
 
-    constexpr std::array<const char*, 32> parameterNames {
+    constexpr std::array<const char*, 39> parameterNames {
         "DRIVE", "TONE",
         "AMOUNT", "SPEED", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
@@ -32,7 +33,8 @@ namespace
         "OUTPUT",
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
         "BASS MIX", "RESONATOR", "GATE", "PICK ATTACK", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
-        "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT"
+        "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT",
+        "RATE", "DEPTH", "LOW", "MID", "HIGH", "DRIVE", "TONE"
     };
 }
 
@@ -215,10 +217,11 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 (audioProcessor.parameters, parameterIDs[static_cast<size_t> (i)], slider);
     }
 
-    const std::array<const char*, 5> bypassIDs {
-        "preampBypass", "chorusBypass", "flangerBypass", "delayBypass", "spaceBypass"
+    const std::array<const char*, 8> bypassIDs {
+        "preampBypass", "chorusBypass", "flangerBypass", "delayBypass", "spaceBypass",
+        "tremoloBypass", "eqBypass", "overdriveBypass"
     };
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 8; ++i)
     {
         bypassButtons[static_cast<size_t> (i)] = std::make_unique<juce::ToggleButton> ("ACTIVE");
         auto& button = *bypassButtons[static_cast<size_t> (i)];
@@ -526,6 +529,14 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
+    if (! showingVoicePage)
+    {
+        g.setColour (juce::Colour::fromRGB (196, 165, 225).withAlpha (0.88f));
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 12.0f, juce::Font::bold)));
+        g.drawText ("TREMOLO", 240, 642, 190, 18, juce::Justification::centred);
+        g.drawText ("3-BAND EQ", 1020, 606, 210, 18, juce::Justification::centred);
+        g.drawText ("OVERDRIVE", 500, 606, 210, 18, juce::Justification::centred);
+    }
     // Minimal etched legends below the signal bays.
     g.setColour (muted.withAlpha (0.62f));
     g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
@@ -571,12 +582,23 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         }
     }
 
+    for (int i = 0; i < 8; ++i) bypassButtons[(size_t) i]->setVisible (! showingVoicePage);
     for (int module = 0; module < 5; ++module)
     {
-        const int x = bayX[(size_t) module];
-        const int width = bayW[(size_t) module];
+        const int x = bayX[(size_t) module]; const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
+    // Additional effect controls occupy unused lower areas of existing effect bays.
+    place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 20, panelTop + 524, 82, 142);
+    place (*labels[33], bayX[1] + 142, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 136, panelTop + 524, 82, 142);
+    place (*bypassButtons[5], bayX[1] + 76, panelTop + 668, 100, 27);
+    place (*labels[34], bayX[4] + 18, panelTop + 470, 66, 18); place (*sliders[34], bayX[4] + 12, panelTop + 488, 70, 142);
+    place (*labels[35], bayX[4] + 92, panelTop + 470, 66, 18); place (*sliders[35], bayX[4] + 86, panelTop + 488, 70, 142);
+    place (*labels[36], bayX[4] + 166, panelTop + 470, 66, 18); place (*sliders[36], bayX[4] + 160, panelTop + 488, 70, 142);
+    place (*bypassButtons[6], bayX[4] + 76, panelTop + 668, 100, 27);
+    place (*labels[37], bayX[2] + 58, panelTop + 470, 66, 18); place (*sliders[37], bayX[2] + 52, panelTop + 488, 70, 142);
+    place (*labels[38], bayX[2] + 142, panelTop + 470, 66, 18); place (*sliders[38], bayX[2] + 136, panelTop + 488, 70, 142);
+    place (*bypassButtons[7], bayX[2] + 76, panelTop + 668, 100, 27);
     // Pick Attack and the simple compressor share the compact input/preamp bay.
     labels[23]->setVisible (! showingVoicePage);
     sliders[23]->setVisible (! showingVoicePage);
@@ -619,6 +641,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (modulationTargetLabel, 229, 596, 222, 15);
     place (modulationTargetSelector, 229, 612, 222, 27);
 
+    for (int i = 32; i < 39; ++i)
+    {
+        labels[(size_t) i]->setVisible (! showingVoicePage);
+        sliders[(size_t) i]->setVisible (! showingVoicePage);
+    }
     // Voice and secondary texture controls remain on their own page; Pick Attack is on Effects.
     const std::array<int, 11> voiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
     for (int i = 0; i < static_cast<int> (voiceControlIndices.size()); ++i)
