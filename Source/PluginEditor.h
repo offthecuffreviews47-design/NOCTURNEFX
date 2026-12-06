@@ -13,6 +13,9 @@ public:
                            float, float, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
+private:
+    std::unique_ptr<juce::Drawable> knobArtwork;
+    std::unique_ptr<juce::Drawable> switchArtwork;
 };
 
 class NOCTURNEFXAudioProcessorEditor final : public juce::AudioProcessorEditor
@@ -33,6 +36,8 @@ private:
     std::unique_ptr<juce::Drawable> backgroundArtwork;
     std::unique_ptr<juce::Drawable> sigilArtwork;
     std::unique_ptr<juce::Drawable> wordmarkArtwork;
+    std::unique_ptr<juce::Drawable> panelTextureArtwork;
+    std::unique_ptr<juce::Drawable> voiceTextureArtwork;
 
     static constexpr int parameterCount = 20;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;

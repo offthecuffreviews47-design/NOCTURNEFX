@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1236" height="184" viewBox="0 0 1236 184"><defs>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e3d1f4" stop-opacity=".15"/><stop offset=".5" stop-color="#a27bc5" stop-opacity=".025"/><stop offset="1" stop-color="#e1c5f6" stop-opacity=".13"/></linearGradient>
+<pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 1H7" stroke="#e0d1ef" stroke-opacity=".05"/></pattern></defs>
+<rect x="1" y="1" width="1234" height="182" rx="8" fill="url(#edge)" stroke="#d8b9f4" stroke-opacity=".2"/><rect x="7" y="7" width="1222" height="170" rx="5" fill="url(#lines)"/>
+<g fill="none" stroke="#d2aaf1" stroke-opacity=".2"><path d="M16 22H280V162H16zM306 22H1218M306 162H1218M292 12V172M298 12V172"/>
+<path d="M320 32h28v-9h16M1200 32h-28v-9h-16M320 150h28v9h16M1200 150h-28v9h-16"/></g>
+<g fill="#e2c6fa" fill-opacity=".25"><circle cx="16" cy="16" r="2"/><circle cx="1220" cy="16" r="2"/><circle cx="16" cy="168" r="2"/><circle cx="1220" cy="168" r="2"/></g></svg>

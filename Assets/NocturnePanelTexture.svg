@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="296" height="520" viewBox="0 0 296 520"><defs>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9c5ee" stop-opacity=".13"/><stop offset=".5" stop-color="#75618e" stop-opacity=".015"/><stop offset="1" stop-color="#c9a2eb" stop-opacity=".1"/></linearGradient>
+<pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1H4" stroke="#e2d4ef" stroke-opacity=".055" stroke-width=".5"/></pattern>
+<pattern id="micro" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#e1c9fa" fill-opacity=".2"/></pattern></defs>
+<rect x="1" y="1" width="294" height="518" rx="8" fill="url(#sheen)" stroke="#e2d2f2" stroke-opacity=".2"/>
+<rect x="8" y="74" width="280" height="432" rx="4" fill="url(#grain)"/><rect x="8" y="74" width="280" height="432" rx="4" fill="url(#micro)"/>
+<g fill="none" stroke="#d2aaf1" stroke-opacity=".22" stroke-width="1"><path d="M12 88H28V104H43M284 88H268V104H253M12 495H28V480H43M284 495H268V480H253"/>
+<path d="M14 165H29V173H44M282 165H267V173H252M14 335H29V343H44M282 335H267V343H252"/>
+<path d="M14 450H32V458H48M282 450H264V458H248"/></g>
+<g fill="#e6d3f7" fill-opacity=".3"><circle cx="15" cy="15" r="2"/><circle cx="281" cy="15" r="2"/><circle cx="15" cy="505" r="2"/><circle cx="281" cy="505" r="2"/></g></svg>

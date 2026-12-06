@@ -34,6 +34,10 @@ namespace
 
 NocturneLookAndFeel::NocturneLookAndFeel()
 {
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneKnob_svg, BinaryData::NocturneKnob_svgSize)))
+        knobArtwork = juce::Drawable::createFromSVG (*svg);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
+        switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour::fromRGB (20, 22, 23));
     setColour (juce::Slider::textBoxOutlineColourId, panelEdge);
@@ -75,6 +79,8 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
     g.setColour (juce::Colour::fromRGB (205, 190, 222).withAlpha (0.23f));
     g.drawLine (inset.getX() + 4.0f, inset.getY() + 1.0f,
                 inset.getRight() - 4.0f, inset.getY() + 1.0f, 0.8f);
+    if (switchArtwork != nullptr)
+        switchArtwork->drawWithin (g, r, juce::RectanglePlacement::stretchToFit, 1.0f);
     g.setColour (lamp.withAlpha (active ? 0.22f : 0.10f));
     g.fillEllipse (r.getRight() - 14.0f, r.getCentreY() - 5.0f, 10.0f, 10.0f);
     g.setColour (lamp);
@@ -100,122 +106,32 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
                                              float sliderPos, float rotaryStartAngle,
                                              float rotaryEndAngle, juce::Slider&)
 {
-    const float diameter = static_cast<float> (juce::jmin (width, height)) - 14.0f;
-    const float radius = diameter * 0.5f;
+    const float size = juce::jmin (76.0f, static_cast<float> (width) - 4.0f);
     const float cx = static_cast<float> (x) + static_cast<float> (width) * 0.5f;
-    const float cy = static_cast<float> (y) + radius + 6.0f;
+    const float cy = static_cast<float> (y) + size * 0.5f + 5.0f;
+    const float radius = size * 0.5f;
     const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
-
-    // Machined chassis, recessed shadow, and layered bevels.
-    g.setColour (juce::Colours::black.withAlpha (0.72f));
-    g.fillEllipse (cx - radius, cy - radius + 4.0f, diameter, diameter);
-    g.setColour (juce::Colour::fromRGB (10, 11, 16));
-    g.fillEllipse (cx - radius - 2.0f, cy - radius - 2.0f, diameter + 4.0f, diameter + 4.0f);
-    juce::ColourGradient outer (juce::Colour::fromRGB (119, 111, 139), cx - radius, cy - radius,
-                                juce::Colour::fromRGB (25, 23, 34), cx + radius, cy + radius, false);
-    g.setGradientFill (outer);
-    g.fillEllipse (cx - radius, cy - radius, diameter, diameter);
-
-    // Outer knurled metal ring: individually machined teeth catch the violet edge light.
-    for (int tooth = 0; tooth < 48; ++tooth)
-    {
-        const float a = juce::MathConstants<float>::twoPi * static_cast<float> (tooth) / 48.0f;
-        const float r0 = radius - 1.0f;
-        const float r1 = radius + (tooth % 4 == 0 ? 5.0f : 2.5f);
-        g.setColour (tooth % 4 == 0 ? juce::Colour::fromRGB (193, 177, 214).withAlpha (0.78f)
-                                    : juce::Colour::fromRGB (83, 78, 100).withAlpha (0.9f));
-        g.drawLine (cx + std::cos (a) * r0, cy + std::sin (a) * r0,
-                    cx + std::cos (a) * r1, cy + std::sin (a) * r1,
-                    tooth % 4 == 0 ? 1.7f : 1.0f);
-    }
-    g.setColour (juce::Colour::fromRGB (9, 9, 15));
-    g.drawEllipse (cx - radius + 2.0f, cy - radius + 2.0f,
-                   diameter - 4.0f, diameter - 4.0f, 2.2f);
-    g.setColour (juce::Colour::fromRGB (178, 161, 201).withAlpha (0.22f));
-    g.drawEllipse (cx - radius + 4.0f, cy - radius + 4.0f,
-                   diameter - 8.0f, diameter - 8.0f, 0.8f);
-
-    const float faceR = radius - 5.0f;
-    juce::ColourGradient face (juce::Colour::fromRGB (91, 83, 112), cx - faceR * 0.72f, cy - faceR,
-                               juce::Colour::fromRGB (18, 19, 27), cx + faceR * 0.8f, cy + faceR, false);
-    g.setGradientFill (face);
-    g.fillEllipse (cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f);
-
-    // Raised inner bevel: a second machined rim and a soft upper-left specular arc.
-    g.setColour (juce::Colour::fromRGB (177, 164, 199).withAlpha (0.34f));
-    g.drawEllipse (cx - faceR + 1.2f, cy - faceR + 1.2f,
-                   faceR * 2.0f - 2.4f, faceR * 2.0f - 2.4f, 1.1f);
-    juce::Path glint;
-    glint.addCentredArc (cx - 1.0f, cy - 1.0f, faceR - 2.0f, faceR - 2.0f,
-                         juce::degreesToRadians (-42.0f),
-                         juce::degreesToRadians (205.0f),
-                         juce::degreesToRadians (278.0f), true);
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
-    g.strokePath (glint, juce::PathStrokeType (2.2f));
-
-    // Fine machined radial index marks.
-    for (int i = 0; i <= 30; ++i)
-    {
-        const float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * (static_cast<float> (i) / 30.0f);
-        const float inner = radius + 1.0f;
-        const float outerR = radius + (i % 5 == 0 ? 7.0f : 4.0f);
-        const juce::Point<float> p1 (cx + std::cos (a) * inner, cy + std::sin (a) * inner);
-        const juce::Point<float> p2 (cx + std::cos (a) * outerR, cy + std::sin (a) * outerR);
-        g.setColour (i <= static_cast<int> (sliderPos * 30.0f)
-                         ? violet.withAlpha (i % 5 == 0 ? 0.95f : 0.55f)
-                         : juce::Colour::fromRGB (82, 78, 94).withAlpha (0.65f));
-        g.drawLine (p1.x, p1.y, p2.x, p2.y, i % 5 == 0 ? 1.5f : 0.8f);
-    }
-
+    if (knobArtwork != nullptr)
+        knobArtwork->drawWithin (g, juce::Rectangle<float> (cx - radius, cy - radius, size, size),
+                                 juce::RectanglePlacement::centred, 1.0f);
     juce::Path track;
-    track.addCentredArc (cx, cy, radius + 10.0f, radius + 10.0f, 0.0f,
-                         rotaryStartAngle, rotaryEndAngle, true);
-    g.setColour (juce::Colour::fromRGB (65, 61, 76));
-    g.strokePath (track, juce::PathStrokeType (2.0f));
+    track.addCentredArc (cx, cy, radius + 4.0f, radius + 4.0f, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+    g.setColour (juce::Colour::fromRGB (62, 56, 76));
+    g.strokePath (track, juce::PathStrokeType (2.4f));
     juce::Path active;
-    active.addCentredArc (cx, cy, radius + 10.0f, radius + 10.0f, 0.0f,
-                          rotaryStartAngle, angle, true);
-    g.setColour (violet.withAlpha (0.18f));
-    g.strokePath (active, juce::PathStrokeType (8.0f));
-    g.setColour (violet);
-    g.strokePath (active, juce::PathStrokeType (2.4f));
-
-    // Raised pointer insert with a bright leading edge.
-    juce::Path pointer;
-    pointer.addRoundedRectangle (-2.0f, -faceR + 8.0f, 4.0f, faceR * 0.43f, 1.8f);
-    const auto transform = juce::AffineTransform::rotation (angle).translated (cx, cy);
-    g.setColour (juce::Colour::fromRGB (8, 8, 12));
-    g.fillPath (pointer, transform.translated (1.2f, 1.6f));
-    g.setColour (juce::Colour::fromRGB (236, 220, 255));
-    g.fillPath (pointer, transform);
-    g.setColour (violet.withAlpha (0.65f));
-    g.drawLine (cx - 0.5f, cy - faceR + 10.0f, cx + 0.5f, cy - faceR + 22.0f, 1.0f);
-
-    // Sculpted central hub, inset jewel and radial fasteners.
-    g.setColour (juce::Colour::fromRGB (5, 6, 12));
-    g.fillEllipse (cx - 10.0f, cy - 10.0f, 20.0f, 20.0f);
-    juce::ColourGradient hub (juce::Colour::fromRGB (186, 170, 207), cx - 7.0f, cy - 8.0f,
-                              juce::Colour::fromRGB (28, 23, 40), cx + 8.0f, cy + 9.0f, false);
-    g.setGradientFill (hub);
-    g.fillEllipse (cx - 7.5f, cy - 7.5f, 15.0f, 15.0f);
-    g.setColour (violet.withAlpha (0.65f));
-    g.drawEllipse (cx - 4.5f, cy - 4.5f, 9.0f, 9.0f, 0.9f);
-    g.setColour (juce::Colour::fromRGB (239, 221, 255));
-    g.fillEllipse (cx - 1.5f, cy - 1.5f, 3.0f, 3.0f);
-    for (int bolt = 0; bolt < 6; ++bolt)
-    {
-        const float a = juce::MathConstants<float>::twoPi * static_cast<float> (bolt) / 6.0f;
-        const float bx = cx + std::cos (a) * (faceR * 0.72f);
-        const float by = cy + std::sin (a) * (faceR * 0.72f);
-        g.setColour (juce::Colour::fromRGB (5, 6, 11));
-        g.fillEllipse (bx - 2.0f, by - 2.0f, 4.0f, 4.0f);
-        g.setColour (juce::Colour::fromRGB (176, 164, 193).withAlpha (0.8f));
-        g.drawEllipse (bx - 1.6f, by - 1.6f, 3.2f, 3.2f, 0.65f);
-        g.drawLine (bx - 0.8f, by, bx + 0.8f, by, 0.55f);
-    }
-    g.setColour (juce::Colours::white.withAlpha (0.15f));
-    g.drawLine (cx - faceR * 0.52f, cy - faceR * 0.60f,
-                cx + faceR * 0.06f, cy - faceR * 0.84f, 1.0f);
+    active.addCentredArc (cx, cy, radius + 4.0f, radius + 4.0f, 0.0f, rotaryStartAngle, angle, true);
+    g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.25f));
+    g.strokePath (active, juce::PathStrokeType (7.0f));
+    g.setColour (juce::Colour::fromRGB (207, 160, 255));
+    g.strokePath (active, juce::PathStrokeType (2.0f));
+    const float px = cx + std::cos (angle - juce::MathConstants<float>::halfPi) * (radius * 0.62f);
+    const float py = cy + std::sin (angle - juce::MathConstants<float>::halfPi) * (radius * 0.62f);
+    g.setColour (juce::Colour::fromRGB (5, 4, 10).withAlpha (0.95f));
+    g.drawLine (cx + 1.2f, cy + 1.8f, px + 1.2f, py + 1.8f, 4.2f);
+    g.setColour (juce::Colour::fromRGB (244, 222, 255));
+    g.drawLine (cx, cy, px, py, 2.3f);
+    g.setColour (juce::Colour::fromRGB (235, 219, 255));
+    g.fillEllipse (cx - 3.0f, cy - 3.0f, 6.0f, 6.0f);
 }
 NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 {
@@ -235,6 +151,10 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneWordmark_svg,
                                                                       BinaryData::NocturneWordmark_svgSize)))
         wordmarkArtwork = juce::Drawable::createFromSVG (*svg);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturnePanelTexture_svg, BinaryData::NocturnePanelTexture_svgSize)))
+        panelTextureArtwork = juce::Drawable::createFromSVG (*svg);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneVoiceTexture_svg, BinaryData::NocturneVoiceTexture_svgSize)))
+        voiceTextureArtwork = juce::Drawable::createFromSVG (*svg);
     presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                        .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
     presetFolder.createDirectory();
@@ -465,6 +385,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         // Recessed instrument deck and tiny hardware fasteners.
         g.setColour (steelDark.withAlpha (0.68f));
         g.fillRoundedRectangle (x + 12.0f, y + 151.0f, pw - 24.0f, ph - 164.0f, 5.0f);
+        if (panelTextureArtwork != nullptr)
+            panelTextureArtwork->drawWithin (g, bay.reduced (3.0f), juce::RectanglePlacement::stretchToFit, 0.88f);
         g.setColour (accent.withAlpha (0.13f));
         g.drawRoundedRectangle (x + 13.0f, y + 152.0f, pw - 26.0f, ph - 166.0f, 4.0f, 0.8f);
         g.setColour (juce::Colours::white.withAlpha (0.035f));
@@ -486,6 +408,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (voice, 8.0f);
     g.setColour (juce::Colour::fromRGB (4, 5, 10));
     g.drawRoundedRectangle (voice, 8.0f, 1.8f);
+    if (voiceTextureArtwork != nullptr)
+        voiceTextureArtwork->drawWithin (g, voice.reduced (2.0f), juce::RectanglePlacement::stretchToFit, 0.96f);
     g.setColour (lavender.withAlpha (0.7f));
     g.fillRoundedRectangle (34.0f, 704.0f, 3.0f, 46.0f, 1.5f);
     g.setColour (bright);
