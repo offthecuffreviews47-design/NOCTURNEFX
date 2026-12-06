@@ -228,8 +228,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     // Keep an untouched copy for parallel wet/dry routing and input-driven ducking.
     inputBuffer.makeCopyOf (buffer, true);
-    const int delayMode = juce::roundToInt (delayCharacter->load());
-    const int duckSelection = juce::roundToInt (duckMode->load());
+    const int delayMode = juce::roundToInt (delayCharacter->load() * 2.0f);
+    const int duckSelection = juce::roundToInt (duckMode->load() * 3.0f);
     const float duckAmount = duckDepth->load();
     const float threshold = duckThreshold->load();
     const float releaseMs = duckRelease->load();
@@ -321,7 +321,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
         reverb.process (reverbContext);
 
-        const int spaceMode = juce::roundToInt (spaceCharacter->load());
+        const int spaceMode = juce::roundToInt (spaceCharacter->load() * 3.0f);
         const int pitchCapacity = static_cast<int> (pitchLines[0].size());
         const float ratio = spaceMode == 2 ? 2.0f : (spaceMode == 3 ? 0.5f : 1.0f);
         const float pitchRange = static_cast<float> (currentSampleRate * 0.075);
@@ -379,7 +379,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
 
     // Post-effect cabinet shaping: cascaded high-pass and low-pass stages.
-    const int cabMode = juce::roundToInt (cabinetMode->load());
+    const int cabMode = juce::roundToInt (cabinetMode->load() * 2.0f);
     if (cabMode != 0)
     {
         const float lowCutHz = cabMode == 1 ? 85.0f : 420.0f;
