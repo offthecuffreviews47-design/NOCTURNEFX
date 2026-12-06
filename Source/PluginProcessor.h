@@ -45,6 +45,13 @@ private:
     std::array<std::vector<float>, 2> subLines;
     std::array<std::vector<float>, 2> combLines;
     std::array<int, 2> subWrite { 0, 0 };
+    std::array<double, 2> subPhases { 0.0, 0.0 };
+    std::array<float, 2> bassLowState { 0.0f, 0.0f };
+    std::array<float, 2> bassHighState { 0.0f, 0.0f };
+    std::array<float, 2> bassHighInput { 0.0f, 0.0f };
+    std::array<std::vector<float>, 2> cassetteLines;
+    std::array<int, 2> cassetteWrite { 0, 0 };
+    double cassettePhase = 0.0;
     std::array<int, 2> combWrite { 0, 0 };
     std::array<float, 2> gateEnvelope { 0.0f, 0.0f };
     std::array<int, 2> gateHoldSamples { 0, 0 };

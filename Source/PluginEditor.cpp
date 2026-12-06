@@ -511,8 +511,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     const std::array<int, 6> selectorW { 194, 194, 194, 194, 194, 194 };
     for (int i = 0; i < 6; ++i)
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
-    place (freezeButton, 1010, 75, 92, 27);
-    place (cassetteButton, 1110, 75, 112, 27);
+    place (freezeButton, 650, 195, 92, 27);
+    place (cassetteButton, 1050, 195, 112, 27);
 
     // Voice and four additional performance controls share the lower expansion bay.
     const int controlsLeft = 28;

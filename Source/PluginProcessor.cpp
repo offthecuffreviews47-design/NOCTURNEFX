@@ -114,7 +114,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("preampVoice", "Preamp Voice", juce::StringArray { "Neutral", "Solid-State", "BBD Dark" }, 1));
     p.push_back (std::make_unique<Float> ("transientAmount", "Pick Bite", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("freezeEnabled", "Nocturne Sustain Freeze", false));
-    p.push_back (std::make_unique<Float> ("modulationLink", "Dynamic Mod Link", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("modulationLink", "Dynamic Mod Link", juce::StringArray { "Off", "Subtle", "Strong" }, 0));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cassetteMode", "Cassette Output", false));
 
     return { p.begin(), p.end() };
@@ -153,6 +153,11 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : pitchLines) line.assign (pitchCapacity, 0.0f);
     const auto subCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
     for (auto& line : subLines) line.assign (subCapacity, 0.0f);
+    const auto cassetteCapacity = static_cast<size_t> (sampleRate * 0.012) + 4;
+    for (auto& line : cassetteLines) line.assign (cassetteCapacity, 0.0f);
+    cassetteWrite = { 0, 0 }; cassettePhase = 0.0;
+    bassLowState = { 0.0f, 0.0f }; bassHighState = { 0.0f, 0.0f }; bassHighInput = { 0.0f, 0.0f };
+    subPhases = { 0.0, 0.0 };
     const auto combCapacity = static_cast<size_t> (sampleRate * 0.03) + 4;
     for (auto& line : combLines) line.assign (combCapacity, 0.0f);
     subWrite = { 0, 0 }; combWrite = { 0, 0 };
@@ -317,17 +322,22 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 auto& line = subLines[c]; int& wr = subWrite[c];
                 const float x = inputBuffer.getReadPointer (ch)[i];
                 line[static_cast<size_t> (wr)] = x;
-                const double p1 = pitchPhases[c], p2 = std::fmod (p1 + 0.5, 1.0);
+                const double p1 = subPhases[c], p2 = std::fmod (p1 + 0.5, 1.0);
                 auto read = [&] (double p) { const float d = 8.0f + static_cast<float> (p) * range;
                     float pos = static_cast<float> (wr) - d; while (pos < 0.0f) pos += static_cast<float> (cap);
                     const int a = static_cast<int> (pos) % cap, b = (a + 1) % cap; const float f = pos - std::floor (pos);
                     return line[static_cast<size_t> (a)] * (1.0f - f) + line[static_cast<size_t> (b)] * f; };
                 const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (p1));
                 const float sub = read (p1) * w + read (p2) * (1.0f - w);
-                pitchPhases[c] += inc; if (pitchPhases[c] >= 1.0) pitchPhases[c] -= 1.0;
+                subPhases[c] += inc; if (subPhases[c] >= 1.0) subPhases[c] -= 1.0;
                 wr = (wr + 1) % cap;
                 const float low = subLines[c][static_cast<size_t> ((wr + cap - 1) % cap)];
-                const float driven = std::tanh (low * (1.0f + bassDrive->load() * 5.0f));
+                const float hpCoeff = std::exp (-juce::MathConstants<float>::twoPi * 32.0f / static_cast<float> (currentSampleRate));
+                const float hp = hpCoeff * (bassHighState[c] + low - bassHighInput[c]);
+                bassHighInput[c] = low; bassHighState[c] = hp;
+                const float lpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 620.0f / static_cast<float> (currentSampleRate));
+                bassLowState[c] += lpCoeff * (hp - bassLowState[c]);
+                const float driven = std::tanh (bassLowState[c] * (1.0f + bassDrive->load() * 5.0f));
                 buffer.getWritePointer (ch)[i] += driven * bassMix->load() * 0.55f;
             }
     }
@@ -508,23 +518,35 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
-    // Cassette output: soft compression, gentle saturation and a dark bandwidth ceiling.
+    // Cassette output: soft compression, subtle modulated tape-time wobble and dark saturation.
     if (cassetteMode->load() > 0.5f)
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* data = buffer.getWritePointer (ch);
             for (int i = 0; i < numSamples; ++i)
             {
+                const auto c = static_cast<size_t> (ch);
+                auto& line = cassetteLines[c]; int& wr = cassetteWrite[c];
                 const float x = data[i];
-                const float compressed = x / (1.0f + std::abs (x) * 1.8f);
-                preampLowState[static_cast<size_t> (ch)] += 0.045f * (compressed - preampLowState[static_cast<size_t> (ch)]);
-                data[i] = std::tanh (preampLowState[static_cast<size_t> (ch)] * 1.18f);
+                line[static_cast<size_t> (wr)] = x;
+                const float wobble = std::sin (static_cast<float> (cassettePhase)) * static_cast<float> (currentSampleRate * 0.00022);
+                const float delay = juce::jlimit (2.0f, static_cast<float> (line.size() - 2), static_cast<float> (currentSampleRate * 0.0025) + wobble);
+                float pos = static_cast<float> (wr) - delay; while (pos < 0.0f) pos += static_cast<float> (line.size());
+                const int a = static_cast<int> (pos) % static_cast<int> (line.size());
+                const int b = (a + 1) % static_cast<int> (line.size()); const float f = pos - std::floor (pos);
+                const float wow = line[static_cast<size_t> (a)] * (1.0f - f) + line[static_cast<size_t> (b)] * f;
+                wr = (wr + 1) % static_cast<int> (line.size());
+                const float compressed = (x * 0.78f + wow * 0.22f) / (1.0f + std::abs (x) * 1.8f);
+                preampLowState[c] += 0.045f * (compressed - preampLowState[c]);
+                data[i] = std::tanh (preampLowState[c] * 1.18f);
+                cassettePhase += juce::MathConstants<double>::twoPi * 0.32 / currentSampleRate;
+                if (cassettePhase >= juce::MathConstants<double>::twoPi) cassettePhase -= juce::MathConstants<double>::twoPi;
             }
         }
 
     // Post-effect cabinet voicings are filter models, not third-party measured IR captures.
     // Post-effect cabinet shaping: cascaded high-pass and low-pass stages.
-    const int cabMode = juce::roundToInt (cabinetMode->load() * 2.0f);
+    const int cabMode = juce::roundToInt (cabinetMode->load() * 3.0f);
     if (cabMode != 0)
     {
         const float lowCutHz = cabMode == 1 ? 75.0f : (cabMode == 2 ? 115.0f : 420.0f);
