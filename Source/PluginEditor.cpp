@@ -197,7 +197,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         sliders[static_cast<size_t> (i)] = std::make_unique<juce::Slider>();
         auto& slider = *sliders[static_cast<size_t> (i)];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 68, 20);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, i >= 27 ? 52 : 68, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setNumDecimalPlacesToDisplay (i == 5 || i == 11 || i == 15 ? 0 : 2);
         addAndMakeVisible (slider);
@@ -473,7 +473,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Justification::left);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, (int) pw - 48, 23,
+        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 64 : (int) pw - 48, 23,
                     juce::Justification::left);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
