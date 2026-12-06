@@ -20,7 +20,8 @@ namespace
         "reverbSize", "reverbDamping", "reverbMix",
         "output",
         "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
-        "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold"
+        "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold",
+        "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix"
     };
 
     constexpr std::array<const char*, 27> parameterNames {
@@ -30,7 +31,8 @@ namespace
         "SIZE", "DAMPING", "MIX",
         "OUTPUT",
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
-        "BASS MIX", "RESONATOR", "GATE", "PICK BITE", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD"
+        "BASS MIX", "RESONATOR", "GATE", "PICK BITE", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
+        "RATE", "DEPTH", "FEEDBACK", "MIX"
     };
 }
 
@@ -213,10 +215,10 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 (audioProcessor.parameters, parameterIDs[static_cast<size_t> (i)], slider);
     }
 
-    const std::array<const char*, 4> bypassIDs {
-        "preampBypass", "chorusBypass", "delayBypass", "spaceBypass"
+    const std::array<const char*, 5> bypassIDs {
+        "preampBypass", "chorusBypass", "flangerBypass", "delayBypass", "spaceBypass"
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
     {
         bypassButtons[static_cast<size_t> (i)] = std::make_unique<juce::ToggleButton> ("ACTIVE");
         auto& button = *bypassButtons[static_cast<size_t> (i)];
@@ -418,25 +420,28 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
 
-    // Four tall, individually machined effect bays create a signal-console layout.
-    const std::array<juce::String, 4> names { "PREAMP", "CHORUS", "TAPE ECHO", "SPACE" };
-    const std::array<juce::String, 4> descriptors {
-        "INPUT / SATURATION", "MODULATION / WIDTH",
+    // Five dedicated effect bays; the two-control Preamp is intentionally compact.
+    const std::array<juce::String, 5> names { "PREAMP", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> descriptors {
+        "INPUT / SATURATION", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
     };
-    const std::array<juce::String, 4> indices { "01", "02", "03", "04" };
-    const std::array<juce::Colour, 4> accents {
+    const std::array<juce::String, 5> indices { "01", "02", "03", "04", "05" };
+    const std::array<juce::Colour, 5> accents {
         juce::Colour::fromRGB (194, 129, 255),
         juce::Colour::fromRGB (143, 133, 255),
+        juce::Colour::fromRGB (203, 111, 255),
         juce::Colour::fromRGB (211, 116, 220),
         juce::Colour::fromRGB (154, 157, 255)
     };
+    const std::array<float, 5> bayX { 22.0f, 214.0f, 478.0f, 742.0f, 1006.0f };
+    const std::array<float, 5> bayW { 180.0f, 252.0f, 252.0f, 252.0f, 252.0f };
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
     {
-        const float x = 22.0f + static_cast<float> (i) * 310.0f;
+        const float x = bayX[(size_t) i];
         const float y = 150.0f;
-        const float pw = 296.0f;
+        const float pw = bayW[(size_t) i];
         const float ph = 700.0f;
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
@@ -452,7 +457,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (silver.withAlpha (0.18f));
         g.drawRoundedRectangle (bay.reduced (2.0f), 6.0f, 0.8f);
 
-        // Recessed top rail and side rails; light is deliberately asymmetric.
         juce::ColourGradient rail (juce::Colour::fromRGB (74, 63, 91), x + 8.0f, y + 8.0f,
                                    juce::Colour::fromRGB (21, 24, 36), x + pw - 8.0f, y + 59.0f, false);
         g.setGradientFill (rail);
@@ -465,37 +469,35 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (accent.withAlpha (0.17f));
         g.setFont (juce::Font (juce::FontOptions ("Arial", 54.0f, juce::Font::bold)));
-        g.drawText (indices[(size_t) i], (int) x + 18, (int) y + 76, 80, 66,
+        g.drawText (indices[(size_t) i], (int) x + 18, (int) y + 76, (int) pw - 36, 66,
                     juce::Justification::left);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, 170, 23,
+        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, (int) pw - 48, 23,
                     juce::Justification::left);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-        g.drawText (descriptors[(size_t) i], (int) x + 25, (int) y + 43, 220, 13,
+        g.drawText (descriptors[(size_t) i], (int) x + 25, (int) y + 43, (int) pw - 48, 13,
                     juce::Justification::left);
 
-        // Etched waveform traces and measurement marks add depth without obscuring controls.
         g.setColour (accent.withAlpha (0.075f));
         juce::Path trace;
         const float traceY = y + 105.0f;
         trace.startNewSubPath (x + 24.0f, traceY + 18.0f);
-        for (int k = 0; k < 10; ++k)
+        for (int k = 0; k < 8; ++k)
         {
-            const float px = x + 24.0f + static_cast<float> (k) * 27.0f;
+            const float px = x + 24.0f + static_cast<float> (k) * (pw - 48.0f) / 7.0f;
             const float py = traceY + 18.0f + std::sin (static_cast<float> (k) * 1.7f + i) * (7.0f + (i + 1) * 2.0f);
             trace.lineTo (px, py);
         }
         g.strokePath (trace, juce::PathStrokeType (1.1f));
         g.setColour (accent.withAlpha (0.16f));
-        for (int k = 0; k < 8; ++k)
+        for (int k = 0; k < 6; ++k)
         {
-            const float tx = x + 25.0f + k * 34.0f;
+            const float tx = x + 25.0f + k * (pw - 50.0f) / 5.0f;
             g.drawLine (tx, y + 136.0f, tx, y + 143.0f + (k % 3) * 3.0f, 0.8f);
         }
 
-        // Recessed instrument deck and tiny hardware fasteners.
         g.setColour (steelDark.withAlpha (0.68f));
         g.fillRoundedRectangle (x + 12.0f, y + 151.0f, pw - 24.0f, ph - 164.0f, 5.0f);
         if (panelTextureArtwork != nullptr)
@@ -528,38 +530,42 @@ void NOCTURNEFXAudioProcessorEditor::resized()
                      juce::jmax (1, juce::roundToInt (w * sx)), juce::jmax (1, juce::roundToInt (h * sy)));
     };
     const int panelTop = 150;
-    const int panelWidth = 296;
-    const int panelGap = 14;
-    const std::array<int, 4> counts { 2, 3, 6, 3 };
-    const std::array<int, 4> starts { 0, 2, 5, 11 };
+    const std::array<int, 5> bayX { 22, 214, 478, 742, 1006 };
+    const std::array<int, 5> bayW { 180, 252, 252, 252, 252 };
+    const std::array<int, 5> counts { 2, 3, 4, 6, 3 };
+    const std::array<int, 5> starts { 0, 2, 27, 5, 11 };
 
-    for (int module = 0; module < 4; ++module)
+    for (int module = 0; module < 5; ++module)
     {
-        const int x = 22 + module * (panelWidth + panelGap);
+        const int x = bayX[(size_t) module];
+        const int width = bayW[(size_t) module];
         const int count = counts[(size_t) module];
-        const int columns = module == 0 ? 2 : 3;
-        const int cell = (panelWidth - 28) / columns;
+        const int columns = module == 0 ? 2 : (module == 2 ? 4 : 3);
+        const int cell = (width - 28) / columns;
         for (int j = 0; j < count; ++j)
         {
             const int index = starts[(size_t) module] + j;
-            const int col = module == 0 ? j : (module == 2 ? j % 3 : j);
-            const int row = module == 2 ? j / 3 : 0;
+            const int col = module == 0 ? j : (module == 2 ? j : j % 3);
+            const int row = module == 3 ? j / 3 : 0;
             const int centre = x + 14 + col * cell + cell / 2;
-            const int labelY = panelTop + (module == 2 ? 95 + row * 185 : 190);
-            const int sliderY = panelTop + (module == 2 ? 109 + row * 185 : 207);
-            const int sliderH = module == 2 ? 164 : (module == 0 ? 190 : 188);
-            const int sliderW = module == 0 ? 118 : (module == 2 ? 84 : 86);
-            place (*labels[(size_t) index], centre - 45, labelY, 90, 18);
+            const int labelY = panelTop + (module == 3 ? 95 + row * 185 : 190);
+            const int sliderY = panelTop + (module == 3 ? 109 + row * 185 : 207);
+            const int sliderH = module == 3 ? 164 : (module == 0 ? 170 : 178);
+            const int sliderW = module == 0 ? 108 : (module == 2 ? 58 : (module == 3 ? 84 : 72));
+            place (*labels[(size_t) index], centre - (module == 2 ? 30 : 45), labelY,
+                   module == 2 ? 60 : 90, 18);
             place (*sliders[(size_t) index], centre - sliderW / 2, sliderY, sliderW, sliderH);
         }
     }
 
-    for (int module = 0; module < 4; ++module)
+    for (int module = 0; module < 5; ++module)
     {
-        const int x = 22 + module * (panelWidth + panelGap);
-        place (*bypassButtons[(size_t) module], x + panelWidth - 101, panelTop + 17, 88, 27);
+        const int x = bayX[(size_t) module];
+        const int width = bayW[(size_t) module];
+        place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
-    place (pingPongButton, 22 + 2 * (panelWidth + panelGap) + panelWidth - 207, panelTop + 17, 98, 27);
+    // Ping-pong belongs to the Tape Echo bay.
+    place (pingPongButton, bayX[3] + 18, panelTop + 17, 98, 27);
 
     // Effect-specific sound engines remain on the Effects page.
     const std::array<int, 6> selectorX { 22, 229, 436, 643, 850, 1057 };
@@ -583,10 +589,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     modulationCharacterSelector.setVisible (! showingVoicePage);
     modulationTargetLabel.setVisible (! showingVoicePage);
     modulationTargetSelector.setVisible (! showingVoicePage);
-    place (modulationCharacterLabel, 344, 548, 260, 15);
-    place (modulationCharacterSelector, 344, 564, 260, 27);
-    place (modulationTargetLabel, 344, 596, 260, 15);
-    place (modulationTargetSelector, 344, 612, 260, 27);
+    place (modulationCharacterLabel, 229, 548, 222, 15);
+    place (modulationCharacterSelector, 229, 564, 222, 27);
+    place (modulationTargetLabel, 229, 596, 222, 15);
+    place (modulationTargetSelector, 229, 612, 222, 27);
 
     // Modular Voice controls are arranged in two readable rows on their own page.
     for (int i = 0; i < 12; ++i)
