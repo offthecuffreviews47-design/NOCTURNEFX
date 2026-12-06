@@ -29,7 +29,7 @@ private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
 
-    static constexpr int parameterCount = 15;
+    static constexpr int parameterCount = 20;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
