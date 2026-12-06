@@ -224,8 +224,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawEllipse (logoX - 29.0f, logoY - 29.0f, 58.0f, 58.0f, 5.0f);
     juce::Path crescent;
     crescent.addCentredArc (logoX, logoY, 24.0f, 24.0f, 0.0f,
-                            juce::MathConstants<float>::degreesToRadians (48.0f),
-                            juce::MathConstants<float>::degreesToRadians (312.0f), true);
+                            juce::degreesToRadians (48.0f),
+                            juce::degreesToRadians (312.0f), true);
     g.setColour (violet);
     g.strokePath (crescent, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
                                                   juce::PathStrokeType::rounded));
