@@ -189,10 +189,13 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (savePresetButton);
     effectsPageButton.setClickingTogglesState (false);
     voicePageButton.setClickingTogglesState (false);
-    effectsPageButton.onClick = [this] { setPage (false); };
-    voicePageButton.onClick = [this] { setPage (true); };
+    effectsPageButton.onClick = [this] { setPage (0); };
+    voicePageButton.onClick = [this] { setPage (1); };
+    tonePageButton.setClickingTogglesState (false);
+    tonePageButton.onClick = [this] { setPage (2); };
     addAndMakeVisible (effectsPageButton);
     addAndMakeVisible (voicePageButton);
+    addAndMakeVisible (tonePageButton);
 
     for (int i = 0; i < parameterCount; ++i)
     {
@@ -310,7 +313,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     setResizable (true, true);
     setResizeLimits (900, 650, 1600, 1125);
     setSize (1067, 750);
-    setPage (false);
+    setPage (0);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
@@ -380,7 +383,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawLine (675.0f, 30.0f, 675.0f, 111.0f, 1.0f);
     g.drawLine (1048.0f, 30.0f, 1048.0f, 111.0f, 1.0f);
 
-    if (showingVoicePage)
+    if (currentPage == 1)
     {
         juce::Rectangle<float> voicePage (22.0f, 150.0f, w - 44.0f, 724.0f);
         g.setColour (juce::Colours::black.withAlpha (0.94f));
@@ -433,6 +436,74 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (violet.withAlpha (0.18f));
         g.drawLine (48.0f, 575.0f, w - 48.0f, 575.0f, 1.0f);
         g.drawLine (48.0f, 620.0f, w - 48.0f, 620.0f, 1.0f);
+        return;
+    }
+
+    if (currentPage == 2)
+    {
+        const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.94f));
+        g.fillRoundedRectangle (page.translated (0.0f, 6.0f), 10.0f);
+        juce::ColourGradient metal (juce::Colour::fromRGB (55, 39, 75), 22.0f, 150.0f,
+                                    juce::Colour::fromRGB (8, 13, 23), w - 22.0f, 874.0f, false);
+        g.setGradientFill (metal);
+        g.fillRoundedRectangle (page, 10.0f);
+        g.setColour (juce::Colour::fromRGB (3, 5, 10));
+        g.drawRoundedRectangle (page, 10.0f, 2.0f);
+        if (panelTextureArtwork != nullptr)
+            panelTextureArtwork->drawWithin (g, page.reduced (3.0f),
+                                              juce::RectanglePlacement::stretchToFit, 0.90f);
+        g.setColour (lavender.withAlpha (0.9f));
+        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+        g.drawText ("TONE & MODULATION", 58, 174, 520, 34, juce::Justification::left);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("AMPLITUDE MOVEMENT  /  FREQUENCY SHAPING  /  SATURATION",
+                    60, 211, 700, 16, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.22f));
+        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
+
+        const std::array<juce::String, 3> titles { "TREMOLO", "3-BAND EQ", "OVERDRIVE" };
+        const std::array<juce::String, 3> descriptions {
+            "PULSE / AMPLITUDE MODULATION", "LOW / MID / HIGH TONE CONTROL", "ANALOG-INSPIRED SOFT CLIPPING"
+        };
+        const std::array<float, 3> xs { 48.0f, 464.0f, 880.0f };
+        const std::array<juce::Colour, 3> colours {
+            juce::Colour::fromRGB (176, 125, 255),
+            juce::Colour::fromRGB (135, 154, 255),
+            juce::Colour::fromRGB (214, 128, 239)
+        };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float x = xs[(size_t) i];
+            juce::Rectangle<float> card (x, 270.0f, 352.0f, 520.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.72f));
+            g.fillRoundedRectangle (card.translated (0.0f, 5.0f), 8.0f);
+            juce::ColourGradient cardMetal (juce::Colour::fromRGB (43, 39, 58), x, 270.0f,
+                                            juce::Colour::fromRGB (12, 16, 27), x + 352.0f, 790.0f, false);
+            g.setGradientFill (cardMetal);
+            g.fillRoundedRectangle (card, 8.0f);
+            g.setColour (colours[(size_t) i].withAlpha (0.38f));
+            g.drawRoundedRectangle (card, 8.0f, 1.0f);
+            g.fillRoundedRectangle (x + 16.0f, 286.0f, 3.0f, 44.0f, 1.5f);
+            g.setColour (colours[(size_t) i].withAlpha (0.13f));
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 50.0f, juce::Font::bold)));
+            g.drawText ("0" + juce::String (i + 1), (int) x + 22, 346, 110, 62, juce::Justification::left);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 20.0f, juce::Font::bold)));
+            g.drawText (titles[(size_t) i], (int) x + 24, 292, 290, 28, juce::Justification::left);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f, juce::Font::bold)));
+            g.drawText (descriptions[(size_t) i], (int) x + 25, 322, 300, 16, juce::Justification::left);
+            g.setColour (colours[(size_t) i].withAlpha (0.18f));
+            g.drawLine (x + 22.0f, 420.0f, x + 330.0f, 420.0f, 1.0f);
+        }
+        g.setColour (muted.withAlpha (0.62f));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
+        g.drawText ("NOCTURNE FX  •  TONE SHAPING / MODULATION",
+                    30, 882, 500, 10, juce::Justification::left);
         return;
     }
 
@@ -529,14 +600,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
-    if (! showingVoicePage)
-    {
-        g.setColour (juce::Colour::fromRGB (196, 165, 225).withAlpha (0.88f));
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 12.0f, juce::Font::bold)));
-        g.drawText ("TREMOLO", 240, 642, 190, 18, juce::Justification::centred);
-        g.drawText ("3-BAND EQ", 1020, 606, 210, 18, juce::Justification::centred);
-        g.drawText ("OVERDRIVE", 500, 606, 210, 18, juce::Justification::centred);
-    }
     // Minimal etched legends below the signal bays.
     g.setColour (muted.withAlpha (0.62f));
     g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
@@ -582,33 +645,62 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         }
     }
 
-    for (int i = 0; i < 8; ++i) bypassButtons[(size_t) i]->setVisible (! showingVoicePage);
+    for (int i = 0; i < 5; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 0);
+    for (int i = 5; i < 8; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 2);
     for (int module = 0; module < 5; ++module)
     {
         const int x = bayX[(size_t) module]; const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
-    // Additional effect controls occupy unused lower areas of existing effect bays.
+    // Legacy lower-bay placements are overridden below for the dedicated Tone page.
     place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 20, panelTop + 524, 82, 142);
     place (*labels[33], bayX[1] + 142, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 136, panelTop + 524, 82, 142);
-    place (*bypassButtons[5], bayX[1] + 76, panelTop + 668, 100, 27);
+
     place (*labels[34], bayX[4] + 18, panelTop + 470, 66, 18); place (*sliders[34], bayX[4] + 12, panelTop + 488, 70, 142);
     place (*labels[35], bayX[4] + 92, panelTop + 470, 66, 18); place (*sliders[35], bayX[4] + 86, panelTop + 488, 70, 142);
     place (*labels[36], bayX[4] + 166, panelTop + 470, 66, 18); place (*sliders[36], bayX[4] + 160, panelTop + 488, 70, 142);
-    place (*bypassButtons[6], bayX[4] + 76, panelTop + 668, 100, 27);
+
     place (*labels[37], bayX[2] + 58, panelTop + 470, 66, 18); place (*sliders[37], bayX[2] + 52, panelTop + 488, 70, 142);
     place (*labels[38], bayX[2] + 142, panelTop + 470, 66, 18); place (*sliders[38], bayX[2] + 136, panelTop + 488, 70, 142);
-    place (*bypassButtons[7], bayX[2] + 76, panelTop + 668, 100, 27);
+
     // Pick Attack and the simple compressor share the compact input/preamp bay.
-    labels[23]->setVisible (! showingVoicePage);
-    sliders[23]->setVisible (! showingVoicePage);
+    labels[23]->setVisible (currentPage == 0);
+    sliders[23]->setVisible (currentPage == 0);
+
+    // Dedicated Tone & Modulation page: Tremolo (32-33), EQ (34-36), Overdrive (37-38).
+    const std::array<int, 7> toneIndices { 32, 33, 34, 35, 36, 37, 38 };
+    const std::array<int, 3> toneX { 48, 464, 880 };
+    const std::array<int, 3> toneCounts { 2, 3, 2 };
+    int toneIndex = 0;
+    for (int module = 0; module < 3; ++module)
+    {
+        const int count = toneCounts[(size_t) module];
+        const int cardX = toneX[(size_t) module];
+        const int cellWidth = 308 / count;
+        for (int j = 0; j < count; ++j)
+        {
+            const int index = toneIndices[(size_t) toneIndex++];
+            const int centre = cardX + 22 + j * cellWidth + cellWidth / 2;
+            place (*labels[(size_t) index], centre - 48, 438, 96, 20);
+            place (*sliders[(size_t) index], centre - 58, 458, 116, 210);
+        }
+    }
+    place (*bypassButtons[5], 166, 716, 116, 30);
+    place (*bypassButtons[6], 582, 716, 116, 30);
+    place (*bypassButtons[7], 998, 716, 116, 30);
+    for (int i = 0; i < 7; ++i)
+    {
+        const int index = toneIndices[(size_t) i];
+        labels[(size_t) index]->setVisible (currentPage == 2);
+        sliders[(size_t) index]->setVisible (currentPage == 2);
+    }
     place (*labels[23], bayX[0] + 8, panelTop + 424, 76, 18);
     place (*sliders[23], bayX[0] + 4, panelTop + 442, 72, 166);
     labels[31]->setVisible (! showingVoicePage);
     sliders[31]->setVisible (! showingVoicePage);
     place (*labels[31], bayX[0] + 96, panelTop + 424, 78, 18);
     place (*sliders[31], bayX[0] + 92, panelTop + 442, 76, 166);
-    compressorButton.setVisible (! showingVoicePage);
+    compressorButton.setVisible (currentPage == 0);
     place (compressorButton, bayX[0] + 96, panelTop + 628, 76, 27);
 
     // Ping-pong belongs to the Tape Echo bay.
@@ -619,23 +711,25 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     const std::array<int, 6> selectorW { 194, 194, 194, 194, 194, 194 };
     for (int i = 0; i < 6; ++i)
     {
-        modeSelectors[(size_t) i]->setVisible (! showingVoicePage);
+        modeSelectors[(size_t) i]->setVisible (currentPage == 0);
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
     }
     freezeButton.setVisible (showingVoicePage);
-    cassetteButton.setVisible (! showingVoicePage);
+    cassetteButton.setVisible (currentPage == 0);
     place (freezeButton, 1050, 174, 112, 29);
     place (cassetteButton, 1050, 195, 112, 27);
-    place (effectsPageButton, 690, 88, 142, 27);
-    place (voicePageButton, 842, 88, 164, 27);
-    effectsPageButton.setToggleState (! showingVoicePage, juce::dontSendNotification);
-    voicePageButton.setToggleState (showingVoicePage, juce::dontSendNotification);
+    place (effectsPageButton, 676, 88, 132, 27);
+    place (voicePageButton, 818, 88, 164, 27);
+    place (tonePageButton, 992, 88, 176, 27);
+    effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
+    voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
+    tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
 
     // Modulation macro selectors belong to the Effects page.
-    modulationCharacterLabel.setVisible (! showingVoicePage);
-    modulationCharacterSelector.setVisible (! showingVoicePage);
-    modulationTargetLabel.setVisible (! showingVoicePage);
-    modulationTargetSelector.setVisible (! showingVoicePage);
+    modulationCharacterLabel.setVisible (currentPage == 0);
+    modulationCharacterSelector.setVisible (currentPage == 0);
+    modulationTargetLabel.setVisible (currentPage == 0);
+    modulationTargetSelector.setVisible (currentPage == 0);
     place (modulationCharacterLabel, 229, 548, 222, 15);
     place (modulationCharacterSelector, 229, 564, 222, 27);
     place (modulationTargetLabel, 229, 596, 222, 15);
@@ -643,8 +737,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 
     for (int i = 32; i < 39; ++i)
     {
-        labels[(size_t) i]->setVisible (! showingVoicePage);
-        sliders[(size_t) i]->setVisible (! showingVoicePage);
+        labels[(size_t) i]->setVisible (currentPage == 2);
+        sliders[(size_t) i]->setVisible (currentPage == 2);
     }
     // Voice and secondary texture controls remain on their own page; Pick Attack is on Effects.
     const std::array<int, 11> voiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
@@ -656,15 +750,15 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int centre = 48 + col * 197 + 98;
         const int labelY = row == 0 ? 350 : 608;
         const int sliderY = row == 0 ? 365 : 623;
-        labels[(size_t) index]->setVisible (showingVoicePage);
-        sliders[(size_t) index]->setVisible (showingVoicePage);
+        labels[(size_t) index]->setVisible (currentPage == 1);
+        sliders[(size_t) index]->setVisible (currentPage == 1);
         place (*labels[(size_t) index], centre - 72, labelY, 144, 18);
         place (*sliders[(size_t) index], centre - 68, sliderY, 136, 190);
     }
     for (int i = 0; i < 15; ++i)
     {
-        labels[(size_t) i]->setVisible (! showingVoicePage || i == 14);
-        sliders[(size_t) i]->setVisible (! showingVoicePage || i == 14);
+        labels[(size_t) i]->setVisible (currentPage == 0 || i == 14);
+        sliders[(size_t) i]->setVisible (currentPage == 0 || i == 14);
     }
     labels[23]->setVisible (! showingVoicePage);
     sliders[23]->setVisible (! showingVoicePage);
@@ -675,9 +769,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (savePresetButton, 884, 52, 122, 31);
 }
 
-void NOCTURNEFXAudioProcessorEditor::setPage (bool showVoicePage)
+void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
-    showingVoicePage = showVoicePage;
+    currentPage = juce::jlimit (0, 2, page);
     resized();
     repaint();
 }
