@@ -15,7 +15,7 @@ namespace
 
     constexpr std::array<const char*, 27> parameterIDs {
         "drive", "tone",
-        "chorusRate", "chorusDepth", "chorusMix",
+        "modulationAmount", "modulationSpeed", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
         "reverbSize", "reverbDamping", "reverbMix",
         "output",
@@ -25,7 +25,7 @@ namespace
 
     constexpr std::array<const char*, 27> parameterNames {
         "DRIVE", "TONE",
-        "RATE", "DEPTH", "MIX",
+        "AMOUNT", "SPEED", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
         "SIZE", "DAMPING", "MIX",
         "OUTPUT",
@@ -257,6 +257,26 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         modeAttachments[static_cast<size_t> (i)] = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
             (audioProcessor.parameters, selectorIDs[static_cast<size_t> (i)], selector);
     }
+
+    // Dedicated macro modulation controls live in the Chorus bay.
+    modulationCharacterSelector.addItemList (juce::StringArray { "Smooth", "Vintage", "Unstable", "Warped", "Random" }, 1);
+    modulationTargetSelector.addItemList (juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 1);
+    addAndMakeVisible (modulationCharacterSelector);
+    addAndMakeVisible (modulationTargetSelector);
+    modulationCharacterLabel.setText ("CHARACTER", juce::dontSendNotification);
+    modulationTargetLabel.setText ("TARGET", juce::dontSendNotification);
+    modulationCharacterLabel.setJustificationType (juce::Justification::centredLeft);
+    modulationTargetLabel.setJustificationType (juce::Justification::centredLeft);
+    modulationCharacterLabel.setColour (juce::Label::textColourId, muted);
+    modulationTargetLabel.setColour (juce::Label::textColourId, muted);
+    modulationCharacterLabel.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold)));
+    modulationTargetLabel.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold)));
+    addAndMakeVisible (modulationCharacterLabel);
+    addAndMakeVisible (modulationTargetLabel);
+    modulationCharacterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+        (audioProcessor.parameters, "modulationCharacter", modulationCharacterSelector);
+    modulationTargetAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+        (audioProcessor.parameters, "modulationTarget", modulationTargetSelector);
     addAndMakeVisible (freezeButton);
     addAndMakeVisible (cassetteButton);
     freezeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "freezeEnabled", freezeButton);
@@ -513,6 +533,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
     place (freezeButton, 650, 195, 92, 27);
     place (cassetteButton, 1050, 195, 112, 27);
+
+    // Unified modulation character and destination selectors sit below the Amount/Speed macros.
+    place (modulationCharacterLabel, 344, 548, 260, 15);
+    place (modulationCharacterSelector, 344, 564, 260, 27);
+    place (modulationTargetLabel, 344, 596, 260, 15);
+    place (modulationTargetSelector, 344, 612, 260, 27);
 
     // Voice and four additional performance controls share the lower expansion bay.
     const int controlsLeft = 28;
