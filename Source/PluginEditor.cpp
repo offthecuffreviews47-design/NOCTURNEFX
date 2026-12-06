@@ -218,6 +218,22 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (background);
 
+    // Deep charcoal metal substrate with a restrained violet atmospheric glow.
+    juce::ColourGradient atmosphere (juce::Colour::fromRGB (39, 24, 55).withAlpha (0.42f),
+                                      getWidth() * 0.52f, 5.0f,
+                                      juce::Colour::fromRGB (8, 10, 14), getWidth() * 0.52f,
+                                      static_cast<float> (getHeight()), false);
+    g.setGradientFill (atmosphere);
+    g.fillAll();
+
+    // Subtle radial halo behind the logo, built from layered translucent rings.
+    for (int i = 12; i >= 1; --i)
+    {
+        const float r = 18.0f + static_cast<float> (i) * 13.0f;
+        g.setColour (violet.withAlpha (0.012f + 0.002f * static_cast<float> (12 - i)));
+        g.drawEllipse (205.0f - r, 57.0f - r * 0.55f, r * 2.0f, r * 1.1f, 3.0f);
+    }
+
     // Sparse etched circuitry: drawn with JUCE primitives, no image assets.
     g.setColour (violet.withAlpha (0.035f));
     for (int y = 108; y < getHeight() - 12; y += 12)
@@ -236,6 +252,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                                    juce::Colour::fromRGB (20, 22, 26), 18.0f, 98.0f, false);
     g.setGradientFill (fascia);
     g.fillRoundedRectangle (18.0f, 16.0f, 964.0f, 82.0f, 7.0f);
+    g.setColour (juce::Colour::fromRGB (7, 7, 11).withAlpha (0.85f));
+    g.drawRoundedRectangle (18.0f, 16.0f, 964.0f, 82.0f, 7.0f, 2.0f);
+    g.setColour (juce::Colour::fromRGB (121, 105, 145).withAlpha (0.24f));
+    g.drawLine (28.0f, 19.0f, 972.0f, 19.0f, 1.0f);
     g.setColour (violet.withAlpha (0.18f));
     g.drawHorizontalLine (97, 26.0f, 974.0f);
 
@@ -285,11 +305,16 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Gothic wordmark with a subtle dark extrusion and violet thorn crown.
-    g.setColour (juce::Colour::fromRGB (8, 6, 13));
-    g.setFont (juce::Font (juce::FontOptions ("Didot", 39.0f, juce::Font::bold)));
-    g.drawText ("NOCTURNE", 112, 21, 430, 53, juce::Justification::left);
+    // Multi-pass embossed lettering: dark extrusion, violet underglow, then silver face.
+    g.setFont (juce::Font (juce::FontOptions ("Didot", 42.0f, juce::Font::bold)));
+    g.setColour (violet.withAlpha (0.16f));
+    g.drawText ("NOCTURNE", 110, 21, 435, 53, juce::Justification::left);
+    g.setColour (juce::Colour::fromRGB (5, 4, 9));
+    g.drawText ("NOCTURNE", 113, 23, 435, 53, juce::Justification::left);
     g.setColour (juce::Colour::fromRGB (239, 228, 255));
-    g.drawText ("NOCTURNE", 109, 18, 430, 53, juce::Justification::left);
+    g.drawText ("NOCTURNE", 109, 18, 435, 53, juce::Justification::left);
+    g.setColour (juce::Colour::fromRGB (255, 255, 255).withAlpha (0.24f));
+    g.drawText ("NOCTURNE", 109, 17, 435, 53, juce::Justification::left);
     juce::Path crown;
     crown.startNewSubPath (112.0f, 23.0f);
     crown.lineTo (102.0f, 12.0f);
@@ -324,10 +349,19 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         const auto x = margin + i * (cardWidth + gap);
         const juce::Rectangle<float> card (static_cast<float> (x), static_cast<float> (top),
                                            static_cast<float> (cardWidth), static_cast<float> (cardHeight));
-        g.setColour (panel);
-        g.fillRoundedRectangle (card, 7.0f);
-        g.setColour (panelEdge);
-        g.drawRoundedRectangle (card, 7.0f, 1.0f);
+        // Recessed, layered metal module chassis.
+        g.setColour (juce::Colours::black.withAlpha (0.62f));
+        g.fillRoundedRectangle (card.translated (0.0f, 4.0f), 8.0f);
+        juce::ColourGradient moduleMetal (juce::Colour::fromRGB (48, 43, 57),
+                                          card.getX(), card.getY(),
+                                          juce::Colour::fromRGB (19, 21, 26),
+                                          card.getRight(), card.getBottom(), false);
+        g.setGradientFill (moduleMetal);
+        g.fillRoundedRectangle (card, 8.0f);
+        g.setColour (juce::Colour::fromRGB (7, 8, 12).withAlpha (0.9f));
+        g.drawRoundedRectangle (card, 8.0f, 2.0f);
+        g.setColour (juce::Colour::fromRGB (137, 119, 157).withAlpha (0.24f));
+        g.drawRoundedRectangle (card.reduced (2.0f), 6.0f, 1.0f);
         g.setColour (violet.withAlpha (0.14f));
         g.fillRoundedRectangle (card.getX() + 10.0f, card.getY() + 12.0f, 8.0f, 29.0f, 4.0f);
         g.setColour (violet);
