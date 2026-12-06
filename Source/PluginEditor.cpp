@@ -31,7 +31,7 @@ namespace
         "SIZE", "DAMPING", "MIX",
         "OUTPUT",
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
-        "BASS MIX", "RESONATOR", "GATE", "PICK BITE", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
+        "BASS MIX", "RESONATOR", "GATE", "PICK ATTACK", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
         "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT"
     };
 }
