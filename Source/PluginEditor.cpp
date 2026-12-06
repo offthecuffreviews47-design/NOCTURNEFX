@@ -239,44 +239,55 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (violet.withAlpha (0.18f));
     g.drawHorizontalLine (97, 26.0f, 974.0f);
 
-    // Original thorn-crescent insignia and gothic wordmark, drawn entirely in vectors.
-    const float logoX = 69.0f, logoY = 57.0f;
-    g.setColour (juce::Colour::fromRGB (8, 7, 13));
-    g.fillEllipse (logoX - 30.0f, logoY - 30.0f, 60.0f, 60.0f);
-    g.setColour (violet.withAlpha (0.24f));
-    g.drawEllipse (logoX - 31.0f, logoY - 31.0f, 62.0f, 62.0f, 4.0f);
-    juce::Path sigil;
-    sigil.startNewSubPath (logoX, logoY - 24.0f);
-    sigil.cubicTo (logoX - 21.0f, logoY - 8.0f, logoX - 18.0f, logoY + 15.0f, logoX, logoY + 24.0f);
-    sigil.cubicTo (logoX + 18.0f, logoY + 15.0f, logoX + 21.0f, logoY - 8.0f, logoX, logoY - 24.0f);
-    sigil.closeSubPath();
-    g.setColour (violet.withAlpha (0.18f));
-    g.fillPath (sigil);
-    g.setColour (juce::Colour::fromRGB (222, 202, 255));
-    g.strokePath (sigil, juce::PathStrokeType (1.8f));
-    juce::Path spine;
-    spine.startNewSubPath (logoX, logoY - 25.0f);
-    spine.lineTo (logoX - 3.0f, logoY - 7.0f);
-    spine.lineTo (logoX + 2.0f, logoY + 2.0f);
-    spine.lineTo (logoX - 2.0f, logoY + 24.0f);
-    g.setColour (violet);
-    g.strokePath (spine, juce::PathStrokeType (2.0f));
-    for (int side : { -1, 1 })
-        for (int i = 0; i < 4; ++i)
-        {
-            const float yy = logoY - 15.0f + i * 10.0f;
-            juce::Path thorn;
-            thorn.startNewSubPath (logoX + side * 11.0f, yy);
-            thorn.lineTo (logoX + side * (22.0f + (i % 2) * 3.0f), yy - 7.0f);
-            thorn.lineTo (logoX + side * 17.0f, yy + 2.0f);
-            g.setColour (violet.withAlpha (0.88f));
-            g.strokePath (thorn, juce::PathStrokeType (1.4f));
-        }
+    // Purple crescent moon emblem with layered glow; replaces the old waveform/audio symbol.
+    const float moonX = 70.0f, moonY = 57.0f;
+    for (int layer = 5; layer >= 1; --layer)
+    {
+        g.setColour (violet.withAlpha (0.035f * static_cast<float> (6 - layer)));
+        g.drawEllipse (moonX - 26.0f - layer * 2.0f, moonY - 26.0f - layer * 2.0f,
+                       52.0f + layer * 4.0f, 52.0f + layer * 4.0f,
+                       2.0f + layer * 0.35f);
+    }
 
-    // The wordmark uses a high-contrast gothic serif with hand-drawn thorn terminals.
-    g.setColour (juce::Colour::fromRGB (12, 9, 18));
-    g.setFont (juce::Font (juce::FontOptions ("Didot", 38.0f, juce::Font::bold)));
-    g.drawText ("NOCTURNE", 111, 20, 430, 53, juce::Justification::left);
+    // Crescent silhouette, cut inward with a second curve to create a clean lunar sliver.
+    juce::Path crescent;
+    crescent.startNewSubPath (moonX + 13.0f, moonY - 25.0f);
+    crescent.cubicTo (moonX - 20.0f, moonY - 22.0f, moonX - 24.0f, moonY + 20.0f,
+                      moonX + 11.0f, moonY + 25.0f);
+    crescent.cubicTo (moonX - 2.0f, moonY + 12.0f, moonX - 3.0f, moonY - 10.0f,
+                      moonX + 13.0f, moonY - 25.0f);
+    crescent.closeSubPath();
+    g.setColour (violet.withAlpha (0.22f));
+    g.fillPath (crescent);
+    g.setColour (juce::Colour::fromRGB (219, 190, 255));
+    g.strokePath (crescent, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+    juce::Path innerGlow;
+    innerGlow.startNewSubPath (moonX + 8.0f, moonY - 20.0f);
+    innerGlow.cubicTo (moonX - 12.0f, moonY - 13.0f, moonX - 13.0f, moonY + 14.0f,
+                       moonX + 7.0f, moonY + 20.0f);
+    g.setColour (violet.withAlpha (0.95f));
+    g.strokePath (innerGlow, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+
+    // Small thorn accents frame the moon without resembling an audio waveform.
+    for (int side : { -1, 1 })
+    {
+        juce::Path thorn;
+        thorn.startNewSubPath (moonX + side * 16.0f, moonY - 10.0f);
+        thorn.lineTo (moonX + side * 29.0f, moonY - 20.0f);
+        thorn.lineTo (moonX + side * 23.0f, moonY - 7.0f);
+        thorn.startNewSubPath (moonX + side * 18.0f, moonY + 11.0f);
+        thorn.lineTo (moonX + side * 28.0f, moonY + 19.0f);
+        thorn.lineTo (moonX + side * 22.0f, moonY + 7.0f);
+        g.setColour (violet.withAlpha (0.9f));
+        g.strokePath (thorn, juce::PathStrokeType (1.4f));
+    }
+
+    // Gothic wordmark with a subtle dark extrusion and violet thorn crown.
+    g.setColour (juce::Colour::fromRGB (8, 6, 13));
+    g.setFont (juce::Font (juce::FontOptions ("Didot", 39.0f, juce::Font::bold)));
+    g.drawText ("NOCTURNE", 112, 21, 430, 53, juce::Justification::left);
     g.setColour (juce::Colour::fromRGB (239, 228, 255));
     g.drawText ("NOCTURNE", 109, 18, 430, 53, juce::Justification::left);
     juce::Path crown;
