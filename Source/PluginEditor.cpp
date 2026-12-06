@@ -443,7 +443,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
     g.drawText ("05  MODULAR VOICE", 49, 704, 235, 22, juce::Justification::left);
     g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f)));
+    g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f, juce::Font::plain)));
     g.drawText ("DYNAMICS-DRIVEN OSCILLATOR", 50, 730, 220, 13, juce::Justification::left);
     g.drawText ("SUB TEXTURE / MODULATION", 50, 745, 220, 13, juce::Justification::left);
     g.setColour (violet.withAlpha (0.22f));
