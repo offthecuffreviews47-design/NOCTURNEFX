@@ -6,7 +6,9 @@ namespace
     const juce::Colour background  = juce::Colour::fromRGB (17, 19, 21);
     const juce::Colour panel       = juce::Colour::fromRGB (29, 32, 34);
     const juce::Colour panelEdge   = juce::Colour::fromRGB (65, 69, 70);
-    const juce::Colour amber       = juce::Colour::fromRGB (222, 139, 55);
+    const juce::Colour violet      = juce::Colour::fromRGB (174, 112, 255);
+    const juce::Colour violetDim   = juce::Colour::fromRGB (91, 57, 145);
+    const juce::Colour violetDeep  = juce::Colour::fromRGB (45, 31, 67);
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
@@ -51,7 +53,11 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
                    diameter, diameter);
     g.setColour (juce::Colour::fromRGB (83, 87, 87));
     g.fillEllipse (centreX - radius, centreY - radius, diameter, diameter);
-    g.setColour (juce::Colour::fromRGB (38, 41, 42));
+    juce::ColourGradient faceGradient (juce::Colour::fromRGB (55, 49, 64),
+                                         centreX - radius, centreY - radius,
+                                         juce::Colour::fromRGB (25, 27, 31),
+                                         centreX + radius, centreY + radius, false);
+    g.setGradientFill (faceGradient);
     g.fillEllipse (centreX - radius + 3.0f, centreY - radius + 3.0f,
                    diameter - 6.0f, diameter - 6.0f);
 
@@ -70,7 +76,10 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     juce::Path valueArc;
     valueArc.addCentredArc (centreX, centreY, radius - 2.0f, radius - 2.0f,
                             0.0f, rotaryStartAngle, angle, true);
-    g.setColour (amber);
+    g.setColour (violet.withAlpha (0.16f));
+    g.strokePath (valueArc, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+    g.setColour (violet);
     g.strokePath (valueArc, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
                                                   juce::PathStrokeType::rounded));
 
@@ -147,13 +156,28 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (background);
 
+    // Sparse etched circuitry: drawn with JUCE primitives, no image assets.
+    g.setColour (violet.withAlpha (0.035f));
+    for (int y = 108; y < getHeight() - 12; y += 12)
+        g.drawHorizontalLine (y, 20.0f, static_cast<float> (getWidth() - 20));
+    g.setColour (violet.withAlpha (0.045f));
+    for (int x = 34; x < getWidth() - 20; x += 48)
+    {
+        g.drawLine (static_cast<float> (x), 104.0f, static_cast<float> (x + 16), 116.0f, 0.7f);
+        g.drawLine (static_cast<float> (x + 16), 116.0f, static_cast<float> (x + 16), 124.0f, 0.7f);
+    }
+
     // Fine inset border and top hardware fascia.
     g.setColour (juce::Colour::fromRGB (43, 46, 47));
     g.drawRect (getLocalBounds().reduced (1), 1);
-    g.setColour (juce::Colour::fromRGB (24, 27, 28));
+    juce::ColourGradient fascia (juce::Colour::fromRGB (38, 34, 46), 18.0f, 16.0f,
+                                   juce::Colour::fromRGB (20, 22, 26), 18.0f, 98.0f, false);
+    g.setGradientFill (fascia);
     g.fillRoundedRectangle (18.0f, 16.0f, 964.0f, 82.0f, 7.0f);
+    g.setColour (violet.withAlpha (0.18f));
+    g.drawHorizontalLine (97, 26.0f, 974.0f);
 
-    g.setColour (amber);
+    g.setColour (violet);
     g.fillRoundedRectangle (31.0f, 31.0f, 4.0f, 48.0f, 2.0f);
     g.setColour (bright);
     g.setFont (juce::Font (juce::FontOptions (27.0f, juce::Font::bold)));
@@ -176,13 +200,15 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (card, 7.0f);
         g.setColour (panelEdge);
         g.drawRoundedRectangle (card, 7.0f, 1.0f);
-        g.setColour (amber);
-        g.fillRoundedRectangle (card.getX() + 14.0f, card.getY() + 17.0f, 3.0f, 19.0f, 1.5f);
+        g.setColour (violet.withAlpha (0.14f));
+        g.fillRoundedRectangle (card.getX() + 10.0f, card.getY() + 12.0f, 8.0f, 29.0f, 4.0f);
+        g.setColour (violet);
+        g.fillRoundedRectangle (card.getX() + 13.0f, card.getY() + 17.0f, 3.0f, 19.0f, 1.5f);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
         g.drawText (titles[static_cast<size_t> (i)],
                     x + 25, top + 14, cardWidth - 38, 25, juce::Justification::left);
-        g.setColour (juce::Colour::fromRGB (54, 58, 58));
+        g.setColour (violetDim.withAlpha (0.75f));
         g.drawLine (static_cast<float> (x + 14), static_cast<float> (top + 51),
                     static_cast<float> (x + cardWidth - 14), static_cast<float> (top + 51), 1.0f);
         g.setColour (muted);
@@ -201,7 +227,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (24.0f, 477.0f, static_cast<float> (getWidth() - 48), 91.0f, 7.0f);
     g.setColour (panelEdge);
     g.drawRoundedRectangle (24.0f, 477.0f, static_cast<float> (getWidth() - 48), 91.0f, 7.0f, 1.0f);
-    g.setColour (amber);
+    g.setColour (violet);
     g.fillRoundedRectangle (39.0f, 493.0f, 3.0f, 56.0f, 1.5f);
     g.setColour (bright);
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
@@ -209,7 +235,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (muted);
     g.setFont (juce::Font (juce::FontOptions (9.0f)));
     g.drawText ("FINAL LEVEL", 53, 515, 150, 18, juce::Justification::left);
-    g.setColour (amber);
+    g.setColour (violet.withAlpha (0.18f));
+    g.fillEllipse (getWidth() - 49.0f, 504.0f, 15.0f, 15.0f);
+    g.setColour (violet);
     g.fillEllipse (getWidth() - 45.0f, 508.0f, 7.0f, 7.0f);
 }
 
