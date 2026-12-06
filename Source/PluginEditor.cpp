@@ -186,6 +186,14 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         };
     }
 
+    pingPongButton.setClickingTogglesState (true);
+    pingPongButton.setColour (juce::ToggleButton::textColourId, bright);
+    pingPongButton.setColour (juce::ToggleButton::tickColourId, violet);
+    pingPongButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+    addAndMakeVisible (pingPongButton);
+    pingPongAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "tapePingPong", pingPongButton);
+
     // Set the editor size only after all child controls exist. JUCE calls resized()
     // immediately from setSize(), so doing this earlier dereferences uncreated controls.
     setSize (1000, 590);
@@ -334,6 +342,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             (x + cardWidth - 70, top + 13, 58, 25);
     }
 
+    pingPongButton.setBounds (margin + 2 * (cardWidth + gap) + 12, top + 310, cardWidth - 24, 22);
     labels[14]->setBounds (getWidth() - 185, 486, 82, 18);
     sliders[14]->setBounds (getWidth() - 185, 500, 82, 66);
     presetSelector.setBounds (590, 40, 230, 30);
