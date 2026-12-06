@@ -13,7 +13,7 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 27> parameterIDs {
+    constexpr std::array<const char*, 32> parameterIDs {
         "drive", "tone",
         "modulationAmount", "modulationSpeed", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
@@ -21,10 +21,10 @@ namespace
         "output",
         "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
         "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold",
-        "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix"
+        "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix", "compressorAmount"
     };
 
-    constexpr std::array<const char*, 27> parameterNames {
+    constexpr std::array<const char*, 32> parameterNames {
         "DRIVE", "TONE",
         "AMOUNT", "SPEED", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
@@ -32,7 +32,7 @@ namespace
         "OUTPUT",
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
         "BASS MIX", "RESONATOR", "GATE", "PICK BITE", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
-        "RATE", "DEPTH", "FEEDBACK", "MIX"
+        "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT"
     };
 }
 
@@ -197,7 +197,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         sliders[static_cast<size_t> (i)] = std::make_unique<juce::Slider>();
         auto& slider = *sliders[static_cast<size_t> (i)];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, i >= 27 ? 52 : 68, 20);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, (i >= 27 || i == 23) ? 52 : 68, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setNumDecimalPlacesToDisplay (i == 5 || i == 11 || i == 15 ? 0 : 2);
         addAndMakeVisible (slider);
@@ -237,6 +237,19 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         };
         button.setButtonText (button.getToggleState() ? "BYPASS" : "ACTIVE");
     }
+
+    compressorButton.setClickingTogglesState (true);
+    compressorButton.setColour (juce::ToggleButton::textColourId, bright);
+    compressorButton.setColour (juce::ToggleButton::tickColourId, violet);
+    compressorButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+    addAndMakeVisible (compressorButton);
+    compressorAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "compressorBypass", compressorButton);
+    compressorButton.onClick = [this]
+    {
+        compressorButton.setButtonText (compressorButton.getToggleState() ? "COMP OFF" : "COMP ON");
+    };
+    compressorButton.setButtonText (compressorButton.getToggleState() ? "COMP OFF" : "COMP ON");
 
     pingPongButton.setClickingTogglesState (true);
     pingPongButton.setColour (juce::ToggleButton::textColourId, bright);
@@ -564,6 +577,18 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
+    // Pick Attack and the simple compressor share the compact input/preamp bay.
+    labels[23]->setVisible (! showingVoicePage);
+    sliders[23]->setVisible (! showingVoicePage);
+    place (*labels[23], bayX[0] + 8, panelTop + 424, 76, 18);
+    place (*sliders[23], bayX[0] + 4, panelTop + 442, 72, 166);
+    labels[31]->setVisible (! showingVoicePage);
+    sliders[31]->setVisible (! showingVoicePage);
+    place (*labels[31], bayX[0] + 96, panelTop + 424, 78, 18);
+    place (*sliders[31], bayX[0] + 92, panelTop + 442, 76, 166);
+    compressorButton.setVisible (! showingVoicePage);
+    place (compressorButton, bayX[0] + 96, panelTop + 628, 76, 27);
+
     // Ping-pong belongs to the Tape Echo bay.
     place (pingPongButton, bayX[3] + 18, panelTop + 17, 98, 27);
 
@@ -594,10 +619,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (modulationTargetLabel, 229, 596, 222, 15);
     place (modulationTargetSelector, 229, 612, 222, 27);
 
-    // Modular Voice controls are arranged in two readable rows on their own page.
-    for (int i = 0; i < 12; ++i)
+    // Voice and secondary texture controls remain on their own page; Pick Attack is on Effects.
+    const std::array<int, 11> voiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
+    for (int i = 0; i < static_cast<int> (voiceControlIndices.size()); ++i)
     {
-        const int index = 15 + i;
+        const int index = voiceControlIndices[(size_t) i];
         const int row = i / 6;
         const int col = i % 6;
         const int centre = 48 + col * 197 + 98;
@@ -613,6 +639,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) i]->setVisible (! showingVoicePage || i == 14);
         sliders[(size_t) i]->setVisible (! showingVoicePage || i == 14);
     }
+    labels[23]->setVisible (! showingVoicePage);
+    sliders[23]->setVisible (! showingVoicePage);
 
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
