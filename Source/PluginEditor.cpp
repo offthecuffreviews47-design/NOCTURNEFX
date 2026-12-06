@@ -186,6 +186,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             auto& b = *bypassButtons[static_cast<size_t> (i)];
             b.setButtonText (b.getToggleState() ? "BYPASS" : "ACTIVE");
         };
+        button.setButtonText (button.getToggleState() ? "BYPASS" : "ACTIVE");
     }
 
     pingPongButton.setClickingTogglesState (true);
@@ -421,8 +422,10 @@ void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
     for (size_t i = 0; i < ids.size(); ++i)
         if (auto* p = audioProcessor.parameters.getParameter (ids[i]))
             p->setValueNotifyingHost (p->convertTo0to1 (bank[static_cast<size_t> (index)][i]));
-    if (auto* p = audioProcessor.parameters.getParameter ("tapePingPong"))
-        p->setValueNotifyingHost (0.0f);
+    for (const auto* id : { "tapePingPong", "preampBypass", "chorusBypass",
+                             "delayBypass", "spaceBypass", "synthMix" })
+        if (auto* p = audioProcessor.parameters.getParameter (id))
+            p->setValueNotifyingHost (0.0f);
 }
 
 void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
