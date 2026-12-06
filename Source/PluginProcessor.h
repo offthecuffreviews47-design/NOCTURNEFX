@@ -72,6 +72,11 @@ private:
     double currentSampleRate = 44100.0;
     double tapeWowPhase = 0.0;
     double tapeFlutterPhase = 0.0;
+    double modulationPhase = 0.0;
+    double modulationSecondaryPhase = 0.0;
+    float modulationRandom = 0.0f;
+    std::uint32_t modulationRandomSeed = 0x6d2b79f5u;
+    std::vector<float> modulationBuffer;
     std::array<double, 2> synthPhases { 0.0, 0.0 };
     double synthLfoPhase = 0.0;
     float synthEnvelope = 0.0f;
@@ -121,6 +126,10 @@ private:
     std::atomic<float>* transientAmount = nullptr;
     std::atomic<float>* freezeEnabled = nullptr;
     std::atomic<float>* modulationLink = nullptr;
+    std::atomic<float>* modulationAmount = nullptr;
+    std::atomic<float>* modulationSpeed = nullptr;
+    std::atomic<float>* modulationCharacter = nullptr;
+    std::atomic<float>* modulationTarget = nullptr;
     std::atomic<float>* cassetteMode = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)

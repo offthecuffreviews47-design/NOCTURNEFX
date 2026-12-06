@@ -57,6 +57,10 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     transientAmount = parameters.getRawParameterValue ("transientAmount");
     freezeEnabled = parameters.getRawParameterValue ("freezeEnabled");
     modulationLink = parameters.getRawParameterValue ("modulationLink");
+    modulationAmount = parameters.getRawParameterValue ("modulationAmount");
+    modulationSpeed = parameters.getRawParameterValue ("modulationSpeed");
+    modulationCharacter = parameters.getRawParameterValue ("modulationCharacter");
+    modulationTarget = parameters.getRawParameterValue ("modulationTarget");
     cassetteMode = parameters.getRawParameterValue ("cassetteMode");
 }
 
@@ -115,6 +119,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("transientAmount", "Pick Bite", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("freezeEnabled", "Nocturne Sustain Freeze", false));
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("modulationLink", "Dynamic Mod Link", juce::StringArray { "Off", "Subtle", "Strong" }, 0));
+    // New unified modulation macros are host-automatable now; the plugin panel remains unchanged.
+    p.push_back (std::make_unique<Float> ("modulationAmount", "Modulation Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.25f));
+    p.push_back (std::make_unique<Float> ("modulationSpeed", "Modulation Speed", juce::NormalisableRange<float> (0.05f, 2.0f, 0.001f), 0.5f));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("modulationCharacter", "Modulation Character", juce::StringArray { "Smooth", "Vintage", "Unstable", "Warped", "Random" }, 0));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("modulationTarget", "Modulation Target", juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 4));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cassetteMode", "Cassette Output", false));
 
     return { p.begin(), p.end() };
@@ -174,6 +183,11 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     cabinetHighState = { 0.0f, 0.0f };
     tapeWowPhase = 0.0;
     tapeFlutterPhase = 0.0;
+    modulationPhase = 0.0;
+    modulationSecondaryPhase = 0.0;
+    modulationRandom = 0.0f;
+    modulationRandomSeed = 0x6d2b79f5u;
+    modulationBuffer.assign (static_cast<size_t> (samplesPerBlock), 0.0f);
     synthPhases = { 0.0, 0.0 };
     synthLfoPhase = 0.0;
     synthEnvelope = 0.0f;
@@ -202,6 +216,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const int preampMode = juce::roundToInt (preampVoice->load() * 2.0f);
     const float transientMix = transientAmount->load();
     const float modLink = modulationLink->load();
+    const float modAmount = modulationAmount->load();
+    const float modSpeed = modulationSpeed->load();
+    const int modCharacter = juce::roundToInt (modulationCharacter->load() * 4.0f);
+    const int modTarget = juce::roundToInt (modulationTarget->load() * 4.0f);
+    const bool modToChorus = modTarget == 0 || modTarget == 4;
+    const bool modToDelay = modTarget == 1 || modTarget == 4;
+    const bool modToReverb = modTarget == 2 || modTarget == 4;
+    const bool modToFilter = modTarget == 3 || modTarget == 4;
     float blockDrive = 0.0f;
 
     // Preamp: gentle asymmetric saturation with a simple tone-dependent brightness control.
@@ -230,10 +252,42 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
+    // Measure playing intensity before modulation so the dynamic cross-link responds in this block.
+    double preModLevel = 0.0;
+    for (int ch = 0; ch < numChannels; ++ch)
+        for (int i = 0; i < numSamples; ++i)
+            preModLevel += std::abs (buffer.getReadPointer (ch)[i]);
+    const double preModCount = static_cast<double> (juce::jmax (1, numChannels * numSamples));
+    blockDrive = juce::jlimit (0.0f, 1.0f, static_cast<float> ((preModLevel / preModCount) * 3.0));
+
+    // One shared, continuous modulation source feeds each selected destination.
+    // Random character is smoothed so it evolves rather than producing zipper noise.
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float primary = std::sin (static_cast<float> (modulationPhase));
+        const float secondary = std::sin (static_cast<float> (modulationSecondaryPhase));
+        modulationRandomSeed = modulationRandomSeed * 1664525u + 1013904223u;
+        const float randomTarget = static_cast<float> ((modulationRandomSeed >> 8) & 0xffffu) / 32767.5f - 1.0f;
+        modulationRandom += 0.0015f * (randomTarget - modulationRandom);
+        float shape = primary;
+        if (modCharacter == 1) shape = primary * 0.82f + secondary * 0.18f;
+        else if (modCharacter == 2) shape = primary * 0.58f + secondary * 0.24f + modulationRandom * 0.18f;
+        else if (modCharacter == 3) shape = std::sin (static_cast<float> (modulationPhase) + secondary * 0.85f);
+        else if (modCharacter == 4) shape = modulationRandom;
+        modulationBuffer[static_cast<size_t> (i)] = juce::jlimit (-1.0f, 1.0f, shape);
+        modulationPhase += juce::MathConstants<double>::twoPi * (0.12 + modSpeed * 1.45) / currentSampleRate;
+        modulationSecondaryPhase += juce::MathConstants<double>::twoPi * (0.31 + modSpeed * 2.7) / currentSampleRate;
+        if (modulationPhase >= juce::MathConstants<double>::twoPi) modulationPhase -= juce::MathConstants<double>::twoPi;
+        if (modulationSecondaryPhase >= juce::MathConstants<double>::twoPi) modulationSecondaryPhase -= juce::MathConstants<double>::twoPi;
+    }
+
     if (chorusBypass->load() < 0.5f)
     {
-        chorus.setRate (*chorusRate * (1.0f + modLink * blockDrive * 1.8f));
-        chorus.setDepth (*chorusDepth);
+        const float modAtBlockStart = modulationBuffer.empty() ? 0.0f : modulationBuffer.front();
+        const float characterDepth = modCharacter == 0 ? 1.0f : (modCharacter == 1 ? 0.72f : (modCharacter == 2 ? 1.15f : (modCharacter == 3 ? 1.65f : 1.25f)));
+        const float macroRate = modToChorus ? modAtBlockStart * modAmount * characterDepth * 0.22f : 0.0f;
+        chorus.setRate (*chorusRate * (1.0f + modLink * blockDrive * 1.8f + macroRate));
+        chorus.setDepth (juce::jlimit (0.0f, 1.0f, *chorusDepth + (modToChorus ? modAmount * characterDepth * 0.12f : 0.0f)));
         chorus.setMix (*chorusMix);
         juce::dsp::AudioBlock<float> block (buffer);
         juce::dsp::ProcessContextReplacing<float> context (block);
@@ -288,7 +342,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         for (int i = 0; i < numSamples; ++i)
             blockLevel += std::abs (inputBuffer.getReadPointer (ch)[i]);
     const double sampleCount = static_cast<double> (juce::jmax (1, numChannels * numSamples));
-    blockDrive = juce::jlimit (0.0f, 1.0f, static_cast<float> ((blockLevel / sampleCount) * 3.0));
+    // The same input-sensitive value already drives modulation and remains available to ducking.
+    blockDrive = juce::jmax (blockDrive, juce::jlimit (0.0f, 1.0f, static_cast<float> ((blockLevel / sampleCount) * 3.0)));
     const int delayMode = juce::roundToInt (delayCharacter->load() * 2.0f);
     const int duckSelection = juce::roundToInt (duckMode->load() * 3.0f);
     const float duckAmount = duckDepth->load();
@@ -371,15 +426,18 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float wet = *delayMix;
     const float saturation = *tapeSaturation;
     const float characterWow = delayMode == 0 ? 0.0f : (delayMode == 1 ? 0.35f : 1.0f);
-    const float wowDepth = *tapeWow * characterWow * static_cast<float> (currentSampleRate * 0.012);
-    const float flutterDepth = *tapeFlutter * characterWow * static_cast<float> (currentSampleRate * 0.002);
+    const float characterDepth = modCharacter == 0 ? 1.0f : (modCharacter == 1 ? 0.72f : (modCharacter == 2 ? 1.15f : (modCharacter == 3 ? 1.65f : 1.25f)));
+    const float macroWow = modToDelay ? modAmount * characterDepth * static_cast<float> (currentSampleRate * 0.0018) : 0.0f;
+    const float wowDepth = *tapeWow * characterWow * static_cast<float> (currentSampleRate * 0.012) + macroWow;
+    const float flutterDepth = *tapeFlutter * characterWow * static_cast<float> (currentSampleRate * 0.002) + (modToDelay ? modAmount * characterDepth * static_cast<float> (currentSampleRate * 0.00035) : 0.0f);
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
 
     if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
     {
-        const float wow = std::sin (static_cast<float> (tapeWowPhase)) * wowDepth;
+        const float macroMotion = modToDelay ? modulationBuffer[static_cast<size_t> (i)] * modAmount * characterDepth : 0.0f;
+        const float wow = std::sin (static_cast<float> (tapeWowPhase)) * wowDepth + macroMotion * static_cast<float> (currentSampleRate * 0.0007);
         const float flutter = std::sin (static_cast<float> (tapeFlutterPhase)) * flutterDepth;
         const float modulatedDelay = juce::jlimit (1.0f, static_cast<float> (capacity - 2),
                                                    baseDelaySamples + wow + flutter);
@@ -446,7 +504,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         reverbParameters.dryLevel = 0.0f;
         reverbParameters.width = 1.0f;
         reverbParameters.freezeMode = freezeEnabled->load() > 0.5f ? 1.0f : 0.0f;
-        reverbParameters.damping = juce::jlimit (0.0f, 1.0f, *reverbDamping - modLink * blockDrive * 0.35f);
+        const float reverbMotion = modToReverb && ! modulationBuffer.empty()
+            ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount * (modCharacter == 3 ? 0.24f : 0.12f) : 0.0f;
+        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
+            *reverbDamping - modLink * blockDrive * 0.35f - reverbMotion);
         reverb.setParameters (reverbParameters);
         juce::dsp::AudioBlock<float> reverbBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
@@ -555,8 +616,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const int cabMode = juce::roundToInt (cabinetMode->load() * 3.0f);
     if (cabMode != 0)
     {
-        const float lowCutHz = cabMode == 1 ? 75.0f : (cabMode == 2 ? 115.0f : 420.0f);
-        const float highCutHz = cabMode == 1 ? 6200.0f : (cabMode == 2 ? 4300.0f : 2800.0f);
+        const float filterMotion = modToFilter && ! modulationBuffer.empty()
+            ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount * (modCharacter == 3 ? 0.22f : 0.10f) : 0.0f;
+        const float lowCutHz = (cabMode == 1 ? 75.0f : (cabMode == 2 ? 115.0f : 420.0f)) * (1.0f + filterMotion * 0.22f);
+        const float highCutHz = (cabMode == 1 ? 6200.0f : (cabMode == 2 ? 4300.0f : 2800.0f)) * (1.0f - filterMotion * 0.30f);
         const float hpCoeff = std::exp (-juce::MathConstants<float>::twoPi * lowCutHz / static_cast<float> (currentSampleRate));
         const float lpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * highCutHz / static_cast<float> (currentSampleRate));
         for (int ch = 0; ch < numChannels; ++ch)
