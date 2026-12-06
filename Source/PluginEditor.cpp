@@ -41,58 +41,75 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
                                              float sliderPos, float rotaryStartAngle,
                                              float rotaryEndAngle, juce::Slider&)
 {
-    const auto diameter = juce::jmin (width, height) - 12.0f;
-    const auto radius = diameter * 0.5f;
-    const auto centreX = static_cast<float> (x) + static_cast<float> (width) * 0.5f;
-    const auto centreY = static_cast<float> (y) + radius + 5.0f;
-    const auto angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    const float diameter = static_cast<float> (juce::jmin (width, height)) - 14.0f;
+    const float radius = diameter * 0.5f;
+    const float cx = static_cast<float> (x) + static_cast<float> (width) * 0.5f;
+    const float cy = static_cast<float> (y) + radius + 6.0f;
+    const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
 
-    // Subtle shadow and machined outer ring.
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.fillEllipse (centreX - radius + 1.5f, centreY - radius + 3.0f,
-                   diameter, diameter);
-    g.setColour (juce::Colour::fromRGB (83, 87, 87));
-    g.fillEllipse (centreX - radius, centreY - radius, diameter, diameter);
-    juce::ColourGradient faceGradient (juce::Colour::fromRGB (55, 49, 64),
-                                         centreX - radius, centreY - radius,
-                                         juce::Colour::fromRGB (25, 27, 31),
-                                         centreX + radius, centreY + radius, false);
-    g.setGradientFill (faceGradient);
-    g.fillEllipse (centreX - radius + 3.0f, centreY - radius + 3.0f,
-                   diameter - 6.0f, diameter - 6.0f);
+    // Machined chassis, recessed shadow, and layered bevels.
+    g.setColour (juce::Colours::black.withAlpha (0.72f));
+    g.fillEllipse (cx - radius, cy - radius + 4.0f, diameter, diameter);
+    g.setColour (juce::Colour::fromRGB (10, 11, 16));
+    g.fillEllipse (cx - radius - 2.0f, cy - radius - 2.0f, diameter + 4.0f, diameter + 4.0f);
+    juce::ColourGradient outer (juce::Colour::fromRGB (119, 111, 139), cx - radius, cy - radius,
+                                juce::Colour::fromRGB (25, 23, 34), cx + radius, cy + radius, false);
+    g.setGradientFill (outer);
+    g.fillEllipse (cx - radius, cy - radius, diameter, diameter);
 
-    const auto innerRadius = radius - 8.0f;
-    g.setColour (juce::Colour::fromRGB (52, 56, 57));
-    g.drawEllipse (centreX - innerRadius, centreY - innerRadius,
-                   innerRadius * 2.0f, innerRadius * 2.0f, 1.0f);
+    const float faceR = radius - 5.0f;
+    juce::ColourGradient face (juce::Colour::fromRGB (91, 83, 112), cx - faceR * 0.72f, cy - faceR,
+                               juce::Colour::fromRGB (18, 19, 27), cx + faceR * 0.8f, cy + faceR, false);
+    g.setGradientFill (face);
+    g.fillEllipse (cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f);
+
+    // Fine machined radial index marks.
+    for (int i = 0; i <= 30; ++i)
+    {
+        const float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * (static_cast<float> (i) / 30.0f);
+        const float inner = radius + 1.0f;
+        const float outerR = radius + (i % 5 == 0 ? 7.0f : 4.0f);
+        const juce::Point<float> p1 (cx + std::cos (a) * inner, cy + std::sin (a) * inner);
+        const juce::Point<float> p2 (cx + std::cos (a) * outerR, cy + std::sin (a) * outerR);
+        g.setColour (i <= static_cast<int> (sliderPos * 30.0f)
+                         ? violet.withAlpha (i % 5 == 0 ? 0.95f : 0.55f)
+                         : juce::Colour::fromRGB (82, 78, 94).withAlpha (0.65f));
+        g.drawLine (p1.x, p1.y, p2.x, p2.y, i % 5 == 0 ? 1.5f : 0.8f);
+    }
 
     juce::Path track;
-    track.addCentredArc (centreX, centreY, radius - 2.0f, radius - 2.0f,
-                         0.0f, rotaryStartAngle, rotaryEndAngle, true);
-    g.setColour (juce::Colour::fromRGB (75, 77, 75));
-    g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
-                                               juce::PathStrokeType::rounded));
-
-    juce::Path valueArc;
-    valueArc.addCentredArc (centreX, centreY, radius - 2.0f, radius - 2.0f,
-                            0.0f, rotaryStartAngle, angle, true);
-    g.setColour (violet.withAlpha (0.16f));
-    g.strokePath (valueArc, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::rounded));
+    track.addCentredArc (cx, cy, radius + 10.0f, radius + 10.0f, 0.0f,
+                         rotaryStartAngle, rotaryEndAngle, true);
+    g.setColour (juce::Colour::fromRGB (65, 61, 76));
+    g.strokePath (track, juce::PathStrokeType (2.0f));
+    juce::Path active;
+    active.addCentredArc (cx, cy, radius + 10.0f, radius + 10.0f, 0.0f,
+                          rotaryStartAngle, angle, true);
+    g.setColour (violet.withAlpha (0.18f));
+    g.strokePath (active, juce::PathStrokeType (8.0f));
     g.setColour (violet);
-    g.strokePath (valueArc, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::rounded));
+    g.strokePath (active, juce::PathStrokeType (2.4f));
 
-    // Pointer.
+    // Raised pointer insert with a bright leading edge.
     juce::Path pointer;
-    pointer.addRoundedRectangle (-1.6f, -innerRadius + 7.0f, 3.2f, 13.0f, 1.5f);
-    g.setColour (bright);
-    g.fillPath (pointer, juce::AffineTransform::rotation (angle).translated (centreX, centreY));
+    pointer.addRoundedRectangle (-2.0f, -faceR + 8.0f, 4.0f, faceR * 0.43f, 1.8f);
+    const auto transform = juce::AffineTransform::rotation (angle).translated (cx, cy);
+    g.setColour (juce::Colour::fromRGB (8, 8, 12));
+    g.fillPath (pointer, transform.translated (1.2f, 1.6f));
+    g.setColour (juce::Colour::fromRGB (236, 220, 255));
+    g.fillPath (pointer, transform);
+    g.setColour (violet.withAlpha (0.65f));
+    g.drawLine (cx - 0.5f, cy - faceR + 10.0f, cx + 0.5f, cy - faceR + 22.0f, 1.0f);
 
-    g.setColour (juce::Colour::fromRGB (18, 20, 21));
-    g.fillEllipse (centreX - 4.0f, centreY - 4.0f, 8.0f, 8.0f);
+    // Small central fastener and specular highlight.
+    g.setColour (juce::Colour::fromRGB (13, 14, 20));
+    g.fillEllipse (cx - 5.0f, cy - 5.0f, 10.0f, 10.0f);
+    g.setColour (juce::Colour::fromRGB (128, 119, 145));
+    g.drawEllipse (cx - 5.0f, cy - 5.0f, 10.0f, 10.0f, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.drawLine (cx - faceR * 0.52f, cy - faceR * 0.60f,
+                cx + faceR * 0.06f, cy - faceR * 0.84f, 1.0f);
 }
-
 NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
@@ -177,11 +194,33 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (violet.withAlpha (0.18f));
     g.drawHorizontalLine (97, 26.0f, 974.0f);
 
+    // Custom vector eclipse-and-waveform insignia. No raster logo or external assets.
+    const float logoX = 69.0f, logoY = 57.0f;
+    g.setColour (juce::Colour::fromRGB (10, 10, 16));
+    g.fillEllipse (logoX - 28.0f, logoY - 28.0f, 56.0f, 56.0f);
+    g.setColour (violet.withAlpha (0.20f));
+    g.drawEllipse (logoX - 29.0f, logoY - 29.0f, 58.0f, 58.0f, 5.0f);
+    juce::Path crescent;
+    crescent.addCentredArc (logoX, logoY, 24.0f, 24.0f, 0.0f,
+                            juce::MathConstants<float>::degreesToRadians (48.0f),
+                            juce::MathConstants<float>::degreesToRadians (312.0f), true);
     g.setColour (violet);
-    g.fillRoundedRectangle (31.0f, 31.0f, 4.0f, 48.0f, 2.0f);
+    g.strokePath (crescent, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+    for (int i = 0; i < 9; ++i)
+    {
+        const float h = (i == 4 ? 21.0f : (i % 2 == 0 ? 9.0f : 14.0f));
+        g.setColour (violet.withAlpha (i == 4 ? 1.0f : 0.72f));
+        g.fillRoundedRectangle (logoX - 16.0f + i * 4.0f, logoY - h * 0.5f, 1.7f, h, 0.8f);
+    }
     g.setColour (bright);
-    g.setFont (juce::Font (juce::FontOptions (27.0f, juce::Font::bold)));
-    g.drawText ("NOCTURNE FX", 48, 32, 330, 42, juce::Justification::left);
+    g.setFont (juce::Font (juce::FontOptions (28.0f, juce::Font::bold)));
+    g.drawText ("NOCTURNE FX", 111, 31, 355, 42, juce::Justification::left);
+    g.setColour (violet.withAlpha (0.78f));
+    g.fillRoundedRectangle (113.0f, 76.0f, 265.0f, 2.0f, 1.0f);
+    g.setColour (muted);
+    g.setFont (juce::Font (juce::FontOptions (8.5f, juce::Font::bold)));
+    g.drawText ("DARK SIGNAL / MODULAR ATMOSPHERICS", 113, 80, 300, 12, juce::Justification::left);
 
     const std::array<juce::String, 4> titles { "01  /  PREAMP", "02  /  CHORUS",
                                                "03  /  ECHO", "04  /  SPACE" };
