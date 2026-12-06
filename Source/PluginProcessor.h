@@ -49,6 +49,7 @@ private:
     std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
     juce::AudioBuffer<float> dryBuffer;
+    juce::AudioBuffer<float> inputBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
     double currentSampleRate = 44100.0;
     double tapeWowPhase = 0.0;

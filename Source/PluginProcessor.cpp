@@ -126,6 +126,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     pitchWritePositions = { 0, 0 };
     pitchPhases = { 0.0, 0.0 };
     dryBuffer.setSize (2, samplesPerBlock);
+    inputBuffer.setSize (2, samplesPerBlock);
     duckEnvelope = { 0.0f, 0.0f };
     cabinetLowState = { 0.0f, 0.0f };
     cabinetHighInput = { 0.0f, 0.0f };
@@ -226,7 +227,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
 
     // Keep an untouched copy for parallel wet/dry routing and input-driven ducking.
-    dryBuffer.makeCopyOf (buffer, true);
+    inputBuffer.makeCopyOf (buffer, true);
     const int delayMode = juce::roundToInt (delayCharacter->load());
     const int duckSelection = juce::roundToInt (duckMode->load());
     const float duckAmount = duckDepth->load();
@@ -292,7 +293,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             float duckGain = 1.0f;
             if (duckSelection == 1 || duckSelection == 3)
             {
-                const float detector = std::abs (dryBuffer.getReadPointer (ch)[i]);
+                const float detector = std::abs (inputBuffer.getReadPointer (ch)[i]);
                 const float coeff = detector > duckEnvelope[static_cast<size_t> (ch)] ? duckAttackCoeff : duckReleaseCoeff;
                 duckEnvelope[static_cast<size_t> (ch)] = coeff * duckEnvelope[static_cast<size_t> (ch)]
                     + (1.0f - coeff) * detector;
@@ -306,6 +307,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
+    dryBuffer.makeCopyOf (buffer, true); // Post-delay signal is the reverb's parallel dry path.
     if (spaceBypass->load() < 0.5f)
     {
         reverbParameters.roomSize = *reverbSize;
@@ -361,7 +363,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 float duckGain = 1.0f;
                 if (duckSelection == 2 || duckSelection == 3)
                 {
-                    const float detector = std::abs (dryBuffer.getReadPointer (ch)[i]);
+                    const float detector = std::abs (inputBuffer.getReadPointer (ch)[i]);
                     const float coeff = detector > duckEnvelope[channel] ? duckAttackCoeff : duckReleaseCoeff;
                     duckEnvelope[channel] = coeff * duckEnvelope[channel] + (1.0f - coeff) * detector;
                     const float activity = juce::jlimit (0.0f, 1.0f,
@@ -370,13 +372,13 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 }
                 const float reverbWet = shifted * duckGain;
                 const float mix = *reverbMix;
-                buffer.getWritePointer (ch)[i] = dryBuffer.getReadPointer (ch)[i] * (1.0f - mix)
+                buffer.getWritePointer (ch)[i] = inputBuffer.getReadPointer (ch)[i] * (1.0f - mix)
                     + reverbWet * mix;
             }
         }
     }
 
-    // Post-effect cabinet shaping: gentle guitar-speaker rolloffs or narrow-band radio.
+    // Post-effect cabinet shaping: cascaded high-pass and low-pass stages.
     const int cabMode = juce::roundToInt (cabinetMode->load());
     if (cabMode != 0)
     {
@@ -391,15 +393,11 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             for (int i = 0; i < numSamples; ++i)
             {
                 const float x = data[i];
-                cabinetLowState[channel] = lpCoeff * x + (1.0f - lpCoeff) * cabinetLowState[channel];
                 const float highPassed = hpCoeff * (cabinetHighState[channel] + x - cabinetHighInput[channel]);
                 cabinetHighInput[channel] = x;
                 cabinetHighState[channel] = highPassed;
-                data[i] = cabinetMode->load() < 1.5f ? cabinetLowState[channel] - (x - highPassed) * 0.0f
-                                                      : cabinetLowState[channel] - (x - highPassed) * 0.0f;
-                // The high-pass stage removes subsonic/low-mid buildup; the low-pass stage removes DI fizz.
-                data[i] = cabMode == 1 ? cabinetLowState[channel] - (x - highPassed) * 0.0f
-                                       : cabinetLowState[channel] - (x - highPassed) * 0.0f;
+                cabinetLowState[channel] = lpCoeff * highPassed + (1.0f - lpCoeff) * cabinetLowState[channel];
+                data[i] = cabinetLowState[channel];
             }
         }
     }
