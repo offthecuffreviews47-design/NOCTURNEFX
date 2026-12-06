@@ -43,6 +43,8 @@ private:
     std::array<std::vector<float>, 2> delayLines;
     std::array<int, 2> delayWritePositions { 0, 0 };
     double currentSampleRate = 44100.0;
+    double tapeWowPhase = 0.0;
+    double tapeFlutterPhase = 0.0;
 
     std::atomic<float>* drive = nullptr;
     std::atomic<float>* tone = nullptr;
@@ -52,6 +54,10 @@ private:
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
     std::atomic<float>* delayMix = nullptr;
+    std::atomic<float>* tapeSaturation = nullptr;
+    std::atomic<float>* tapeWow = nullptr;
+    std::atomic<float>* tapeFlutter = nullptr;
+    std::atomic<float>* tapePingPong = nullptr;
     std::atomic<float>* reverbSize = nullptr;
     std::atomic<float>* reverbDamping = nullptr;
     std::atomic<float>* reverbMix = nullptr;
