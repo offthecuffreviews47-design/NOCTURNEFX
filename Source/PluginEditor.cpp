@@ -88,7 +88,6 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&nocturneLookAndFeel);
-    setSize (1000, 590);
     presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                        .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
     presetFolder.createDirectory();
@@ -138,6 +137,10 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
                 (audioProcessor.parameters, parameterIDs[static_cast<size_t> (i)], slider);
     }
+
+    // Set the editor size only after all child controls exist. JUCE calls resized()
+    // immediately from setSize(), so doing this earlier dereferences uncreated controls.
+    setSize (1000, 590);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
@@ -223,7 +226,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         const int x = margin + module * (cardWidth + gap);
         const int count = counts[static_cast<size_t> (module)];
-        const int cellWidth = (cardWidth - 24) / count;
+        const int displayColumns = module == 2 ? 3 : count;
+        const int cellWidth = (cardWidth - 24) / displayColumns;
         for (int j = 0; j < count; ++j)
         {
             const int index = starts[static_cast<size_t> (module)] + j;
