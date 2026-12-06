@@ -703,7 +703,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     compressorButton.setVisible (currentPage == 0);
     place (compressorButton, bayX[0] + 96, panelTop + 628, 76, 27);
 
-    // Ping-pong belongs to the Tape Echo bay.
+    // Ping-pong belongs to the Tape Echo bay on the Effects page only.
+    pingPongButton.setVisible (currentPage == 0);
     place (pingPongButton, bayX[3] + 18, panelTop + 17, 98, 27);
 
     // Effect-specific sound engines remain on the Effects page.
