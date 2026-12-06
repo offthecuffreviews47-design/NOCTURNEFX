@@ -22,6 +22,8 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     flangerFeedback = parameters.getRawParameterValue ("flangerFeedback");
     flangerMix = parameters.getRawParameterValue ("flangerMix");
     flangerBypass = parameters.getRawParameterValue ("flangerBypass");
+    compressorAmount = parameters.getRawParameterValue ("compressorAmount");
+    compressorBypass = parameters.getRawParameterValue ("compressorBypass");
     delayTime = parameters.getRawParameterValue ("delayTime");
     delayFeedback = parameters.getRawParameterValue ("delayFeedback");
     delayMix = parameters.getRawParameterValue ("delayMix");
@@ -138,6 +140,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("flangerMix", "Flanger Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.30f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("flangerBypass", "Flanger Bypass", false));
 
+    // Simple one-knob compressor; bypassed by default to preserve existing presets.
+    p.push_back (std::make_unique<Float> ("compressorAmount", "Compressor Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("compressorBypass", "Compressor Bypass", true));
+
     return { p.begin(), p.end() };
 }
 
@@ -151,6 +157,10 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     spec.numChannels = 2;
 
     chorus.prepare (spec);
+    compressor.prepare (spec);
+    compressor.reset();
+    compressor.setAttack (10.0f);
+    compressor.setRelease (120.0f);
     chorus.setCentreDelay (18.0f);
     chorus.setFeedback (0.12f);
     chorus.setRate (*chorusRate);
@@ -212,6 +222,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
 void NOCTURNEFXAudioProcessor::releaseResources()
 {
     chorus.reset();
+    compressor.reset();
     reverb.reset();
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
@@ -270,6 +281,20 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             }
             data[i] = shaped;
         }
+    }
+
+    // A single Amount macro moves threshold and ratio together; fixed timing keeps it simple.
+    // This sits before modulation effects, while Pick Attack is enhanced later in the chain.
+    if (compressorBypass->load() < 0.5f)
+    {
+        const float amount = compressorAmount->load();
+        compressor.setThreshold (-6.0f - amount * 24.0f);
+        compressor.setRatio (1.0f + amount * 7.0f);
+        compressor.setAttack (10.0f);
+        compressor.setRelease (120.0f);
+        juce::dsp::AudioBlock<float> compressorBlock (buffer);
+        juce::dsp::ProcessContextReplacing<float> compressorContext (compressorBlock);
+        compressor.process (compressorContext);
     }
 
     // Measure playing intensity before modulation so the dynamic cross-link responds in this block.
