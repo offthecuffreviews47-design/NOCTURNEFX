@@ -159,7 +159,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
 juce::AudioProcessorEditor* NOCTURNEFXAudioProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new NOCTURNEFXAudioProcessorEditor (*this);
 }
 
 void NOCTURNEFXAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
