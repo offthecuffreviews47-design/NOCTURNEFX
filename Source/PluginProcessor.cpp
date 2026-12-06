@@ -337,7 +337,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 const float sub = read (p1) * w + read (p2) * (1.0f - w);
                 subPhases[c] += inc; if (subPhases[c] >= 1.0) subPhases[c] -= 1.0;
                 wr = (wr + 1) % cap;
-                const float low = subLines[c][static_cast<size_t> ((wr + cap - 1) % cap)];
+                const float low = sub;
                 const float hpCoeff = std::exp (-juce::MathConstants<float>::twoPi * 32.0f / static_cast<float> (currentSampleRate));
                 const float hp = hpCoeff * (bassHighState[c] + low - bassHighInput[c]);
                 bassHighInput[c] = low; bassHighState[c] = hp;
