@@ -46,6 +46,8 @@ private:
     std::array<std::vector<float>, 2> flangerLines;
     std::array<int, 2> flangerWritePositions { 0, 0 };
     double flangerPhase = 0.0;
+    double tremoloPhase = 0.0;
+    std::array<float, 2> eqLowState { 0.0f, 0.0f }, eqMidLowState { 0.0f, 0.0f }, eqMidHighState { 0.0f, 0.0f }, overdriveToneState { 0.0f, 0.0f };
     std::array<std::vector<float>, 2> pitchLines;
     std::array<std::vector<float>, 2> subLines;
     std::array<std::vector<float>, 2> combLines;
@@ -97,6 +99,16 @@ private:
     std::atomic<float>* flangerBypass = nullptr;
     std::atomic<float>* compressorAmount = nullptr;
     std::atomic<float>* compressorBypass = nullptr;
+    std::atomic<float>* tremoloRate = nullptr;
+    std::atomic<float>* tremoloDepth = nullptr;
+    std::atomic<float>* tremoloBypass = nullptr;
+    std::atomic<float>* eqLow = nullptr;
+    std::atomic<float>* eqMid = nullptr;
+    std::atomic<float>* eqHigh = nullptr;
+    std::atomic<float>* eqBypass = nullptr;
+    std::atomic<float>* overdriveGain = nullptr;
+    std::atomic<float>* overdriveTone = nullptr;
+    std::atomic<float>* overdriveBypass = nullptr;
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
     std::atomic<float>* delayMix = nullptr;
