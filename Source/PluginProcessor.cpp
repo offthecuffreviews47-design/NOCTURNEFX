@@ -202,7 +202,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const int preampMode = juce::roundToInt (preampVoice->load() * 2.0f);
     const float transientMix = transientAmount->load();
     const float modLink = modulationLink->load();
-    const float blockDrive = juce::jlimit (0.0f, 1.0f, synthEnvelope * 3.0f);
+    float blockDrive = 0.0f;
 
     // Preamp: gentle asymmetric saturation with a simple tone-dependent brightness control.
     if (preampBypass->load() < 0.5f)
@@ -283,6 +283,12 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     // Keep an untouched copy for parallel wet/dry routing and input-driven ducking.
     inputBuffer.makeCopyOf (buffer, true);
+    double blockLevel = 0.0;
+    for (int ch = 0; ch < numChannels; ++ch)
+        for (int i = 0; i < numSamples; ++i)
+            blockLevel += std::abs (inputBuffer.getReadPointer (ch)[i]);
+    const double sampleCount = static_cast<double> (juce::jmax (1, numChannels * numSamples));
+    blockDrive = juce::jlimit (0.0f, 1.0f, static_cast<float> ((blockLevel / sampleCount) * 3.0));
     const int delayMode = juce::roundToInt (delayCharacter->load() * 2.0f);
     const int duckSelection = juce::roundToInt (duckMode->load() * 3.0f);
     const float duckAmount = duckDepth->load();
