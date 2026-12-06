@@ -62,6 +62,10 @@ private:
     std::atomic<float>* reverbDamping = nullptr;
     std::atomic<float>* reverbMix = nullptr;
     std::atomic<float>* output = nullptr;
+    std::atomic<float>* preampBypass = nullptr;
+    std::atomic<float>* chorusBypass = nullptr;
+    std::atomic<float>* delayBypass = nullptr;
+    std::atomic<float>* spaceBypass = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };
