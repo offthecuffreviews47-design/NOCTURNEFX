@@ -28,6 +28,10 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     reverbDamping = parameters.getRawParameterValue ("reverbDamping");
     reverbMix = parameters.getRawParameterValue ("reverbMix");
     output = parameters.getRawParameterValue ("output");
+    preampBypass = parameters.getRawParameterValue ("preampBypass");
+    chorusBypass = parameters.getRawParameterValue ("chorusBypass");
+    delayBypass = parameters.getRawParameterValue ("delayBypass");
+    spaceBypass = parameters.getRawParameterValue ("spaceBypass");
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::createParameterLayout()
@@ -51,6 +55,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("reverbDamping", "Reverb Damping", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.48f));
     p.push_back (std::make_unique<Float> ("reverbMix", "Reverb Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.34f));
     p.push_back (std::make_unique<Float> ("output", "Output", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("preampBypass", "Preamp Bypass", false));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("chorusBypass", "Chorus Bypass", false));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("delayBypass", "Delay Bypass", false));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("spaceBypass", "Space Bypass", false));
 
     return { p.begin(), p.end() };
 }
@@ -110,6 +118,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
 
     // Preamp: gentle asymmetric saturation with a simple tone-dependent brightness control.
+    if (preampBypass->load() < 0.5f)
     for (int ch = 0; ch < numChannels; ++ch)
     {
         auto* data = buffer.getWritePointer (ch);
@@ -124,12 +133,15 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
-    chorus.setRate (*chorusRate);
-    chorus.setDepth (*chorusDepth);
-    chorus.setMix (*chorusMix);
-    juce::dsp::AudioBlock<float> block (buffer);
-    juce::dsp::ProcessContextReplacing<float> context (block);
-    chorus.process (context);
+    if (chorusBypass->load() < 0.5f)
+    {
+        chorus.setRate (*chorusRate);
+        chorus.setDepth (*chorusDepth);
+        chorus.setMix (*chorusMix);
+        juce::dsp::AudioBlock<float> block (buffer);
+        juce::dsp::ProcessContextReplacing<float> context (block);
+        chorus.process (context);
+    }
 
     const float baseDelaySamples = currentSampleRate * (*delayTime) / 1000.0f;
     const float feedback = *delayFeedback;
@@ -140,6 +152,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
 
+    if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
     {
         const float wow = std::sin (static_cast<float> (tapeWowPhase)) * wowDepth;
@@ -187,17 +200,20 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
-    reverbParameters.roomSize = *reverbSize;
-    reverbParameters.damping = *reverbDamping;
-    reverbParameters.wetLevel = *reverbMix;
-    reverbParameters.dryLevel = 1.0f - *reverbMix;
-    reverbParameters.width = 1.0f;
-    reverbParameters.freezeMode = 0.0f;
-    reverb.setParameters (reverbParameters);
-    // JUCE's dsp::Reverb processes an AudioBlock through its ProcessContext API.
-    juce::dsp::AudioBlock<float> reverbBlock (buffer);
-    juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
-    reverb.process (reverbContext);
+    if (spaceBypass->load() < 0.5f)
+    {
+        reverbParameters.roomSize = *reverbSize;
+        reverbParameters.damping = *reverbDamping;
+        reverbParameters.wetLevel = *reverbMix;
+        reverbParameters.dryLevel = 1.0f - *reverbMix;
+        reverbParameters.width = 1.0f;
+        reverbParameters.freezeMode = 0.0f;
+        reverb.setParameters (reverbParameters);
+        // JUCE's dsp::Reverb processes an AudioBlock through its ProcessContext API.
+        juce::dsp::AudioBlock<float> reverbBlock (buffer);
+        juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
+        reverb.process (reverbContext);
+    }
 
     buffer.applyGain (outputGain);
 }
