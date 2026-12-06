@@ -97,7 +97,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     const float driveAmount = 1.0f + (*drive * 11.0f);
     const float toneAmount = 0.15f + (*tone * 0.85f);
-    const float outputGain = juce::Decibels::decibelsToGain (*output);
+    const float outputGain = juce::Decibels::decibelsToGain (output->load());
 
     // Preamp: gentle asymmetric saturation with a simple tone-dependent brightness control.
     for (int ch = 0; ch < numChannels; ++ch)
@@ -149,10 +149,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     reverbParameters.width = 1.0f;
     reverbParameters.freezeMode = 0.0f;
     reverb.setParameters (reverbParameters);
-    if (numChannels >= 2)
-        reverb.processStereo (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples);
-    else if (numChannels == 1)
-        reverb.processMono (buffer.getWritePointer (0), numSamples);
+    // JUCE's dsp::Reverb processes an AudioBlock through its ProcessContext API.
+    juce::dsp::AudioBlock<float> reverbBlock (buffer);
+    juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
+    reverb.process (reverbContext);
 
     buffer.applyGain (outputGain);
 }
