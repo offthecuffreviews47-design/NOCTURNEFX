@@ -33,6 +33,8 @@ private:
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
+    std::array<std::unique_ptr<juce::ToggleButton>, 4> bypassButtons;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> bypassAttachments;
     juce::ComboBox presetSelector;
     juce::TextButton savePresetButton { "SAVE PRESET" };
     juce::File presetFolder;
