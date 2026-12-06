@@ -45,6 +45,9 @@ private:
     double currentSampleRate = 44100.0;
     double tapeWowPhase = 0.0;
     double tapeFlutterPhase = 0.0;
+    std::array<double, 2> synthPhases { 0.0, 0.0 };
+    double synthLfoPhase = 0.0;
+    float synthEnvelope = 0.0f;
 
     std::atomic<float>* drive = nullptr;
     std::atomic<float>* tone = nullptr;
@@ -66,6 +69,11 @@ private:
     std::atomic<float>* chorusBypass = nullptr;
     std::atomic<float>* delayBypass = nullptr;
     std::atomic<float>* spaceBypass = nullptr;
+    std::atomic<float>* synthTune = nullptr;
+    std::atomic<float>* synthShape = nullptr;
+    std::atomic<float>* synthRate = nullptr;
+    std::atomic<float>* synthDepth = nullptr;
+    std::atomic<float>* synthMix = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };
