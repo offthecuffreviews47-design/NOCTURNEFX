@@ -17,6 +17,11 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     chorusRate = parameters.getRawParameterValue ("chorusRate");
     chorusDepth = parameters.getRawParameterValue ("chorusDepth");
     chorusMix = parameters.getRawParameterValue ("chorusMix");
+    flangerRate = parameters.getRawParameterValue ("flangerRate");
+    flangerDepth = parameters.getRawParameterValue ("flangerDepth");
+    flangerFeedback = parameters.getRawParameterValue ("flangerFeedback");
+    flangerMix = parameters.getRawParameterValue ("flangerMix");
+    flangerBypass = parameters.getRawParameterValue ("flangerBypass");
     delayTime = parameters.getRawParameterValue ("delayTime");
     delayFeedback = parameters.getRawParameterValue ("delayFeedback");
     delayMix = parameters.getRawParameterValue ("delayMix");
@@ -126,6 +131,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("modulationTarget", "Modulation Target", juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 4));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cassetteMode", "Cassette Output", false));
 
+    // Independent four-control flanger; appended to preserve existing host parameter order.
+    p.push_back (std::make_unique<Float> ("flangerRate", "Flanger Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.001f), 0.32f));
+    p.push_back (std::make_unique<Float> ("flangerDepth", "Flanger Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f));
+    p.push_back (std::make_unique<Float> ("flangerFeedback", "Flanger Feedback", juce::NormalisableRange<float> (0.0f, 0.90f, 0.001f), 0.28f));
+    p.push_back (std::make_unique<Float> ("flangerMix", "Flanger Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.30f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("flangerBypass", "Flanger Bypass", false));
+
     return { p.begin(), p.end() };
 }
 
@@ -158,6 +170,10 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : delayLines)
         line.assign (delayCapacity, 0.0f);
     delayWritePositions = { 0, 0 };
+    const auto flangerCapacity = static_cast<size_t> (sampleRate * 0.012) + 8;
+    for (auto& line : flangerLines) line.assign (flangerCapacity, 0.0f);
+    flangerWritePositions = { 0, 0 };
+    flangerPhase = 0.0;
     const auto pitchCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
     for (auto& line : pitchLines) line.assign (pitchCapacity, 0.0f);
     const auto subCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
@@ -199,6 +215,10 @@ void NOCTURNEFXAudioProcessor::releaseResources()
     reverb.reset();
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
+    for (auto& line : flangerLines)
+        std::fill (line.begin(), line.end(), 0.0f);
+    flangerWritePositions = { 0, 0 };
+    flangerPhase = 0.0;
 }
 
 void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -292,6 +312,47 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         juce::dsp::AudioBlock<float> block (buffer);
         juce::dsp::ProcessContextReplacing<float> context (block);
         chorus.process (context);
+    }
+
+    // Independent stereo flanger: short modulated delay with regenerative feedback.
+    // It is intentionally separate from Chorus and can run at the same time.
+    if (flangerBypass->load() < 0.5f)
+    {
+        const float rate = flangerRate->load();
+        const float depth = flangerDepth->load();
+        const float feedback = juce::jlimit (0.0f, 0.90f, flangerFeedback->load());
+        const float mix = flangerMix->load();
+        const int capacity = static_cast<int> (flangerLines[0].size());
+        const float centreDelay = static_cast<float> (currentSampleRate * 0.0032);
+        const float sweep = static_cast<float> (currentSampleRate * 0.0027) * depth;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float lfo = std::sin (static_cast<float> (flangerPhase));
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                const auto channel = static_cast<size_t> (ch);
+                auto& line = flangerLines[channel];
+                int& write = flangerWritePositions[channel];
+                const float stereoLfo = std::sin (static_cast<float> (flangerPhase)
+                    + (ch == 0 ? 0.0f : juce::MathConstants<float>::halfPi));
+                const float delaySamples = juce::jlimit (2.0f, static_cast<float> (capacity - 3),
+                    centreDelay + sweep * (0.5f + 0.5f * stereoLfo));
+                float readPosition = static_cast<float> (write) - delaySamples;
+                while (readPosition < 0.0f) readPosition += static_cast<float> (capacity);
+                const int indexA = static_cast<int> (readPosition) % capacity;
+                const int indexB = (indexA + 1) % capacity;
+                const float fraction = readPosition - std::floor (readPosition);
+                const float delayed = line[static_cast<size_t> (indexA)] * (1.0f - fraction)
+                    + line[static_cast<size_t> (indexB)] * fraction;
+                const float input = buffer.getReadPointer (ch)[i];
+                line[static_cast<size_t> (write)] = input + delayed * feedback;
+                buffer.getWritePointer (ch)[i] = input * (1.0f - mix) + delayed * mix;
+                write = (write + 1) % capacity;
+            }
+            flangerPhase += juce::MathConstants<double>::twoPi * rate / currentSampleRate;
+            if (flangerPhase >= juce::MathConstants<double>::twoPi)
+                flangerPhase -= juce::MathConstants<double>::twoPi;
+        }
     }
 
     // Modular Voice: a lightweight oscillator layer shaped by the guitar's amplitude envelope.
