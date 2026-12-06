@@ -183,6 +183,12 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     savePresetButton.onClick = [this] { saveUserPreset(); };
     addAndMakeVisible (presetSelector);
     addAndMakeVisible (savePresetButton);
+    effectsPageButton.setClickingTogglesState (false);
+    voicePageButton.setClickingTogglesState (false);
+    effectsPageButton.onClick = [this] { setPage (false); };
+    voicePageButton.onClick = [this] { setPage (true); };
+    addAndMakeVisible (effectsPageButton);
+    addAndMakeVisible (voicePageButton);
 
     for (int i = 0; i < parameterCount; ++i)
     {
@@ -286,6 +292,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     setResizable (true, true);
     setResizeLimits (900, 650, 1600, 1125);
     setSize (1067, 750);
+    setPage (false);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
@@ -355,6 +362,62 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawLine (675.0f, 30.0f, 675.0f, 111.0f, 1.0f);
     g.drawLine (1048.0f, 30.0f, 1048.0f, 111.0f, 1.0f);
 
+    if (showingVoicePage)
+    {
+        juce::Rectangle<float> voicePage (22.0f, 150.0f, w - 44.0f, 724.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.94f));
+        g.fillRoundedRectangle (voicePage.translated (0.0f, 6.0f), 10.0f);
+        juce::ColourGradient voiceMetal (juce::Colour::fromRGB (58, 43, 76), 22.0f, 150.0f,
+                                         juce::Colour::fromRGB (8, 13, 23), w - 22.0f, 874.0f, false);
+        g.setGradientFill (voiceMetal);
+        g.fillRoundedRectangle (voicePage, 10.0f);
+        g.setColour (juce::Colour::fromRGB (3, 5, 10));
+        g.drawRoundedRectangle (voicePage, 10.0f, 2.0f);
+        if (voiceTextureArtwork != nullptr)
+            voiceTextureArtwork->drawWithin (g, voicePage.reduced (3.0f),
+                                              juce::RectanglePlacement::stretchToFit, 0.96f);
+        g.setColour (lavender.withAlpha (0.85f));
+        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+        g.drawText ("MODULAR VOICE", 58, 174, 430, 34, juce::Justification::left);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("DYNAMICS-DRIVEN SYNTHESIS  /  SUB TEXTURE  /  ATMOSPHERIC MOVEMENT",
+                    60, 211, 650, 16, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.22f));
+        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
+        juce::Rectangle<float> display (48.0f, 260.0f, w - 96.0f, 68.0f);
+        juce::ColourGradient displayShade (juce::Colour::fromRGB (23, 17, 37), display.getX(), display.getY(),
+                                           juce::Colour::fromRGB (8, 12, 22), display.getRight(), display.getBottom(), false);
+        g.setGradientFill (displayShade);
+        g.fillRoundedRectangle (display, 6.0f);
+        g.setColour (violet.withAlpha (0.28f));
+        g.drawRoundedRectangle (display, 6.0f, 1.0f);
+        juce::Path wave;
+        wave.startNewSubPath (display.getX() + 18.0f, display.getCentreY());
+        for (int i = 1; i < 180; ++i)
+        {
+            const float px = display.getX() + 18.0f + (display.getWidth() - 36.0f) * (float) i / 179.0f;
+            const float envelope = 0.35f + 0.65f * std::sin ((float) i * 0.018f);
+            const float py = display.getCentreY() + std::sin ((float) i * 0.19f) * 17.0f * envelope;
+            wave.lineTo (px, py);
+        }
+        g.setColour (violet.withAlpha (0.16f));
+        g.strokePath (wave, juce::PathStrokeType (7.0f));
+        g.setColour (lavender.withAlpha (0.85f));
+        g.strokePath (wave, juce::PathStrokeType (1.3f));
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.drawText ("VOICE ENGINE", 58, 266, 110, 12, juce::Justification::left);
+        g.drawText ("SYNTHESIS PARAMETERS", 48, 337, 300, 14, juce::Justification::left);
+        g.drawText ("PERFORMANCE / TEXTURE", 48, 590, 300, 14, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.18f));
+        g.drawLine (48.0f, 575.0f, w - 48.0f, 575.0f, 1.0f);
+        g.drawLine (48.0f, 620.0f, w - 48.0f, 620.0f, 1.0f);
+        return;
+    }
+
     // Four tall, individually machined effect bays create a signal-console layout.
     const std::array<juce::String, 4> names { "PREAMP", "CHORUS", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 4> descriptors {
@@ -374,7 +437,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         const float x = 22.0f + static_cast<float> (i) * 310.0f;
         const float y = 150.0f;
         const float pw = 296.0f;
-        const float ph = 520.0f;
+        const float ph = 700.0f;
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
 
@@ -448,37 +511,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
-    // The lower voice section is a wide modular expansion bay, not a fifth generic card.
-    juce::Rectangle<float> voice (22.0f, 690.0f, w - 44.0f, 184.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.94f));
-    g.fillRoundedRectangle (voice.translated (0.0f, 5.0f), 8.0f);
-    juce::ColourGradient voiceMetal (juce::Colour::fromRGB (53, 44, 68), 22.0f, 690.0f,
-                                     juce::Colour::fromRGB (10, 15, 25), w - 22.0f, 874.0f, false);
-    g.setGradientFill (voiceMetal);
-    g.fillRoundedRectangle (voice, 8.0f);
-    g.setColour (juce::Colour::fromRGB (4, 5, 10));
-    g.drawRoundedRectangle (voice, 8.0f, 1.8f);
-    if (voiceTextureArtwork != nullptr)
-        voiceTextureArtwork->drawWithin (g, voice.reduced (2.0f), juce::RectanglePlacement::stretchToFit, 0.96f);
-    g.setColour (lavender.withAlpha (0.7f));
-    g.fillRoundedRectangle (34.0f, 704.0f, 3.0f, 46.0f, 1.5f);
-    g.setColour (bright);
-    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
-    g.drawText ("05  MODULAR VOICE", 49, 704, 235, 22, juce::Justification::left);
-    g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f, juce::Font::plain)));
-    g.drawText ("DYNAMICS-DRIVEN OSCILLATOR", 50, 730, 220, 13, juce::Justification::left);
-    g.drawText ("SUB TEXTURE / MODULATION", 50, 745, 220, 13, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.22f));
-    g.drawLine (300.0f, 705.0f, 300.0f, 858.0f, 1.0f);
-    g.setColour (lavender.withAlpha (0.24f));
-    g.drawLine (36.0f, 862.0f, w - 36.0f, 862.0f, 1.0f);
-
     // Minimal etched legends below the signal bays.
     g.setColour (muted.withAlpha (0.62f));
     g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
-    g.drawText ("SIGNAL FLOW  /  INPUT  →  MODULATION  →  MAGNETIC DELAY  →  SPACE",
-                30, 676, 650, 10, juce::Justification::left);
     g.drawText ("NOCTURNE FX  •  ANALOG-INSPIRED PROCESSING",
                 30, 882, 500, 10, juce::Justification::left);
 }
@@ -526,36 +561,64 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (pingPongButton, 22 + 2 * (panelWidth + panelGap) + panelWidth - 207, panelTop + 17, 98, 27);
 
-    // New sound engines are selectable from one compact strip below the header.
+    // Effect-specific sound engines remain on the Effects page.
     const std::array<int, 6> selectorX { 22, 229, 436, 643, 850, 1057 };
     const std::array<int, 6> selectorW { 194, 194, 194, 194, 194, 194 };
     for (int i = 0; i < 6; ++i)
+    {
+        modeSelectors[(size_t) i]->setVisible (! showingVoicePage);
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
-    place (freezeButton, 650, 195, 92, 27);
+    }
+    freezeButton.setVisible (showingVoicePage);
+    cassetteButton.setVisible (! showingVoicePage);
+    place (freezeButton, 1050, 174, 112, 29);
     place (cassetteButton, 1050, 195, 112, 27);
+    place (effectsPageButton, 690, 88, 142, 27);
+    place (voicePageButton, 842, 88, 164, 27);
+    effectsPageButton.setToggleState (! showingVoicePage, juce::dontSendNotification);
+    voicePageButton.setToggleState (showingVoicePage, juce::dontSendNotification);
 
-    // Unified modulation character and destination selectors sit below the Amount/Speed macros.
+    // Modulation macro selectors belong to the Effects page.
+    modulationCharacterLabel.setVisible (! showingVoicePage);
+    modulationCharacterSelector.setVisible (! showingVoicePage);
+    modulationTargetLabel.setVisible (! showingVoicePage);
+    modulationTargetSelector.setVisible (! showingVoicePage);
     place (modulationCharacterLabel, 344, 548, 260, 15);
     place (modulationCharacterSelector, 344, 564, 260, 27);
     place (modulationTargetLabel, 344, 596, 260, 15);
     place (modulationTargetSelector, 344, 612, 260, 27);
 
-    // Voice and four additional performance controls share the lower expansion bay.
-    const int controlsLeft = 28;
-    const int controlsWidth = 1224;
-    const int cell = controlsWidth / 12;
+    // Modular Voice controls are arranged in two readable rows on their own page.
     for (int i = 0; i < 12; ++i)
     {
         const int index = 15 + i;
-        const int centre = controlsLeft + i * cell + cell / 2;
-        place (*labels[(size_t) index], centre - 48, 704, 96, 17);
-        place (*sliders[(size_t) index], centre - 46, 719, 92, 142);
+        const int row = i / 6;
+        const int col = i % 6;
+        const int centre = 48 + col * 197 + 98;
+        const int labelY = row == 0 ? 350 : 608;
+        const int sliderY = row == 0 ? 365 : 623;
+        labels[(size_t) index]->setVisible (showingVoicePage);
+        sliders[(size_t) index]->setVisible (showingVoicePage);
+        place (*labels[(size_t) index], centre - 72, labelY, 144, 18);
+        place (*sliders[(size_t) index], centre - 68, sliderY, 136, 190);
+    }
+    for (int i = 0; i < 15; ++i)
+    {
+        labels[(size_t) i]->setVisible (! showingVoicePage || i == 14);
+        sliders[(size_t) i]->setVisible (! showingVoicePage || i == 14);
     }
 
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
     place (presetSelector, 690, 52, 180, 31);
     place (savePresetButton, 884, 52, 122, 31);
+}
+
+void NOCTURNEFXAudioProcessorEditor::setPage (bool showVoicePage)
+{
+    showingVoicePage = showVoicePage;
+    resized();
+    repaint();
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
