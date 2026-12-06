@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="150" viewBox="0 0 980 150">
+<defs>
+ <linearGradient id="silver" x1="0" y1="0" x2="0.15" y2="1"><stop stop-color="#fff8ff"/><stop offset=".18" stop-color="#e6d8f1"/><stop offset=".42" stop-color="#8d829d"/><stop offset=".58" stop-color="#f5eaff"/><stop offset=".78" stop-color="#6e617f"/><stop offset="1" stop-color="#d7c5e7"/></linearGradient>
+ <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f1d5ff"/><stop offset=".38" stop-color="#b77bfa"/><stop offset="1" stop-color="#512a82"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#a85bfa" stop-opacity=".44"/><stop offset="1" stop-color="#7b36bd" stop-opacity="0"/></radialGradient>
+ <filter id="glow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+ <filter id="shadow" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<ellipse cx="82" cy="76" rx="85" ry="80" fill="url(#aura)"/>
+<g transform="translate(8 4)">
+ <path d="M65 15C29 27 10 63 20 99C29 132 65 149 99 132C70 137 43 115 39 85C35 57 50 34 76 22C72 18 69 16 65 15Z" fill="#8f55c5" opacity=".35" filter="url(#glow)"/>
+ <path d="M65 15C29 27 10 63 20 99C29 132 65 149 99 132C70 137 43 115 39 85C35 57 50 34 76 22C72 18 69 16 65 15Z" fill="none" stroke="url(#silver)" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M65 15C29 27 10 63 20 99C29 132 65 149 99 132C70 137 43 115 39 85C35 57 50 34 76 22" fill="none" stroke="#f2d8ff" stroke-width="1.2" opacity=".85"/>
+ <g fill="none" stroke="url(#violet)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M46 29L27 7L56 19L67 0L72 25M27 62L4 48L30 49L17 31M23 104L2 119L31 115L39 145L53 123"/>
+  <path d="M83 28L103 6L96 36L126 40L99 53M95 112L124 132L92 128L83 151L73 126"/>
+  <path d="M18 48L9 28L31 39M8 119L0 137L27 126M103 7L118 0L110 24M124 132L143 143L115 139"/>
+  <path d="M49 15L42 0L65 12M63 132L60 151L77 132M109 68L137 62L116 83" stroke-width="1.6"/>
+ </g>
+ <g fill="#f3dcff"><circle cx="67" cy="73" r="3"/><circle cx="25" cy="24" r="2"/><circle cx="112" cy="45" r="2"/><circle cx="36" cy="129" r="2"/></g>
+ <circle cx="68" cy="76" r="67" fill="none" stroke="#c69aff" stroke-opacity=".32" stroke-width="1"/>
+</g>
+<path d="M156 31H174M156 119H174" stroke="#b57aeb" stroke-width="1.4" opacity=".8"/>
+<text x="183" y="96" font-family="Apple Chancery, Papyrus, Georgia, serif" font-size="77" font-weight="bold" letter-spacing="2.2" fill="#07050b" stroke="#07050b" stroke-width="8" paint-order="stroke">NOCTURNE</text>
+<text x="180" y="91" font-family="Apple Chancery, Papyrus, Georgia, serif" font-size="77" font-weight="bold" letter-spacing="2.2" fill="url(#silver)" stroke="#2a2036" stroke-width="2" paint-order="stroke">NOCTURNE</text>
+<text x="791" y="91" font-family="Copperplate, Georgia, serif" font-size="35" font-weight="bold" letter-spacing="5" fill="url(#violet)" stroke="#24142f" stroke-width="1.4" paint-order="stroke">FX</text>
+<path d="M182 105H777" stroke="url(#violet)" stroke-width="1.4" opacity=".7"/>
+<path d="M188 110H390M402 110H604M616 110H776" stroke="#d6b3f5" stroke-width=".55" opacity=".38"/>
+<g fill="none" stroke="#c69aff" stroke-width="1" opacity=".65">
+ <path d="M178 27L168 19L190 22L198 13M750 27L762 18L771 29L786 24"/>
+ <path d="M178 122L167 132L192 126L201 137M750 122L762 132L773 121L789 128"/>
+</g>
+</svg>

@@ -46,23 +46,43 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
 {
     auto r = button.getLocalBounds().toFloat().reduced (1.0f);
     const bool active = button.getToggleState();
-    const auto top = active ? juce::Colour::fromRGB (104, 66, 145) : juce::Colour::fromRGB (62, 60, 73);
-    const auto bottom = active ? juce::Colour::fromRGB (35, 22, 54) : juce::Colour::fromRGB (18, 20, 27);
-    juce::ColourGradient metal (down ? bottom : top, r.getX(), r.getY(),
-                                down ? top : bottom, r.getRight(), r.getBottom(), false);
-    g.setGradientFill (metal);
-    g.fillRoundedRectangle (r, 5.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.9f));
-    g.drawRoundedRectangle (r, 5.0f, 1.5f);
-    g.setColour ((active ? violet : juce::Colour::fromRGB (137, 130, 151)).withAlpha (highlighted ? 0.95f : 0.55f));
-    g.drawLine (r.getX() + 5.0f, r.getY() + 2.0f, r.getRight() - 5.0f, r.getY() + 2.0f, 1.0f);
+    const auto lamp = active ? juce::Colour::fromRGB (207, 151, 255)
+                             : juce::Colour::fromRGB (76, 77, 94);
     if (active)
     {
-        g.setColour (violet.withAlpha (0.12f));
-        g.fillRoundedRectangle (r.expanded (3.0f), 7.0f);
-        g.setColour (juce::Colour::fromRGB (239, 218, 255));
-        g.fillEllipse (r.getRight() - 10.0f, r.getCentreY() - 2.0f, 4.0f, 4.0f);
+        g.setColour (violet.withAlpha (0.18f));
+        g.fillRoundedRectangle (r.expanded (5.0f), 8.0f);
     }
+    g.setColour (juce::Colour::fromRGB (2, 3, 8));
+    g.fillRoundedRectangle (r.expanded (1.0f), 6.0f);
+    juce::ColourGradient shell (down ? juce::Colour::fromRGB (15, 12, 24)
+                                     : juce::Colour::fromRGB (112, 105, 128),
+                                r.getX(), r.getY(), juce::Colour::fromRGB (12, 13, 21),
+                                r.getRight(), r.getBottom(), false);
+    g.setGradientFill (shell);
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (juce::Colour::fromRGB (3, 4, 9));
+    g.drawRoundedRectangle (r, 5.0f, 1.4f);
+    auto inset = r.reduced (3.0f);
+    juce::ColourGradient face (active ? juce::Colour::fromRGB (72, 42, 101)
+                                      : juce::Colour::fromRGB (43, 44, 58),
+                               inset.getX(), inset.getY(),
+                               active ? juce::Colour::fromRGB (17, 12, 28)
+                                      : juce::Colour::fromRGB (13, 15, 23),
+                               inset.getRight(), inset.getBottom(), false);
+    g.setGradientFill (face);
+    g.fillRoundedRectangle (inset, 3.5f);
+    g.setColour (juce::Colour::fromRGB (205, 190, 222).withAlpha (0.23f));
+    g.drawLine (inset.getX() + 4.0f, inset.getY() + 1.0f,
+                inset.getRight() - 4.0f, inset.getY() + 1.0f, 0.8f);
+    g.setColour (lamp.withAlpha (active ? 0.22f : 0.10f));
+    g.fillEllipse (r.getRight() - 14.0f, r.getCentreY() - 5.0f, 10.0f, 10.0f);
+    g.setColour (lamp);
+    g.fillEllipse (r.getRight() - 11.0f, r.getCentreY() - 2.0f, 4.0f, 4.0f);
+    g.setColour (active ? juce::Colour::fromRGB (247, 228, 255)
+                        : juce::Colour::fromRGB (159, 153, 174));
+    g.drawLine (r.getX() + 6.0f, r.getBottom() - 2.0f,
+                r.getRight() - 6.0f, r.getBottom() - 2.0f, 0.7f);
 }
 void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                                              bool highlighted, bool down)
@@ -95,6 +115,25 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
                                 juce::Colour::fromRGB (25, 23, 34), cx + radius, cy + radius, false);
     g.setGradientFill (outer);
     g.fillEllipse (cx - radius, cy - radius, diameter, diameter);
+
+    // Outer knurled metal ring: individually machined teeth catch the violet edge light.
+    for (int tooth = 0; tooth < 48; ++tooth)
+    {
+        const float a = juce::MathConstants<float>::twoPi * static_cast<float> (tooth) / 48.0f;
+        const float r0 = radius - 1.0f;
+        const float r1 = radius + (tooth % 4 == 0 ? 5.0f : 2.5f);
+        g.setColour (tooth % 4 == 0 ? juce::Colour::fromRGB (193, 177, 214).withAlpha (0.78f)
+                                    : juce::Colour::fromRGB (83, 78, 100).withAlpha (0.9f));
+        g.drawLine (cx + std::cos (a) * r0, cy + std::sin (a) * r0,
+                    cx + std::cos (a) * r1, cy + std::sin (a) * r1,
+                    tooth % 4 == 0 ? 1.7f : 1.0f);
+    }
+    g.setColour (juce::Colour::fromRGB (9, 9, 15));
+    g.drawEllipse (cx - radius + 2.0f, cy - radius + 2.0f,
+                   diameter - 4.0f, diameter - 4.0f, 2.2f);
+    g.setColour (juce::Colour::fromRGB (178, 161, 201).withAlpha (0.22f));
+    g.drawEllipse (cx - radius + 4.0f, cy - radius + 4.0f,
+                   diameter - 8.0f, diameter - 8.0f, 0.8f);
 
     const float faceR = radius - 5.0f;
     juce::ColourGradient face (juce::Colour::fromRGB (91, 83, 112), cx - faceR * 0.72f, cy - faceR,
@@ -152,12 +191,29 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.setColour (violet.withAlpha (0.65f));
     g.drawLine (cx - 0.5f, cy - faceR + 10.0f, cx + 0.5f, cy - faceR + 22.0f, 1.0f);
 
-    // Small central fastener and specular highlight.
-    g.setColour (juce::Colour::fromRGB (13, 14, 20));
-    g.fillEllipse (cx - 5.0f, cy - 5.0f, 10.0f, 10.0f);
-    g.setColour (juce::Colour::fromRGB (128, 119, 145));
-    g.drawEllipse (cx - 5.0f, cy - 5.0f, 10.0f, 10.0f, 1.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    // Sculpted central hub, inset jewel and radial fasteners.
+    g.setColour (juce::Colour::fromRGB (5, 6, 12));
+    g.fillEllipse (cx - 10.0f, cy - 10.0f, 20.0f, 20.0f);
+    juce::ColourGradient hub (juce::Colour::fromRGB (186, 170, 207), cx - 7.0f, cy - 8.0f,
+                              juce::Colour::fromRGB (28, 23, 40), cx + 8.0f, cy + 9.0f, false);
+    g.setGradientFill (hub);
+    g.fillEllipse (cx - 7.5f, cy - 7.5f, 15.0f, 15.0f);
+    g.setColour (violet.withAlpha (0.65f));
+    g.drawEllipse (cx - 4.5f, cy - 4.5f, 9.0f, 9.0f, 0.9f);
+    g.setColour (juce::Colour::fromRGB (239, 221, 255));
+    g.fillEllipse (cx - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+    for (int bolt = 0; bolt < 6; ++bolt)
+    {
+        const float a = juce::MathConstants<float>::twoPi * static_cast<float> (bolt) / 6.0f;
+        const float bx = cx + std::cos (a) * (faceR * 0.72f);
+        const float by = cy + std::sin (a) * (faceR * 0.72f);
+        g.setColour (juce::Colour::fromRGB (5, 6, 11));
+        g.fillEllipse (bx - 2.0f, by - 2.0f, 4.0f, 4.0f);
+        g.setColour (juce::Colour::fromRGB (176, 164, 193).withAlpha (0.8f));
+        g.drawEllipse (bx - 1.6f, by - 1.6f, 3.2f, 3.2f, 0.65f);
+        g.drawLine (bx - 0.8f, by, bx + 0.8f, by, 0.55f);
+    }
+    g.setColour (juce::Colours::white.withAlpha (0.15f));
     g.drawLine (cx - faceR * 0.52f, cy - faceR * 0.60f,
                 cx + faceR * 0.06f, cy - faceR * 0.84f, 1.0f);
 }
@@ -176,6 +232,9 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSigil_svg,
                                                                       BinaryData::NocturneSigil_svgSize)))
         sigilArtwork = juce::Drawable::createFromSVG (*svg);
+    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneWordmark_svg,
+                                                                      BinaryData::NocturneWordmark_svgSize)))
+        wordmarkArtwork = juce::Drawable::createFromSVG (*svg);
     presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                        .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
     presetFolder.createDirectory();
@@ -312,20 +371,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     drawScrew (31.0f, 31.0f); drawScrew (w - 31.0f, 31.0f);
     drawScrew (31.0f, 113.0f); drawScrew (w - 31.0f, 113.0f);
 
-    // Original moon-and-thorn insignia asset, not a stock icon.
-    if (sigilArtwork != nullptr)
-        sigilArtwork->drawWithin (g, juce::Rectangle<float> (42.0f, 25.0f, 100.0f, 96.0f),
-                                  juce::RectanglePlacement::centred, 1.0f);
-    g.setFont (juce::Font (juce::FontOptions ("Papyrus", 55.0f, juce::Font::bold)));
-    g.setColour (juce::Colours::black.withAlpha (0.9f));
-    g.drawText ("NOCTURNE", 145, 32, 435, 65, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.42f));
-    g.drawText ("NOCTURNE", 142, 28, 435, 65, juce::Justification::left);
-    g.setColour (juce::Colour::fromRGB (240, 233, 249));
-    g.drawText ("NOCTURNE", 144, 27, 435, 65, juce::Justification::left);
-    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
-    g.setColour (lavender);
-    g.drawText ("FX", 562, 69, 36, 22, juce::Justification::centredLeft);
+    // Full custom vector wordmark: thorn-wrapped crescent and dimensional NOCTURNE FX lettering.
+    if (wordmarkArtwork != nullptr)
+        wordmarkArtwork->drawWithin (g, juce::Rectangle<float> (30.0f, 19.0f, 638.0f, 98.0f),
+                                     juce::RectanglePlacement::centred, 1.0f);
 
     // Preset controls are integrated into the fascia rather than floating over the panel.
     g.setColour (muted);

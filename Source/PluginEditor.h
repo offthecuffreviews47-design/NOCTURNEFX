@@ -32,6 +32,7 @@ private:
     NocturneLookAndFeel nocturneLookAndFeel;
     std::unique_ptr<juce::Drawable> backgroundArtwork;
     std::unique_ptr<juce::Drawable> sigilArtwork;
+    std::unique_ptr<juce::Drawable> wordmarkArtwork;
 
     static constexpr int parameterCount = 20;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;

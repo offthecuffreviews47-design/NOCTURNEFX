@@ -36,6 +36,7 @@ juce_add_binary_data(NOCTURNEFXArtwork
     SOURCES
         Assets/NocturneBackground.svg
         Assets/NocturneSigil.svg
+        Assets/NocturneWordmark.svg
 )
 
 target_sources(NOCTURNEFX PRIVATE
