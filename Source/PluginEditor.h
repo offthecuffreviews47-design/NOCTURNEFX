@@ -35,6 +35,8 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
     std::array<std::unique_ptr<juce::ToggleButton>, 4> bypassButtons;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> bypassAttachments;
+    juce::ToggleButton pingPongButton { "PING-PONG" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
     juce::TextButton savePresetButton { "SAVE PRESET" };
     juce::File presetFolder;
