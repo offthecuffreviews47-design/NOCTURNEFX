@@ -480,8 +480,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int col = module == 0 ? j : (module == 2 ? j % 3 : j);
             const int row = module == 2 ? j / 3 : 0;
             const int centre = x + 14 + col * cell + cell / 2;
-            const int labelY = panelTop + (module == 2 ? 244 + row * 198 : 190);
-            const int sliderY = panelTop + (module == 2 ? 258 + row * 198 : 207);
+            const int labelY = panelTop + (module == 2 ? 95 + row * 185 : 190);
+            const int sliderY = panelTop + (module == 2 ? 109 + row * 185 : 207);
             const int sliderH = module == 2 ? 164 : (module == 0 ? 190 : 188);
             const int sliderW = module == 0 ? 118 : (module == 2 ? 84 : 86);
             labels[(size_t) index]->setBounds (centre - 45, labelY, 90, 18);
