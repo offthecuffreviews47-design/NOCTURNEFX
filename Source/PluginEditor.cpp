@@ -13,7 +13,7 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 20> parameterIDs {
+    constexpr std::array<const char*, 24> parameterIDs {
         "drive", "tone",
         "chorusRate", "chorusDepth", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
@@ -23,7 +23,7 @@ namespace
         "bassMix", "combMix", "gateThreshold", "transientAmount"
     };
 
-    constexpr std::array<const char*, 20> parameterNames {
+    constexpr std::array<const char*, 24> parameterNames {
         "DRIVE", "TONE",
         "RATE", "DEPTH", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
