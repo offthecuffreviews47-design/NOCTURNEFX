@@ -38,6 +38,7 @@ public:
 
 private:
     juce::dsp::Chorus<float> chorus;
+    juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParameters;
 
@@ -94,6 +95,8 @@ private:
     std::atomic<float>* flangerFeedback = nullptr;
     std::atomic<float>* flangerMix = nullptr;
     std::atomic<float>* flangerBypass = nullptr;
+    std::atomic<float>* compressorAmount = nullptr;
+    std::atomic<float>* compressorBypass = nullptr;
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
     std::atomic<float>* delayMix = nullptr;
