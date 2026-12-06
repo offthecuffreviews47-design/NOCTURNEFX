@@ -13,24 +13,24 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 24> parameterIDs {
+    constexpr std::array<const char*, 27> parameterIDs {
         "drive", "tone",
         "chorusRate", "chorusDepth", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
         "reverbSize", "reverbDamping", "reverbMix",
         "output",
         "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
-        "bassMix", "combMix", "gateThreshold", "transientAmount"
+        "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold"
     };
 
-    constexpr std::array<const char*, 24> parameterNames {
+    constexpr std::array<const char*, 27> parameterNames {
         "DRIVE", "TONE",
         "RATE", "DEPTH", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
         "SIZE", "DAMPING", "MIX",
         "OUTPUT",
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
-        "BASS MIX", "RESONATOR", "GATE", "PICK BITE"
+        "BASS MIX", "RESONATOR", "GATE", "PICK BITE", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD"
     };
 }
 
@@ -517,13 +517,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // Voice and four additional performance controls share the lower expansion bay.
     const int controlsLeft = 28;
     const int controlsWidth = 1224;
-    const int cell = controlsWidth / 9;
-    for (int i = 0; i < 9; ++i)
+    const int cell = controlsWidth / 12;
+    for (int i = 0; i < 12; ++i)
     {
         const int index = 15 + i;
         const int centre = controlsLeft + i * cell + cell / 2;
         place (*labels[(size_t) index], centre - 48, 704, 96, 17);
-        place (*sliders[(size_t) index], centre - 49, 719, 98, 142);
+        place (*sliders[(size_t) index], centre - 46, 719, 92, 142);
     }
 
     place (*labels[14], 1095, 39, 74, 15);

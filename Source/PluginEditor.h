@@ -39,7 +39,7 @@ private:
     std::unique_ptr<juce::Drawable> panelTextureArtwork;
     std::unique_ptr<juce::Drawable> voiceTextureArtwork;
 
-    static constexpr int parameterCount = 24;
+    static constexpr int parameterCount = 27;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
