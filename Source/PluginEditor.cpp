@@ -696,8 +696,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*labels[23], bayX[0] + 8, panelTop + 424, 76, 18);
     place (*sliders[23], bayX[0] + 4, panelTop + 442, 72, 166);
-    labels[31]->setVisible (! showingVoicePage);
-    sliders[31]->setVisible (! showingVoicePage);
+    labels[31]->setVisible (currentPage == 0);
+    sliders[31]->setVisible (currentPage == 0);
     place (*labels[31], bayX[0] + 96, panelTop + 424, 78, 18);
     place (*sliders[31], bayX[0] + 92, panelTop + 442, 76, 166);
     compressorButton.setVisible (currentPage == 0);
@@ -714,7 +714,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         modeSelectors[(size_t) i]->setVisible (currentPage == 0);
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
     }
-    freezeButton.setVisible (showingVoicePage);
+    freezeButton.setVisible (currentPage == 1);
     cassetteButton.setVisible (currentPage == 0);
     place (freezeButton, 1050, 174, 112, 29);
     place (cassetteButton, 1050, 195, 112, 27);
@@ -760,8 +760,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) i]->setVisible (currentPage == 0 || i == 14);
         sliders[(size_t) i]->setVisible (currentPage == 0 || i == 14);
     }
-    labels[23]->setVisible (! showingVoicePage);
-    sliders[23]->setVisible (! showingVoicePage);
+    labels[23]->setVisible (currentPage == 0);
+    sliders[23]->setVisible (currentPage == 0);
 
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
