@@ -327,7 +327,6 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float sweep = static_cast<float> (currentSampleRate * 0.0027) * depth;
         for (int i = 0; i < numSamples; ++i)
         {
-            const float lfo = std::sin (static_cast<float> (flangerPhase));
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const auto channel = static_cast<size_t> (ch);
