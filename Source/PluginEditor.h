@@ -39,7 +39,7 @@ private:
     std::unique_ptr<juce::Drawable> panelTextureArtwork;
     std::unique_ptr<juce::Drawable> voiceTextureArtwork;
 
-    static constexpr int parameterCount = 20;
+    static constexpr int parameterCount = 24;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
     std::array<std::unique_ptr<juce::Label>, parameterCount> labels;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, parameterCount> attachments;
@@ -49,6 +49,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
     juce::TextButton savePresetButton { "SAVE PRESET" };
+    std::array<std::unique_ptr<juce::ComboBox>, 6> modeSelectors;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> modeAttachments;
+    juce::ToggleButton freezeButton { "FREEZE" };
+    juce::ToggleButton cassetteButton { "CASSETTE" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> freezeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cassetteAttachment;
     juce::File presetFolder;
     bool changingPresetList = false;
 

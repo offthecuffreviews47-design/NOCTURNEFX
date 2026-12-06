@@ -19,7 +19,8 @@ namespace
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
         "reverbSize", "reverbDamping", "reverbMix",
         "output",
-        "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix"
+        "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
+        "bassMix", "combMix", "gateThreshold", "transientAmount"
     };
 
     constexpr std::array<const char*, 20> parameterNames {
@@ -28,7 +29,8 @@ namespace
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
         "SIZE", "DAMPING", "MIX",
         "OUTPUT",
-        "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX"
+        "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
+        "BASS MIX", "RESONATOR", "GATE", "PICK BITE"
     };
 }
 
@@ -236,16 +238,44 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     pingPongAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
         (audioProcessor.parameters, "tapePingPong", pingPongButton);
 
-    // Set the editor size only after all child controls exist. JUCE calls resized()
-    // immediately from setSize(), so doing this earlier dereferences uncreated controls.
-    setSize (1280, 900);
+    const std::array<juce::String, 6> selectorIDs { "preampVoice", "bassMode", "combMode", "spaceTailMode", "cabinetMode", "modulationLink" };
+    const std::array<juce::StringArray, 6> selectorItems {
+        juce::StringArray { "Neutral", "Solid-State", "BBD Dark" },
+        juce::StringArray { "Bass VI Off", "Octave Down" },
+        juce::StringArray { "Resonator Off", "Root", "Fifth", "Octave", "Manual" },
+        juce::StringArray { "Standard", "Gated", "Reverse Bloom" },
+        juce::StringArray { "Cab Off", "Solid-State 2x12", "Dark 4x12", "Lo-Fi Radio" },
+        juce::StringArray { "Mod Link Off", "Subtle", "Strong" }
+    };
+    for (int i = 0; i < 6; ++i)
+    {
+        modeSelectors[static_cast<size_t> (i)] = std::make_unique<juce::ComboBox>();
+        auto& selector = *modeSelectors[static_cast<size_t> (i)];
+        selector.addItemList (selectorItems[static_cast<size_t> (i)], 1);
+        selector.setSelectedItemIndex (0, juce::dontSendNotification);
+        addAndMakeVisible (selector);
+        modeAttachments[static_cast<size_t> (i)] = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+            (audioProcessor.parameters, selectorIDs[static_cast<size_t> (i)], selector);
+    }
+    addAndMakeVisible (freezeButton);
+    addAndMakeVisible (cassetteButton);
+    freezeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "freezeEnabled", freezeButton);
+    cassetteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "cassetteMode", cassetteButton);
+
+    // Smaller initial footprint, with proportional resizing for desktop and laptop displays.
+    setResizable (true, true);
+    setResizeLimits (900, 650, 1600, 1125);
+    setSize (1067, 750);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    const float w = static_cast<float> (getWidth());
-    const float h = static_cast<float> (getHeight());
+    const float actualW = static_cast<float> (getWidth());
+    const float actualH = static_cast<float> (getHeight());
     g.fillAll (juce::Colour::fromRGB (5, 6, 11));
+    g.addTransform (juce::AffineTransform::scale (actualW / 1280.0f, actualH / 900.0f));
+    const float w = 1280.0f;
+    const float h = 900.0f;
 
     juce::ColourGradient atmosphere (juce::Colour::fromRGB (49, 28, 69), 120.0f, 20.0f,
                                      juce::Colour::fromRGB (5, 7, 13), w, h, false);
@@ -435,6 +465,13 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
 void NOCTURNEFXAudioProcessorEditor::resized()
 {
+    const float sx = static_cast<float> (getWidth()) / 1280.0f;
+    const float sy = static_cast<float> (getHeight()) / 900.0f;
+    auto place = [sx, sy] (juce::Component& c, int x, int y, int w, int h)
+    {
+        c.setBounds (juce::roundToInt (x * sx), juce::roundToInt (y * sy),
+                     juce::jmax (1, juce::roundToInt (w * sx)), juce::jmax (1, juce::roundToInt (h * sy)));
+    };
     const int panelTop = 150;
     const int panelWidth = 296;
     const int panelGap = 14;
@@ -445,7 +482,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         const int x = 22 + module * (panelWidth + panelGap);
         const int count = counts[(size_t) module];
-        const int columns = module == 0 ? 2 : (module == 2 ? 3 : 3);
+        const int columns = module == 0 ? 2 : 3;
         const int cell = (panelWidth - 28) / columns;
         for (int j = 0; j < count; ++j)
         {
@@ -457,36 +494,42 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int sliderY = panelTop + (module == 2 ? 109 + row * 185 : 207);
             const int sliderH = module == 2 ? 164 : (module == 0 ? 190 : 188);
             const int sliderW = module == 0 ? 118 : (module == 2 ? 84 : 86);
-            labels[(size_t) index]->setBounds (centre - 45, labelY, 90, 18);
-            sliders[(size_t) index]->setBounds (centre - sliderW / 2, sliderY, sliderW, sliderH);
+            place (*labels[(size_t) index], centre - 45, labelY, 90, 18);
+            place (*sliders[(size_t) index], centre - sliderW / 2, sliderY, sliderW, sliderH);
         }
     }
 
-    // Each module keeps its own hard bypass control in the top rail.
     for (int module = 0; module < 4; ++module)
     {
         const int x = 22 + module * (panelWidth + panelGap);
-        bypassButtons[(size_t) module]->setBounds (x + panelWidth - 101, panelTop + 17, 88, 27);
+        place (*bypassButtons[(size_t) module], x + panelWidth - 101, panelTop + 17, 88, 27);
     }
-    pingPongButton.setBounds (22 + 2 * (panelWidth + panelGap) + panelWidth - 207,
-                              panelTop + 17, 98, 27);
+    place (pingPongButton, 22 + 2 * (panelWidth + panelGap) + panelWidth - 207, panelTop + 17, 98, 27);
 
-    // Voice controls share one horizontal expansion bay, with a dedicated title zone.
-    const int voiceControlsLeft = 318;
-    const int voiceControlsWidth = getWidth() - voiceControlsLeft - 36;
-    const int voiceCell = voiceControlsWidth / 5;
-    for (int i = 0; i < 5; ++i)
+    // New sound engines are selectable from one compact strip below the header.
+    const std::array<int, 6> selectorX { 22, 229, 436, 643, 850, 1057 };
+    const std::array<int, 6> selectorW { 194, 194, 194, 194, 194, 194 };
+    for (int i = 0; i < 6; ++i)
+        place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
+    place (freezeButton, 1010, 75, 92, 27);
+    place (cassetteButton, 1110, 75, 112, 27);
+
+    // Voice and four additional performance controls share the lower expansion bay.
+    const int controlsLeft = 28;
+    const int controlsWidth = 1224;
+    const int cell = controlsWidth / 9;
+    for (int i = 0; i < 9; ++i)
     {
         const int index = 15 + i;
-        const int centre = voiceControlsLeft + i * voiceCell + voiceCell / 2;
-        labels[(size_t) index]->setBounds (centre - 43, 704, 86, 17);
-        sliders[(size_t) index]->setBounds (centre - 46, 719, 92, 142);
+        const int centre = controlsLeft + i * cell + cell / 2;
+        place (*labels[(size_t) index], centre - 48, 704, 96, 17);
+        place (*sliders[(size_t) index], centre - 49, 719, 98, 142);
     }
 
-    labels[14]->setBounds (getWidth() - 185, 39, 74, 15);
-    sliders[14]->setBounds (getWidth() - 190, 53, 166, 61);
-    presetSelector.setBounds (690, 52, 180, 31);
-    savePresetButton.setBounds (884, 52, 122, 31);
+    place (*labels[14], 1095, 39, 74, 15);
+    place (*sliders[14], 1090, 53, 166, 61);
+    place (presetSelector, 690, 52, 180, 31);
+    place (savePresetButton, 884, 52, 122, 31);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
