@@ -24,6 +24,16 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     flangerBypass = parameters.getRawParameterValue ("flangerBypass");
     compressorAmount = parameters.getRawParameterValue ("compressorAmount");
     compressorBypass = parameters.getRawParameterValue ("compressorBypass");
+    tremoloRate = parameters.getRawParameterValue ("tremoloRate");
+    tremoloDepth = parameters.getRawParameterValue ("tremoloDepth");
+    tremoloBypass = parameters.getRawParameterValue ("tremoloBypass");
+    eqLow = parameters.getRawParameterValue ("eqLow");
+    eqMid = parameters.getRawParameterValue ("eqMid");
+    eqHigh = parameters.getRawParameterValue ("eqHigh");
+    eqBypass = parameters.getRawParameterValue ("eqBypass");
+    overdriveGain = parameters.getRawParameterValue ("overdriveGain");
+    overdriveTone = parameters.getRawParameterValue ("overdriveTone");
+    overdriveBypass = parameters.getRawParameterValue ("overdriveBypass");
     delayTime = parameters.getRawParameterValue ("delayTime");
     delayFeedback = parameters.getRawParameterValue ("delayFeedback");
     delayMix = parameters.getRawParameterValue ("delayMix");
@@ -143,7 +153,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     // Simple one-knob compressor; bypassed by default to preserve existing presets.
     p.push_back (std::make_unique<Float> ("compressorAmount", "Compressor Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("compressorBypass", "Compressor Bypass", true));
-
+    // Additional effects are appended to preserve every existing host parameter ID and index.
+    p.push_back (std::make_unique<Float> ("tremoloRate", "Tremolo Rate", juce::NormalisableRange<float> (0.1f, 12.0f, 0.01f), 4.0f));
+    p.push_back (std::make_unique<Float> ("tremoloDepth", "Tremolo Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("tremoloBypass", "Tremolo Bypass", true));
+    p.push_back (std::make_unique<Float> ("eqLow", "EQ Low", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
+    p.push_back (std::make_unique<Float> ("eqMid", "EQ Mid", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
+    p.push_back (std::make_unique<Float> ("eqHigh", "EQ High", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("eqBypass", "EQ Bypass", true));
+    p.push_back (std::make_unique<Float> ("overdriveGain", "Overdrive Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.25f));
+    p.push_back (std::make_unique<Float> ("overdriveTone", "Overdrive Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("overdriveBypass", "Overdrive Bypass", true));
     return { p.begin(), p.end() };
 }
 
@@ -217,6 +237,8 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     synthPhases = { 0.0, 0.0 };
     synthLfoPhase = 0.0;
     synthEnvelope = 0.0f;
+    tremoloPhase = 0.0;
+    eqLowState = { 0.0f, 0.0f }; eqMidLowState = { 0.0f, 0.0f }; eqMidHighState = { 0.0f, 0.0f }; overdriveToneState = { 0.0f, 0.0f };
 }
 
 void NOCTURNEFXAudioProcessor::releaseResources()
@@ -280,6 +302,24 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 shaped += hiss;
             }
             data[i] = shaped;
+        }
+    }
+
+    // Dedicated overdrive: soft clipping with an adjustable post-drive tone.
+    if (overdriveBypass->load() < 0.5f)
+    {
+        const float gain = 1.0f + overdriveGain->load() * 14.0f;
+        const float toneHz = 900.0f + overdriveTone->load() * 8500.0f;
+        const float coeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * toneHz / static_cast<float> (currentSampleRate));
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const auto c = static_cast<size_t> (ch); auto* data = buffer.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float driven = std::tanh (data[i] * gain) / std::tanh (gain);
+                overdriveToneState[c] += coeff * (driven - overdriveToneState[c]);
+                data[i] = overdriveToneState[c] * 0.72f + driven * 0.28f;
+            }
         }
     }
 
@@ -376,6 +416,20 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             flangerPhase += juce::MathConstants<double>::twoPi * rate / currentSampleRate;
             if (flangerPhase >= juce::MathConstants<double>::twoPi)
                 flangerPhase -= juce::MathConstants<double>::twoPi;
+        }
+    }
+
+    // Tremolo: sample-accurate amplitude modulation.
+    if (tremoloBypass->load() < 0.5f)
+    {
+        const float rate = tremoloRate->load(), depth = tremoloDepth->load();
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float lfo = 0.5f + 0.5f * std::sin (static_cast<float> (tremoloPhase));
+            const float gain = 1.0f - depth * (1.0f - lfo);
+            for (int ch = 0; ch < numChannels; ++ch) buffer.getWritePointer (ch)[i] *= gain;
+            tremoloPhase += juce::MathConstants<double>::twoPi * rate / currentSampleRate;
+            if (tremoloPhase >= juce::MathConstants<double>::twoPi) tremoloPhase -= juce::MathConstants<double>::twoPi;
         }
     }
 
@@ -723,6 +777,31 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
+    // Three-band EQ: broad low, mid and high bands with independent +/-12 dB gain.
+    if (eqBypass->load() < 0.5f)
+    {
+        const float lowGain = juce::Decibels::decibelsToGain (eqLow->load());
+        const float midGain = juce::Decibels::decibelsToGain (eqMid->load());
+        const float highGain = juce::Decibels::decibelsToGain (eqHigh->load());
+        const float lc = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 180.0f / static_cast<float> (currentSampleRate));
+        const float mlc = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 450.0f / static_cast<float> (currentSampleRate));
+        const float mhc = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 1800.0f / static_cast<float> (currentSampleRate));
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const auto c = static_cast<size_t> (ch); auto* data = buffer.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float x = data[i];
+                eqLowState[c] += lc * (x - eqLowState[c]);
+                eqMidLowState[c] += mlc * (x - eqMidLowState[c]);
+                eqMidHighState[c] += mhc * (x - eqMidHighState[c]);
+                const float low = eqLowState[c];
+                const float mid = eqMidHighState[c] - eqMidLowState[c];
+                const float high = x - eqMidHighState[c];
+                data[i] = x + low * (lowGain - 1.0f) + mid * (midGain - 1.0f) + high * (highGain - 1.0f);
+            }
+        }
+    }
     buffer.applyGain (outputGain);
 }
 
