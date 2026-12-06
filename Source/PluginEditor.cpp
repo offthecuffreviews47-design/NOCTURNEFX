@@ -164,6 +164,28 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 (audioProcessor.parameters, parameterIDs[static_cast<size_t> (i)], slider);
     }
 
+    const std::array<const char*, 4> bypassIDs {
+        "preampBypass", "chorusBypass", "delayBypass", "spaceBypass"
+    };
+    for (int i = 0; i < 4; ++i)
+    {
+        bypassButtons[static_cast<size_t> (i)] = std::make_unique<juce::ToggleButton> ("ACTIVE");
+        auto& button = *bypassButtons[static_cast<size_t> (i)];
+        button.setClickingTogglesState (true);
+        button.setColour (juce::ToggleButton::textColourId, bright);
+        button.setColour (juce::ToggleButton::tickColourId, violet);
+        button.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+        addAndMakeVisible (button);
+        bypassAttachments[static_cast<size_t> (i)] =
+            std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+                (audioProcessor.parameters, bypassIDs[static_cast<size_t> (i)], button);
+        button.onClick = [this, i]
+        {
+            auto& b = *bypassButtons[static_cast<size_t> (i)];
+            b.setButtonText (b.getToggleState() ? "BYPASS" : "ACTIVE");
+        };
+    }
+
     // Set the editor size only after all child controls exist. JUCE calls resized()
     // immediately from setSize(), so doing this earlier dereferences uncreated controls.
     setSize (1000, 590);
@@ -243,7 +265,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
         g.drawText (titles[static_cast<size_t> (i)],
-                    x + 25, top + 14, cardWidth - 38, 25, juce::Justification::left);
+                    x + 25, top + 14, cardWidth - 102, 25, juce::Justification::left);
         g.setColour (violetDim.withAlpha (0.75f));
         g.drawLine (static_cast<float> (x + 14), static_cast<float> (top + 51),
                     static_cast<float> (x + cardWidth - 14), static_cast<float> (top + 51), 1.0f);
@@ -303,6 +325,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             labels[static_cast<size_t> (index)]->setBounds (centre - 39, labelY, 78, 18);
             sliders[static_cast<size_t> (index)]->setBounds (centre - 39, sliderY, 78, 112);
         }
+    }
+
+    for (int module = 0; module < 4; ++module)
+    {
+        const int x = margin + module * (cardWidth + gap);
+        bypassButtons[static_cast<size_t> (module)]->setBounds
+            (x + cardWidth - 70, top + 13, 58, 25);
     }
 
     labels[14]->setBounds (getWidth() - 185, 486, 82, 18);
