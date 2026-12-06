@@ -49,6 +49,10 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
     juce::TextButton savePresetButton { "SAVE PRESET" };
+    juce::TextButton effectsPageButton { "EFFECTS" };
+    juce::TextButton voicePageButton { "MODULAR VOICE" };
+    bool showingVoicePage = false;
+    void setPage (bool showVoicePage);
     std::array<std::unique_ptr<juce::ComboBox>, 6> modeSelectors;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> modeAttachments;
     juce::ToggleButton freezeButton { "FREEZE" };
