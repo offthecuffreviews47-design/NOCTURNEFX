@@ -160,6 +160,11 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.drawLine (cx - faceR * 0.52f, cy - faceR * 0.60f,
                 cx + faceR * 0.06f, cy - faceR * 0.84f, 1.0f);
 }
+NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
 NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
