@@ -66,7 +66,7 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
 void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                                              bool highlighted, bool down)
 {
-    drawButtonBackground (g, button, button.findColour (juce::ToggleButton::buttonColourId),
+    drawButtonBackground (g, button, juce::Colours::transparentBlack,
                           highlighted, down);
     g.setColour (button.getToggleState() ? juce::Colour::fromRGB (245, 224, 255)
                                          : juce::Colour::fromRGB (164, 162, 174));
