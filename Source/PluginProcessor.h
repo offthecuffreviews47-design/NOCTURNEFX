@@ -41,6 +41,14 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
+    std::array<std::vector<float>, 2> pitchLines;
+    std::array<int, 2> pitchWritePositions { 0, 0 };
+    std::array<double, 2> pitchPhases { 0.0, 0.0 };
+    std::array<float, 2> duckEnvelope { 0.0f, 0.0f };
+    std::array<float, 2> cabinetLowState { 0.0f, 0.0f };
+    std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
+    std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
+    juce::AudioBuffer<float> dryBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
     double currentSampleRate = 44100.0;
     double tapeWowPhase = 0.0;
@@ -74,6 +82,13 @@ private:
     std::atomic<float>* synthRate = nullptr;
     std::atomic<float>* synthDepth = nullptr;
     std::atomic<float>* synthMix = nullptr;
+    std::atomic<float>* delayCharacter = nullptr;
+    std::atomic<float>* spaceCharacter = nullptr;
+    std::atomic<float>* cabinetMode = nullptr;
+    std::atomic<float>* duckMode = nullptr;
+    std::atomic<float>* duckDepth = nullptr;
+    std::atomic<float>* duckThreshold = nullptr;
+    std::atomic<float>* duckRelease = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };

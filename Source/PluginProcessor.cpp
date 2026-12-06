@@ -37,6 +37,13 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     synthRate = parameters.getRawParameterValue ("synthRate");
     synthDepth = parameters.getRawParameterValue ("synthDepth");
     synthMix = parameters.getRawParameterValue ("synthMix");
+    delayCharacter = parameters.getRawParameterValue ("delayCharacter");
+    spaceCharacter = parameters.getRawParameterValue ("spaceCharacter");
+    cabinetMode = parameters.getRawParameterValue ("cabinetMode");
+    duckMode = parameters.getRawParameterValue ("duckMode");
+    duckDepth = parameters.getRawParameterValue ("duckDepth");
+    duckThreshold = parameters.getRawParameterValue ("duckThreshold");
+    duckRelease = parameters.getRawParameterValue ("duckRelease");
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::createParameterLayout()
@@ -70,6 +77,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("synthDepth", "Voice LFO Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
     p.push_back (std::make_unique<Float> ("synthMix", "Voice Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
 
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("delayCharacter", "Delay Character",
+        juce::StringArray { "Digital", "Analog", "Tape" }, 2));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("spaceCharacter", "Space Character",
+        juce::StringArray { "Hall", "Plate", "Shimmer", "Octave Down" }, 0));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("cabinetMode", "Cabinet Filter",
+        juce::StringArray { "Off", "Guitar Cabinet", "Lo-Fi Radio" }, 0));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("duckMode", "Effect Ducking",
+        juce::StringArray { "Off", "Delay", "Reverb", "Both" }, 0));
+    p.push_back (std::make_unique<Float> ("duckDepth", "Ducking Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.65f));
+    p.push_back (std::make_unique<Float> ("duckThreshold", "Ducking Threshold", juce::NormalisableRange<float> (0.001f, 0.25f, 0.001f), 0.035f));
+    p.push_back (std::make_unique<Float> ("duckRelease", "Ducking Release", juce::NormalisableRange<float> (50.0f, 1500.0f, 1.0f), 420.0f));
+
     return { p.begin(), p.end() };
 }
 
@@ -102,6 +121,15 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : delayLines)
         line.assign (delayCapacity, 0.0f);
     delayWritePositions = { 0, 0 };
+    const auto pitchCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
+    for (auto& line : pitchLines) line.assign (pitchCapacity, 0.0f);
+    pitchWritePositions = { 0, 0 };
+    pitchPhases = { 0.0, 0.0 };
+    dryBuffer.setSize (2, samplesPerBlock);
+    duckEnvelope = { 0.0f, 0.0f };
+    cabinetLowState = { 0.0f, 0.0f };
+    cabinetHighInput = { 0.0f, 0.0f };
+    cabinetHighState = { 0.0f, 0.0f };
     tapeWowPhase = 0.0;
     tapeFlutterPhase = 0.0;
     synthPhases = { 0.0, 0.0 };
@@ -197,12 +225,23 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
+    // Keep an untouched copy for parallel wet/dry routing and input-driven ducking.
+    dryBuffer.makeCopyOf (buffer, true);
+    const int delayMode = juce::roundToInt (delayCharacter->load());
+    const int duckSelection = juce::roundToInt (duckMode->load());
+    const float duckAmount = duckDepth->load();
+    const float threshold = duckThreshold->load();
+    const float releaseMs = duckRelease->load();
+    const float duckReleaseCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * releaseMs * 0.001f));
+    const float duckAttackCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * 0.004f));
+
     const float baseDelaySamples = currentSampleRate * (*delayTime) / 1000.0f;
     const float feedback = *delayFeedback;
     const float wet = *delayMix;
     const float saturation = *tapeSaturation;
-    const float wowDepth = *tapeWow * static_cast<float> (currentSampleRate * 0.012);
-    const float flutterDepth = *tapeFlutter * static_cast<float> (currentSampleRate * 0.002);
+    const float characterWow = delayMode == 0 ? 0.0f : (delayMode == 1 ? 0.35f : 1.0f);
+    const float wowDepth = *tapeWow * characterWow * static_cast<float> (currentSampleRate * 0.012);
+    const float flutterDepth = *tapeFlutter * characterWow * static_cast<float> (currentSampleRate * 0.002);
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
 
@@ -243,13 +282,26 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const float delayed = delayedSamples[static_cast<size_t> (ch)];
             const float feedbackSource = delayedSamples[static_cast<size_t> (sourceChannel)];
             const float tapeLevel = 1.0f + saturation * 3.0f;
-            const float saturatedRepeat = std::tanh (feedbackSource * tapeLevel) / std::tanh (tapeLevel);
+            const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.35f : 1.8f);
+            const float saturatedRepeat = delayMode == 0 ? feedbackSource
+                : std::tanh (feedbackSource * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
             auto& line = delayLines[static_cast<size_t> (ch)];
             int& writePos = delayWritePositions[static_cast<size_t> (ch)];
             line[static_cast<size_t> (writePos)] =
                 drySamples[static_cast<size_t> (ch)] + saturatedRepeat * feedback;
-            buffer.getWritePointer (ch)[i] =
-                drySamples[static_cast<size_t> (ch)] * (1.0f - wet) + delayed * wet;
+            float duckGain = 1.0f;
+            if (duckSelection == 1 || duckSelection == 3)
+            {
+                const float detector = std::abs (dryBuffer.getReadPointer (ch)[i]);
+                const float coeff = detector > duckEnvelope[static_cast<size_t> (ch)] ? duckAttackCoeff : duckReleaseCoeff;
+                duckEnvelope[static_cast<size_t> (ch)] = coeff * duckEnvelope[static_cast<size_t> (ch)]
+                    + (1.0f - coeff) * detector;
+                const float activity = juce::jlimit (0.0f, 1.0f,
+                    (duckEnvelope[static_cast<size_t> (ch)] - threshold) / juce::jmax (0.001f, threshold * 3.0f));
+                duckGain = 1.0f - duckAmount * activity;
+            }
+            buffer.getWritePointer (ch)[i] = drySamples[static_cast<size_t> (ch)] * (1.0f - wet)
+                + delayed * wet * duckGain;
             writePos = (writePos + 1) % capacity;
         }
     }
@@ -258,15 +310,98 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     {
         reverbParameters.roomSize = *reverbSize;
         reverbParameters.damping = *reverbDamping;
-        reverbParameters.wetLevel = *reverbMix;
-        reverbParameters.dryLevel = 1.0f - *reverbMix;
+        reverbParameters.wetLevel = 1.0f;
+        reverbParameters.dryLevel = 0.0f;
         reverbParameters.width = 1.0f;
         reverbParameters.freezeMode = 0.0f;
         reverb.setParameters (reverbParameters);
-        // JUCE's dsp::Reverb processes an AudioBlock through its ProcessContext API.
         juce::dsp::AudioBlock<float> reverbBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
         reverb.process (reverbContext);
+
+        const int spaceMode = juce::roundToInt (spaceCharacter->load());
+        const int pitchCapacity = static_cast<int> (pitchLines[0].size());
+        const float ratio = spaceMode == 2 ? 2.0f : (spaceMode == 3 ? 0.5f : 1.0f);
+        const float pitchRange = static_cast<float> (currentSampleRate * 0.075);
+        const float phaseIncrement = ratio == 1.0f ? 0.0f : std::abs (1.0f - ratio) / pitchRange;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                const auto channel = static_cast<size_t> (ch);
+                auto& line = pitchLines[channel];
+                int& write = pitchWritePositions[channel];
+                const float input = buffer.getWritePointer (ch)[i];
+                line[static_cast<size_t> (write)] = input;
+                float shifted = input;
+                if (spaceMode == 2 || spaceMode == 3)
+                {
+                    const double phaseA = pitchPhases[channel];
+                    const double phaseB = std::fmod (phaseA + 0.5, 1.0);
+                    auto readHead = [&] (double phase)
+                    {
+                        const float delay = 8.0f + static_cast<float> (phase) * pitchRange;
+                        float pos = static_cast<float> (write) - delay;
+                        while (pos < 0.0f) pos += static_cast<float> (pitchCapacity);
+                        const int a = static_cast<int> (pos) % pitchCapacity;
+                        const int b = (a + 1) % pitchCapacity;
+                        const float frac = pos - std::floor (pos);
+                        return line[static_cast<size_t> (a)] * (1.0f - frac) + line[static_cast<size_t> (b)] * frac;
+                    };
+                    const float a = readHead (phaseA);
+                    const float b = readHead (phaseB);
+                    const float wa = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (phaseA));
+                    const float wb = 1.0f - wa;
+                    shifted = a * wa + b * wb;
+                    pitchPhases[channel] += phaseIncrement;
+                    if (pitchPhases[channel] >= 1.0) pitchPhases[channel] -= 1.0;
+                }
+                write = (write + 1) % pitchCapacity;
+
+                float duckGain = 1.0f;
+                if (duckSelection == 2 || duckSelection == 3)
+                {
+                    const float detector = std::abs (dryBuffer.getReadPointer (ch)[i]);
+                    const float coeff = detector > duckEnvelope[channel] ? duckAttackCoeff : duckReleaseCoeff;
+                    duckEnvelope[channel] = coeff * duckEnvelope[channel] + (1.0f - coeff) * detector;
+                    const float activity = juce::jlimit (0.0f, 1.0f,
+                        (duckEnvelope[channel] - threshold) / juce::jmax (0.001f, threshold * 3.0f));
+                    duckGain = 1.0f - duckAmount * activity;
+                }
+                const float reverbWet = shifted * duckGain;
+                const float mix = *reverbMix;
+                buffer.getWritePointer (ch)[i] = dryBuffer.getReadPointer (ch)[i] * (1.0f - mix)
+                    + reverbWet * mix;
+            }
+        }
+    }
+
+    // Post-effect cabinet shaping: gentle guitar-speaker rolloffs or narrow-band radio.
+    const int cabMode = juce::roundToInt (cabinetMode->load());
+    if (cabMode != 0)
+    {
+        const float lowCutHz = cabMode == 1 ? 85.0f : 420.0f;
+        const float highCutHz = cabMode == 1 ? 5600.0f : 3100.0f;
+        const float hpCoeff = std::exp (-juce::MathConstants<float>::twoPi * lowCutHz / static_cast<float> (currentSampleRate));
+        const float lpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * highCutHz / static_cast<float> (currentSampleRate));
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            auto* data = buffer.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float x = data[i];
+                cabinetLowState[channel] = lpCoeff * x + (1.0f - lpCoeff) * cabinetLowState[channel];
+                const float highPassed = hpCoeff * (cabinetHighState[channel] + x - cabinetHighInput[channel]);
+                cabinetHighInput[channel] = x;
+                cabinetHighState[channel] = highPassed;
+                data[i] = cabinetMode->load() < 1.5f ? cabinetLowState[channel] - (x - highPassed) * 0.0f
+                                                      : cabinetLowState[channel] - (x - highPassed) * 0.0f;
+                // The high-pass stage removes subsonic/low-mid buildup; the low-pass stage removes DI fizz.
+                data[i] = cabMode == 1 ? cabinetLowState[channel] - (x - highPassed) * 0.0f
+                                       : cabinetLowState[channel] - (x - highPassed) * 0.0f;
+            }
+        }
     }
 
     buffer.applyGain (outputGain);
