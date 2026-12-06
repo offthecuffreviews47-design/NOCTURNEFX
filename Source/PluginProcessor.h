@@ -42,6 +42,16 @@ private:
 
     std::array<std::vector<float>, 2> delayLines;
     std::array<std::vector<float>, 2> pitchLines;
+    std::array<std::vector<float>, 2> subLines;
+    std::array<std::vector<float>, 2> combLines;
+    std::array<int, 2> subWrite { 0, 0 };
+    std::array<int, 2> combWrite { 0, 0 };
+    std::array<float, 2> gateEnvelope { 0.0f, 0.0f };
+    std::array<int, 2> gateHoldSamples { 0, 0 };
+    std::array<float, 2> noiseState { 0.0f, 0.0f };
+    std::array<float, 2> preampLowState { 0.0f, 0.0f };
+    std::array<float, 2> transientEnvelope { 0.0f, 0.0f };
+    std::uint32_t noiseSeed = 0x1234567u;
     std::array<int, 2> pitchWritePositions { 0, 0 };
     std::array<double, 2> pitchPhases { 0.0, 0.0 };
     std::array<float, 2> duckEnvelope { 0.0f, 0.0f };
@@ -90,6 +100,20 @@ private:
     std::atomic<float>* duckDepth = nullptr;
     std::atomic<float>* duckThreshold = nullptr;
     std::atomic<float>* duckRelease = nullptr;
+    std::atomic<float>* bassMode = nullptr;
+    std::atomic<float>* bassMix = nullptr;
+    std::atomic<float>* bassDrive = nullptr;
+    std::atomic<float>* combMode = nullptr;
+    std::atomic<float>* combMix = nullptr;
+    std::atomic<float>* combTune = nullptr;
+    std::atomic<float>* spaceTailMode = nullptr;
+    std::atomic<float>* gateThreshold = nullptr;
+    std::atomic<float>* gateHold = nullptr;
+    std::atomic<float>* preampVoice = nullptr;
+    std::atomic<float>* transientAmount = nullptr;
+    std::atomic<float>* freezeEnabled = nullptr;
+    std::atomic<float>* modulationLink = nullptr;
+    std::atomic<float>* cassetteMode = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };
