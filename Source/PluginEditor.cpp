@@ -342,7 +342,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                                                  juce::PathStrokeType::rounded));
 
     // Thorned black-metal wordmark: sharp custom branches frame the lettering.
-    g.setFont (juce::Font (juce::FontOptions ("Didot", 53.0f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions ("Papyrus", 53.0f, juce::Font::bold)));
     g.setColour (juce::Colours::black.withAlpha (0.95f));
     g.drawText ("NOCTURNE", 119, 30, 490, 62, juce::Justification::left);
     g.setColour (violet.withAlpha (0.26f));
@@ -365,9 +365,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f, juce::Font::bold)));
     g.setColour (bright);
     g.drawText ("FX", 553, 66, 36, 22, juce::Justification::centredLeft);
-    g.setFont (juce::Font (juce::FontOptions (9.0f)));
-    g.setColour (violet.withAlpha (0.9f));
-    g.drawText ("DARKNESS / SPACE / MOVEMENT", 122, 91, 300, 13, juce::Justification::left);
 
     // Each effect is a separate instrument-like metal module.
     const std::array<juce::String, 4> names { "01  PREAMP", "02  CHORUS",
