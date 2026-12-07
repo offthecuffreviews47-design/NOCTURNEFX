@@ -550,7 +550,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (juce::Colour::fromRGB (194, 129, 255));
             g.fillRoundedRectangle (meterX, meterY, meterW * level, 12.0f, 4.0f);
             g.setColour (muted.withAlpha (0.85f));
-            g.setFont (juce::Font (juce::FontOptions ("Arial", 7.5f)));
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 7.5f, juce::Font::plain)));
             g.drawText ("PICK TRANSIENTS DETECTED IN THE INPUT SIGNAL", 906, 758, 300, 14, juce::Justification::left);
         }
         g.setColour (muted.withAlpha (0.62f));
@@ -659,7 +659,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour::fromRGB (194, 129, 255));
         g.fillRoundedRectangle (meterX, meterY, meterW * amount, 9.0f, 3.0f);
         g.setColour (muted.withAlpha (0.9f));
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f)));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::plain)));
         g.drawText (juce::String (reduction, 1) + " dB", 140, 797, 44, 12, juce::Justification::right);
     }
 
