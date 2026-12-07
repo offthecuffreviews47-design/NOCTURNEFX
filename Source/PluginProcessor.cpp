@@ -333,10 +333,34 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         compressor.setRatio (1.0f + amount * 7.0f);
         compressor.setAttack (10.0f);
         compressor.setRelease (120.0f);
+
+        double inputEnergy = 0.0;
+        for (int ch = 0; ch < numChannels; ++ch)
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float sample = buffer.getSample (ch, i);
+                inputEnergy += static_cast<double> (sample) * sample;
+            }
+
         juce::dsp::AudioBlock<float> compressorBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> compressorContext (compressorBlock);
         compressor.process (compressorContext);
-        blockGainReductionDb = juce::jmax (0.0f, compressor.getGainReductionDb());
+
+        double outputEnergy = 0.0;
+        for (int ch = 0; ch < numChannels; ++ch)
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float sample = buffer.getSample (ch, i);
+                outputEnergy += static_cast<double> (sample) * sample;
+            }
+
+        if (inputEnergy > 1.0e-12 && outputEnergy > 1.0e-12)
+        {
+            const float inputRms = static_cast<float> (std::sqrt (inputEnergy));
+            const float outputRms = static_cast<float> (std::sqrt (outputEnergy));
+            blockGainReductionDb = juce::jlimit (0.0f, 24.0f,
+                juce::Decibels::gainToDecibels (inputRms / outputRms));
+        }
     }
     compressorGainReductionDb.store (blockGainReductionDb, std::memory_order_relaxed);
 
