@@ -841,8 +841,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int centre = x + 14 + col * cell + cell / 2;
             const int labelY = panelTop + (module == 3 ? 95 + row * 185 : 190);
             const int sliderY = panelTop + (module == 3 ? 109 + row * 185 : 207);
-            const int sliderH = module == 3 ? 164 : (module == 0 ? 170 : 178);
-            const int sliderW = module == 0 ? 108 : (module == 2 ? 72 : (module == 3 ? 84 : 72));
+            const int sliderH = module == 3 ? 148 : (module == 0 ? 150 : 150);
+            const int sliderW = module == 0 ? 88 : (module == 2 ? 56 : (module == 3 ? 64 : 64));
             place (*labels[(size_t) index], centre - (module == 2 ? 30 : 45), labelY,
                    module == 2 ? 60 : 90, 18);
             place (*sliders[(size_t) index], centre - sliderW / 2, sliderY, sliderW, sliderH);
@@ -860,28 +860,28 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*bypassButtons[7], bayX[0] + bayW[0] - 99, panelTop + 17, 86, 27);
     // Drive controls use the wider first bay with balanced spacing.
-    place (*labels[37], bayX[0] + 18, panelTop + 205, 92, 18);
-    place (*sliders[37], bayX[0] + 16, panelTop + 223, 96, 150);
-    place (*labels[38], bayX[0] + 122, panelTop + 205, 92, 18);
-    place (*sliders[38], bayX[0] + 120, panelTop + 223, 96, 150);
-    place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 20, panelTop + 524, 82, 142);
-    place (*labels[33], bayX[1] + 142, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 136, panelTop + 524, 82, 142);
+    place (*labels[37], bayX[0] + 20, panelTop + 205, 88, 18);
+    place (*sliders[37], bayX[0] + 20, panelTop + 223, 88, 150);
+    place (*labels[38], bayX[0] + 122, panelTop + 205, 88, 18);
+    place (*sliders[38], bayX[0] + 122, panelTop + 223, 88, 150);
+    place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 26, panelTop + 524, 78, 142);
+    place (*labels[33], bayX[1] + 148, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 148, panelTop + 524, 78, 142);
 
-    place (*labels[34], bayX[4] + 18, panelTop + 470, 66, 18); place (*sliders[34], bayX[4] + 12, panelTop + 488, 70, 142);
-    place (*labels[35], bayX[4] + 92, panelTop + 470, 66, 18); place (*sliders[35], bayX[4] + 86, panelTop + 488, 70, 142);
-    place (*labels[36], bayX[4] + 166, panelTop + 470, 66, 18); place (*sliders[36], bayX[4] + 160, panelTop + 488, 70, 142);
+    place (*labels[34], bayX[4] + 18, panelTop + 470, 68, 18); place (*sliders[34], bayX[4] + 18, panelTop + 488, 68, 142);
+    place (*labels[35], bayX[4] + 92, panelTop + 470, 68, 18); place (*sliders[35], bayX[4] + 92, panelTop + 488, 68, 142);
+    place (*labels[36], bayX[4] + 166, panelTop + 470, 68, 18); place (*sliders[36], bayX[4] + 166, panelTop + 488, 68, 142);
 
     // Flanger: three controls across the top, with Mix centered beneath them.
     const std::array<int, 3> flangerTopIndices { 27, 28, 29 };
     for (int j = 0; j < 3; ++j)
     {
-        const int centre = bayX[2] + 34 + j * 67;
+        const int centre = bayX[2] + 37 + j * 64;
         const int index = flangerTopIndices[(size_t) j];
-        place (*labels[(size_t) index], centre - 35, panelTop + 205, 70, 18);
-        place (*sliders[(size_t) index], centre - 39, panelTop + 223, 78, 150);
+        place (*labels[(size_t) index], centre - 28, panelTop + 205, 56, 18);
+        place (*sliders[(size_t) index], centre - 28, panelTop + 223, 56, 145);
     }
-    place (*labels[30], bayX[2] + 66, panelTop + 397, 70, 18);
-    place (*sliders[30], bayX[2] + 62, panelTop + 415, 78, 150);
+    place (*labels[30], bayX[2] + 73, panelTop + 390, 56, 18);
+    place (*sliders[30], bayX[2] + 73, panelTop + 408, 56, 145);
     for (int i = 27; i <= 30; ++i)
     {
         labels[(size_t) i]->setVisible (currentPage == 0);
@@ -969,10 +969,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     modulationCharacterSelector.setVisible (currentPage == 0);
     modulationTargetLabel.setVisible (currentPage == 0);
     modulationTargetSelector.setVisible (currentPage == 0);
-    place (modulationCharacterLabel, 229, 548, 222, 15);
-    place (modulationCharacterSelector, 229, 562, 222, 35);
-    place (modulationTargetLabel, 229, 596, 222, 15);
-    place (modulationTargetSelector, 229, 610, 222, 35);
+    place (modulationCharacterLabel, 282, 548, 216, 15);
+    place (modulationCharacterSelector, 282, 564, 216, 32);
+    place (modulationTargetLabel, 282, 603, 216, 15);
+    place (modulationTargetSelector, 282, 619, 216, 32);
 
     for (int i = 32; i <= 36; ++i)
     {
