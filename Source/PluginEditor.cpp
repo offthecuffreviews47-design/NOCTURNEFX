@@ -1036,7 +1036,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputLevel[(size_t) ch] =
             audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
-    constexpr float transientRelease = std::exp (-1.0f / (30.0f * 0.24f));
+    const float transientRelease = std::exp (-1.0f / (30.0f * 0.24f));
     const float transientTarget = audioProcessor.transientActivityPeak.exchange (0.0f, std::memory_order_relaxed);
     displayedTransientActivity = transientTarget > displayedTransientActivity
         ? displayedTransientActivity + 0.82f * (transientTarget - displayedTransientActivity)
