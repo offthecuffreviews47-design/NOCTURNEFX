@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <utility>
 #include "BinaryData.h"
 
 namespace
@@ -169,7 +170,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     {
         if (changingPresetList) return;
         const int id = presetSelector.getSelectedId();
-        if (id >= 1 && id <= 8) loadFactoryPreset (id - 1);
+        if (id >= 1 && id <= 9) loadFactoryPreset (id - 1);
         else if (id >= 1000)
         {
             juce::Array<juce::File> files;
@@ -308,6 +309,14 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (cassetteButton);
     freezeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "freezeEnabled", freezeButton);
     cassetteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "cassetteMode", cassetteButton);
+    voiceBypassButton.setClickingTogglesState (true);
+    voiceBypassButton.setColour (juce::ToggleButton::textColourId, bright);
+    voiceBypassButton.setColour (juce::ToggleButton::tickColourId, violet);
+    voiceBypassButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+    addAndMakeVisible (voiceBypassButton);
+    voiceBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "voiceBypass", voiceBypassButton);
+    voiceBypassButton.onClick = [this] { voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON"); };
+    voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
 
     // Smaller initial footprint, with proportional resizing for desktop and laptop displays.
     setResizable (true, true);
@@ -508,9 +517,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
-    const std::array<juce::String, 5> names { "PREAMP", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> names { "INPUT", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 5> descriptors {
-        "INPUT / SATURATION", "MODULATION / WIDTH", "JET / RESONANCE",
+        "PICK DYNAMICS / LEVEL", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
     };
     const std::array<juce::String, 5> indices { "01", "02", "03", "04", "05" };
@@ -645,7 +654,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         }
     }
 
-    for (int i = 0; i < 5; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 0);
+    bypassButtons[0]->setVisible (false); // Legacy Preamp bypass retained for session compatibility; no Preamp stage remains.
+    for (int i = 1; i < 5; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 0);
     for (int i = 5; i < 8; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 2);
     for (int module = 0; module < 5; ++module)
     {
@@ -716,8 +726,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
     }
     freezeButton.setVisible (currentPage == 1);
+    voiceBypassButton.setVisible (currentPage == 1);
     cassetteButton.setVisible (currentPage == 0);
-    place (freezeButton, 1050, 174, 112, 29);
+    place (voiceBypassButton, 1008, 174, 148, 30);
+    place (freezeButton, 1050, 214, 112, 29);
     place (cassetteButton, 1050, 195, 112, 27);
     place (effectsPageButton, 676, 88, 132, 27);
     place (voicePageButton, 818, 88, 164, 27);
@@ -758,8 +770,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     for (int i = 0; i < 15; ++i)
     {
-        labels[(size_t) i]->setVisible (currentPage == 0 || i == 14);
-        sliders[(size_t) i]->setVisible (currentPage == 0 || i == 14);
+        const bool visible = (currentPage == 0 || i == 14) && i > 1;
+        labels[(size_t) i]->setVisible (visible);
+        sliders[(size_t) i]->setVisible (visible);
     }
     labels[23]->setVisible (currentPage == 0);
     sliders[23]->setVisible (currentPage == 0);
@@ -781,11 +794,11 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
 {
     changingPresetList = true;
     presetSelector.clear();
-    const std::array<juce::String, 8> names { "Cold Concrete", "Midnight Chorus",
+    const std::array<juce::String, 9> names { "Cold Concrete", "Midnight Chorus",
         "Distant Signal", "Rusty Tape", "Blackout Hall", "Post-Punk Clean",
-        "Drowned Guitar", "Nocturnal Drive" };
+        "Drowned Guitar", "Nocturnal Drive", "JC-120 Clean" };
     presetSelector.addSectionHeading ("FACTORY PRESETS");
-    for (int i = 0; i < 8; ++i) presetSelector.addItem (names[static_cast<size_t> (i)], i + 1);
+    for (int i = 0; i < 9; ++i) presetSelector.addItem (names[static_cast<size_t> (i)], i + 1);
     presetSelector.addSeparator();
     presetSelector.addSectionHeading ("USER PRESETS");
     juce::Array<juce::File> files;
@@ -799,6 +812,31 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
 
 void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
 {
+    if (index == 8)
+    {
+        const std::array<std::pair<const char*, float>, 16> jc120 {{
+            { "chorusRate", 0.28f }, { "chorusDepth", 0.42f }, { "chorusMix", 0.34f },
+            { "delayTime", 360.0f }, { "delayFeedback", 0.18f }, { "delayMix", 0.10f },
+            { "tapeSaturation", 0.0f }, { "tapeWow", 0.0f }, { "tapeFlutter", 0.0f },
+            { "reverbSize", 0.46f }, { "reverbDamping", 0.62f }, { "reverbMix", 0.18f },
+            { "output", 0.0f }, { "eqLow", -1.0f }, { "eqMid", 0.4f }, { "eqHigh", 1.2f }
+        }};
+        for (const auto& setting : jc120)
+            if (auto* parameter = audioProcessor.parameters.getParameter (setting.first))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (setting.second));
+        const std::array<std::pair<const char*, float>, 10> switches {{
+            { "preampBypass", 1.0f }, { "chorusBypass", 0.0f }, { "flangerBypass", 1.0f },
+            { "delayBypass", 1.0f }, { "spaceBypass", 1.0f }, { "overdriveBypass", 1.0f },
+            { "eqBypass", 0.0f }, { "voiceBypass", 1.0f }, { "compressorBypass", 1.0f },
+            { "tremoloBypass", 1.0f }
+        }};
+        for (const auto& setting : switches)
+            if (auto* parameter = audioProcessor.parameters.getParameter (setting.first))
+                parameter->setValueNotifyingHost (setting.second);
+        if (auto* parameter = audioProcessor.parameters.getParameter ("synthMix")) parameter->setValueNotifyingHost (0.0f);
+        if (auto* parameter = audioProcessor.parameters.getParameter ("tapePingPong")) parameter->setValueNotifyingHost (0.0f);
+        return;
+    }
     using V = std::array<float, 15>;
     static const std::array<V, 8> bank {{
         V {{ .08f,.48f,.62f,.72f,.42f,520,.46f,.28f,.12f,.10f,.04f,.86f,.58f,.42f,0 }},
@@ -817,10 +855,12 @@ void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
     for (size_t i = 0; i < ids.size(); ++i)
         if (auto* p = audioProcessor.parameters.getParameter (ids[i]))
             p->setValueNotifyingHost (p->convertTo0to1 (bank[static_cast<size_t> (index)][i]));
-    for (const auto* id : { "tapePingPong", "preampBypass", "chorusBypass",
-                             "delayBypass", "spaceBypass", "synthMix" })
+    for (const auto* id : { "tapePingPong", "chorusBypass", "delayBypass", "spaceBypass", "synthMix" })
         if (auto* p = audioProcessor.parameters.getParameter (id))
             p->setValueNotifyingHost (0.0f);
+    for (const auto* id : { "preampBypass", "voiceBypass" })
+        if (auto* p = audioProcessor.parameters.getParameter (id))
+            p->setValueNotifyingHost (1.0f);
 }
 
 void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
