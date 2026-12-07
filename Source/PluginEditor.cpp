@@ -142,6 +142,7 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
 }
 NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 {
+    stopTimer();
     setLookAndFeel (nullptr);
 }
 
@@ -149,6 +150,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&nocturneLookAndFeel);
+    startTimerHz (30);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -346,6 +348,40 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     const auto steelMid = juce::Colour::fromRGB (31, 34, 47);
     const auto silver = juce::Colour::fromRGB (168, 160, 181);
     const auto lavender = juce::Colour::fromRGB (204, 161, 255);
+
+    // Compact live stereo meters in the header: output on the left, input on the right.
+    if (currentPage == 0)
+    {
+        auto drawMeter = [&g] (float x, float y, const juce::String& name,
+                               const std::array<float, 2>& levels, juce::Colour accent)
+        {
+            g.setColour (juce::Colour::fromRGB (7, 8, 15).withAlpha (0.92f));
+            g.fillRoundedRectangle (x, y, 168.0f, 43.0f, 5.0f);
+            g.setColour (accent.withAlpha (0.8f));
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+            g.drawText (name, (int) x + 7, (int) y + 3, 40, 12, juce::Justification::left);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float barY = y + 17.0f + ch * 10.0f;
+                const float db = levels[(size_t) ch] > 0.00001f
+                    ? juce::Decibels::gainToDecibels (levels[(size_t) ch], -60.0f) : -60.0f;
+                const float amount = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+                g.setColour (juce::Colour::fromRGB (35, 34, 47));
+                g.fillRoundedRectangle (x + 48.0f, barY, 111.0f, 5.0f, 2.0f);
+                const float fillWidth = 111.0f * amount;
+                g.setColour (accent.withAlpha (0.24f));
+                g.fillRoundedRectangle (x + 48.0f, barY - 1.0f, fillWidth, 7.0f, 2.0f);
+                g.setColour (accent);
+                g.fillRoundedRectangle (x + 48.0f, barY, fillWidth, 5.0f, 2.0f);
+            }
+            g.setColour (muted.withAlpha (0.85f));
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 6.5f)));
+            g.drawText ("L", (int) x + 39, (int) y + 15, 8, 8, juce::Justification::centred);
+            g.drawText ("R", (int) x + 39, (int) y + 25, 8, 8, juce::Justification::centred);
+        };
+        drawMeter (286.0f, 77.0f, "OUTPUT", displayedOutputPeak, juce::Colour::fromRGB (179, 132, 255));
+        drawMeter (464.0f, 77.0f, "INPUT", displayedInputPeak, juce::Colour::fromRGB (126, 202, 190));
+    }
 
     auto drawScrew = [&g] (float x, float y)
     {
@@ -781,6 +817,25 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 1090, 53, 166, 61);
     place (presetSelector, 690, 52, 180, 31);
     place (savePresetButton, 884, 52, 122, 31);
+}
+
+void NOCTURNEFXAudioProcessorEditor::timerCallback()
+{
+    // Fast attack and gentle release keep the meters responsive without flicker.
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const float in = audioProcessor.inputPeak[(size_t) ch].load (std::memory_order_relaxed);
+        const float out = audioProcessor.outputPeak[(size_t) ch].load (std::memory_order_relaxed);
+        auto smooth = [] (float current, float target)
+        {
+            const float coefficient = target > current ? 0.72f : 0.34f;
+            return current + coefficient * (target - current);
+        };
+        displayedInputPeak[(size_t) ch] = smooth (displayedInputPeak[(size_t) ch], in);
+        displayedOutputPeak[(size_t) ch] = smooth (displayedOutputPeak[(size_t) ch], out);
+    }
+    if (currentPage == 0)
+        repaint (280, 72, 360, 52);
 }
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
