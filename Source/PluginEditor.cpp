@@ -648,9 +648,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Analog-style compressor gain-reduction meter. The artwork is the face;
     // the needle is drawn separately and follows the compressor's measured reduction.
-    if (currentPage == 0 && compressorMeterImage.isValid())
+    if (currentPage == 2 && compressorMeterImage.isValid())
     {
-        constexpr float meterX = 22.0f, meterY = 786.0f, meterW = 190.0f, meterH = 94.0f;
+        constexpr float meterX = 900.0f, meterY = 560.0f, meterW = 190.0f, meterH = 94.0f;
         const float reduction = juce::jlimit (0.0f, 24.0f, displayedCompressorGainReductionDb);
         const float amount = reduction / 24.0f;
         g.drawImage (compressorMeterImage, juce::Rectangle<float> (meterX, meterY, meterW, meterH));
@@ -803,8 +803,17 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         {
             const int index = toneIndices[(size_t) toneIndex++];
             const int centre = cardX + 22 + j * cellWidth + cellWidth / 2;
-            place (*labels[(size_t) index], centre - 48, 438, 96, 20);
-            place (*sliders[(size_t) index], centre - 58, 458, 116, 210);
+            if (index == 23)
+            {
+                // Pick Attack stays above the compressor, leaving room for the full module.
+                place (*labels[(size_t) index], centre - 58, 366, 116, 20);
+                place (*sliders[(size_t) index], centre - 58, 386, 116, 158);
+            }
+            else
+            {
+                place (*labels[(size_t) index], centre - 48, 438, 96, 20);
+                place (*sliders[(size_t) index], centre - 58, 458, 116, 210);
+            }
         }
     }
     place (*bypassButtons[5], 166, 716, 116, 30);
@@ -815,13 +824,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) index]->setVisible (currentPage == 2);
         sliders[(size_t) index]->setVisible (currentPage == 2);
     }
-    // Compressor is grouped beneath Overdrive on the main Effects page.
-    labels[31]->setVisible (currentPage == 0);
-    sliders[31]->setVisible (currentPage == 0);
-    place (*labels[31], bayX[0] + 42, panelTop + 450, 96, 18);
-    place (*sliders[31], bayX[0] + 38, panelTop + 468, 104, 128);
-    compressorButton.setVisible (currentPage == 0);
-    place (compressorButton, bayX[0] + 40, panelTop + 604, 100, 27);
+    // The complete compressor module now sits inside the Pick Attack card.
+    labels[31]->setVisible (currentPage == 2);
+    sliders[31]->setVisible (currentPage == 2);
+    place (*labels[31], 1090, 558, 116, 18);
+    place (*sliders[31], 1090, 576, 116, 104);
+    compressorButton.setVisible (currentPage == 2);
+    place (compressorButton, 900, 680, 190, 28);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
@@ -936,7 +945,9 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
     if (currentPage == 0)
         repaint (20, 790, 190, 75);
     else if (currentPage == 2)
-        repaint (870, 520, 330, 80);
+        repaint (890, 710, 330, 90);
+    if (currentPage == 2)
+        repaint (890, 550, 330, 145);
     if (currentPage == 0)
         repaint (440, 818, 372, 58);
 }
