@@ -163,8 +163,6 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     startTimerHz (30);
     mainBackgroundImage = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg,
                                                                        BinaryData::Background_jpegSize);
-    compressorMeterImage = juce::ImageFileFormat::loadFrom (BinaryData::Compressor_PNG,
-                                                            BinaryData::Compressor_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -539,34 +537,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (colours[(size_t) i].withAlpha (0.18f));
             g.drawLine (x + 22.0f, 420.0f, x + 330.0f, 420.0f, 1.0f);
         }
-        // Compressor meter artwork is part of the Tone / Pick Attack module.
-        // The live needle is drawn in the same coordinate space over the supplied PNG.
-        {
-            const juce::Rectangle<float> meterBounds (900.0f, 558.0f, 180.0f, 108.0f);
-            if (compressorMeterImage.isValid())
-                g.drawImageWithin (compressorMeterImage,
-                                   (int) meterBounds.getX(), (int) meterBounds.getY(),
-                                   (int) meterBounds.getWidth(), (int) meterBounds.getHeight(),
-                                   juce::RectanglePlacement::centred);
-
-            const float reduction = juce::jlimit (0.0f, 24.0f, displayedCompressorGainReductionDb);
-            const float amount = reduction / 24.0f;
-            const juce::Point<float> pivot (meterBounds.getCentreX(), meterBounds.getY() + 83.0f);
-            const float angle = juce::jmap (amount, -2.42f, -0.72f);
-            const float needleLength = 65.0f;
-            const juce::Point<float> tip (pivot.x + std::cos (angle) * needleLength,
-                                          pivot.y + std::sin (angle) * needleLength);
-
-            g.setColour (juce::Colours::black.withAlpha (0.78f));
-            g.drawLine (pivot.x + 1.2f, pivot.y + 1.2f, tip.x + 1.2f, tip.y + 1.2f, 4.0f);
-            g.setColour (juce::Colour::fromRGB (239, 78, 112));
-            g.drawLine (pivot.x, pivot.y, tip.x, tip.y, 2.3f);
-            g.setColour (juce::Colour::fromRGB (255, 220, 232));
-            g.fillEllipse (pivot.x - 4.0f, pivot.y - 4.0f, 8.0f, 8.0f);
-            g.setColour (juce::Colour::fromRGB (65, 30, 48));
-            g.drawEllipse (pivot.x - 4.0f, pivot.y - 4.0f, 8.0f, 8.0f, 1.0f);
-        }
-
         // Live transient activity display in the Pick Attack card.
         {
             const float meterX = 906.0f, meterY = 738.0f, meterW = 300.0f;
@@ -672,34 +642,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + 12.0f);
         drawScrew (x + 12.0f, y + ph - 12.0f);
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
-    }
-
-    // Analog-style compressor gain-reduction meter. The artwork is the face;
-    // the needle is drawn separately and follows the compressor's measured reduction.
-    if (currentPage == 2 && compressorMeterImage.isValid())
-    {
-        constexpr float meterX = 900.0f, meterY = 560.0f, meterW = 190.0f, meterH = 94.0f;
-        const float reduction = juce::jlimit (0.0f, 24.0f, displayedCompressorGainReductionDb);
-        const float amount = reduction / 24.0f;
-        g.drawImage (compressorMeterImage, juce::Rectangle<float> (meterX, meterY, meterW, meterH));
-
-        // Pivot sits near the lower centre of the dial; the sweep runs from
-        // the left (no reduction) toward the right (maximum reduction).
-        const float pivotX = meterX + meterW * 0.50f;
-        const float pivotY = meterY + meterH * 0.82f;
-        const float needleLength = meterH * 0.66f;
-        const float angle = juce::degreesToRadians (-48.0f + amount * 96.0f);
-        const float tipX = pivotX + std::sin (angle) * needleLength;
-        const float tipY = pivotY - std::cos (angle) * needleLength;
-
-        g.setColour (juce::Colours::black.withAlpha (0.78f));
-        g.drawLine (pivotX + 1.5f, pivotY + 1.5f, tipX + 1.5f, tipY + 1.5f, 4.0f);
-        g.setColour (juce::Colour::fromRGB (226, 211, 255));
-        g.drawLine (pivotX, pivotY, tipX, tipY, 2.2f);
-        g.setColour (juce::Colour::fromRGB (194, 129, 255));
-        g.fillEllipse (pivotX - 4.0f, pivotY - 4.0f, 8.0f, 8.0f);
-        g.setColour (juce::Colour::fromRGB (245, 238, 255));
-        g.fillEllipse (pivotX - 1.5f, pivotY - 1.5f, 3.0f, 3.0f);
     }
 
     // Live stereo input/output meters are drawn last so the bay artwork cannot cover them.
@@ -833,10 +775,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int centre = cardX + 22 + j * cellWidth + cellWidth / 2;
             if (index == 23)
             {
-                // Keep Pick Attack neatly below the card divider, with its value box
-                // clear of the compressor module beneath it.
-                place (*labels[(size_t) index], centre - 58, 438, 116, 20);
-                place (*sliders[(size_t) index], centre - 58, 458, 116, 100);
+                // Pick Attack shares a level row with Compressor Amount.
+                place (*labels[(size_t) index], 914, 438, 116, 20);
+                place (*sliders[(size_t) index], 914, 458, 116, 190);
             }
             else
             {
@@ -856,10 +797,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // The complete compressor module now sits inside the Pick Attack card.
     labels[31]->setVisible (currentPage == 2);
     sliders[31]->setVisible (currentPage == 2);
-    place (*labels[31], 1090, 558, 116, 18);
-    place (*sliders[31], 1090, 576, 116, 104);
+    place (*labels[31], 1080, 438, 116, 20);
+    place (*sliders[31], 1080, 458, 116, 190);
     compressorButton.setVisible (currentPage == 2);
-    place (compressorButton, 900, 680, 306, 30);
+    place (compressorButton, 900, 660, 306, 30);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
@@ -961,19 +902,11 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputPeak[(size_t) ch] = follow (displayedOutputPeak[(size_t) ch], out);
     }
     const float transientTarget = audioProcessor.transientActivityPeak.exchange (0.0f, std::memory_order_relaxed);
-    const float reductionTarget = audioProcessor.compressorGainReductionDb.load (std::memory_order_relaxed);
     displayedTransientActivity = transientTarget > displayedTransientActivity
         ? displayedTransientActivity + 0.82f * (transientTarget - displayedTransientActivity)
         : displayedTransientActivity * release;
-    displayedCompressorGainReductionDb = reductionTarget > displayedCompressorGainReductionDb
-        ? displayedCompressorGainReductionDb + 0.65f * (reductionTarget - displayedCompressorGainReductionDb)
-        : displayedCompressorGainReductionDb * release;
     if (currentPage == 0)
         repaint (20, 790, 190, 75);
-    else if (currentPage == 2)
-        repaint (890, 710, 330, 90);
-    if (currentPage == 2)
-        repaint (890, 550, 330, 145);
     if (currentPage == 0)
         repaint (440, 818, 372, 58);
 }
