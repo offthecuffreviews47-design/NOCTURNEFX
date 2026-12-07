@@ -78,6 +78,8 @@ private:
     bool changingPresetList = false;
     std::array<float, 2> displayedInputPeak { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputPeak { 0.0f, 0.0f };
+    float displayedTransientActivity = 0.0f;
+    float displayedCompressorGainReductionDb = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
