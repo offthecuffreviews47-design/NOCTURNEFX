@@ -121,6 +121,7 @@ private:
     std::atomic<float>* reverbMix = nullptr;
     std::atomic<float>* output = nullptr;
     std::atomic<float>* preampBypass = nullptr;
+    std::atomic<float>* voiceBypass = nullptr;
     std::atomic<float>* chorusBypass = nullptr;
     std::atomic<float>* delayBypass = nullptr;
     std::atomic<float>* spaceBypass = nullptr;
