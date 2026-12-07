@@ -688,7 +688,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
-    const std::array<juce::String, 5> names { "OVERDRIVE", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> names { "DRIVE", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 5> descriptors {
         "AMP DRIVE / TONE", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
@@ -858,7 +858,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int x = bayX[(size_t) module]; const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
-    place (*bypassButtons[7], bayX[0] + 42, panelTop + 70, 96, 27);
+    place (*bypassButtons[7], bayX[0] + bayW[0] - 99, panelTop + 17, 86, 27);
     // Main-page Overdrive controls sit high in the first bay.
     place (*labels[37], bayX[0] + 5, panelTop + 205, 82, 18);
     place (*sliders[37], bayX[0] + 2, panelTop + 223, 86, 150);
