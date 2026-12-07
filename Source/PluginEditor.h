@@ -13,6 +13,7 @@ public:
                            float, float, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override;
     void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
     void drawPopupMenuBackground (juce::Graphics&, int, int) override;
     void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>&, bool, bool, bool,
