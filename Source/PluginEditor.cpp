@@ -805,9 +805,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int centre = cardX + 22 + j * cellWidth + cellWidth / 2;
             if (index == 23)
             {
-                // Pick Attack stays above the compressor, leaving room for the full module.
-                place (*labels[(size_t) index], centre - 58, 366, 116, 20);
-                place (*sliders[(size_t) index], centre - 58, 386, 116, 158);
+                // Keep Pick Attack neatly below the card divider, with its value box
+                // clear of the compressor module beneath it.
+                place (*labels[(size_t) index], centre - 58, 438, 116, 20);
+                place (*sliders[(size_t) index], centre - 58, 458, 116, 100);
             }
             else
             {
@@ -830,7 +831,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*labels[31], 1090, 558, 116, 18);
     place (*sliders[31], 1090, 576, 116, 104);
     compressorButton.setVisible (currentPage == 2);
-    place (compressorButton, 900, 680, 190, 28);
+    place (compressorButton, 900, 672, 306, 30);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
@@ -895,9 +896,6 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) i]->setVisible (visible);
         sliders[(size_t) i]->setVisible (visible);
     }
-    place (*labels[23], 1012, 438, 96, 20);
-    place (*sliders[23], 1002, 458, 116, 210);
-
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
     place (presetSelector, 690, 52, 180, 31);
