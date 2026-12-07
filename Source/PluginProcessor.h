@@ -40,8 +40,6 @@ public:
     std::array<std::atomic<float>, 2> inputPeak { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputPeak { 0.0f, 0.0f };
     // Audio-thread-only envelopes keep meter peaks smooth and guarantee a release to silence.
-    std::array<float, 2> inputMeterEnvelope { 0.0f, 0.0f };
-    std::array<float, 2> outputMeterEnvelope { 0.0f, 0.0f };
 
 private:
     juce::dsp::Chorus<float> chorus;
