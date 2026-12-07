@@ -34,6 +34,7 @@ public:
 private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
+    juce::Image mainBackgroundImage;
     std::unique_ptr<juce::Drawable> backgroundArtwork;
     std::unique_ptr<juce::Drawable> sigilArtwork;
     std::unique_ptr<juce::Drawable> wordmarkArtwork;
