@@ -528,7 +528,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
-    const std::array<juce::String, 5> names { "INPUT", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> names { "PICK ATTACK", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 5> descriptors {
         "PICK DYNAMICS / LEVEL", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
