@@ -260,11 +260,12 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         bypassAttachments[static_cast<size_t> (i)] =
             std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
                 (audioProcessor.parameters, bypassIDs[static_cast<size_t> (i)], button);
-        button.onClick = [this, i]
+        const juce::String bypassID (bypassIDs[static_cast<size_t> (i)]);
+        button.onClick = [this, i, bypassID]
         {
             auto& b = *bypassButtons[static_cast<size_t> (i)];
             b.setButtonText (b.getToggleState() ? "BYPASS" : "ACTIVE");
-            refreshKnobArtworkForBypass (juce::String (bypassIDs[static_cast<size_t> (i)]));
+            refreshKnobArtworkForBypass (bypassID);
         };
         button.setButtonText (button.getToggleState() ? "BYPASS" : "ACTIVE");
     }
