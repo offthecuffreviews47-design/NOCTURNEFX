@@ -112,6 +112,12 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
                 juce::Justification::centred);
 }
 
+juce::Font NocturneLookAndFeel::getComboBoxFont (juce::ComboBox&)
+{
+    // Keep selector text visually balanced with the taller artwork.
+    return juce::Font (juce::FontOptions ("Arial", 11.0f));
+}
+
 void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
                                           int buttonX, int buttonY, int buttonW, int buttonH,
                                           juce::ComboBox& box)
@@ -916,7 +922,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     for (int i = 0; i < 6; ++i)
     {
         modeSelectors[(size_t) i]->setVisible (currentPage == 0);
-        place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 122, selectorW[(size_t) i], 24);
+        place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 118, selectorW[(size_t) i], 32);
     }
     freezeButton.setVisible (currentPage == 1);
     voiceBypassButton.setVisible (currentPage == 1);
@@ -937,9 +943,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     modulationTargetLabel.setVisible (currentPage == 0);
     modulationTargetSelector.setVisible (currentPage == 0);
     place (modulationCharacterLabel, 229, 548, 222, 15);
-    place (modulationCharacterSelector, 229, 564, 222, 27);
+    place (modulationCharacterSelector, 229, 562, 222, 35);
     place (modulationTargetLabel, 229, 596, 222, 15);
-    place (modulationTargetSelector, 229, 612, 222, 27);
+    place (modulationTargetSelector, 229, 610, 222, 35);
 
     for (int i = 32; i <= 36; ++i)
     {
@@ -971,7 +977,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
-    place (presetSelector, 690, 52, 180, 31);
+    place (presetSelector, 690, 50, 180, 35);
     place (savePresetButton, 884, 52, 122, 31);
 }
 
