@@ -265,8 +265,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
-    // Publish the current block's per-channel RMS level. Unlike a peak-hold accumulator,
-    // this follows sustained signal level instead of latching briefly loud transients.
+    // Measure the current input signal level for this audio block.
     std::array<double, 2> inputBlockEnergy { 0.0, 0.0 };
     for (int ch = 0; ch < juce::jmin (2, getTotalNumInputChannels()); ++ch)
     {
@@ -286,7 +285,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         inputBlockLevels[1] = inputBlockLevels[0];
 
     for (int ch = 0; ch < 2; ++ch)
-        inputPeak[static_cast<size_t> (ch)].store (inputBlockLevels[static_cast<size_t> (ch)],
+        inputLevel[static_cast<size_t> (ch)].store (inputBlockLevels[static_cast<size_t> (ch)],
                                                    std::memory_order_relaxed);
 
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
@@ -838,7 +837,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
     buffer.applyGain (outputGain);
 
-    // Publish the current post-effect output RMS level for each channel.
+    // Measure the current output signal level after processing.
     std::array<double, 2> outputBlockEnergy { 0.0, 0.0 };
     for (int ch = 0; ch < numChannels; ++ch)
     {
@@ -858,7 +857,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         outputBlockLevels[1] = outputBlockLevels[0];
 
     for (int ch = 0; ch < 2; ++ch)
-        outputPeak[static_cast<size_t> (ch)].store (outputBlockLevels[static_cast<size_t> (ch)],
+        outputLevel[static_cast<size_t> (ch)].store (outputBlockLevels[static_cast<size_t> (ch)],
                                                     std::memory_order_relaxed);
 }
 
