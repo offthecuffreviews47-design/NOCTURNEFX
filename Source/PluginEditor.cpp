@@ -926,11 +926,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*labels[31], 1080, 438, 116, 20);
     place (*sliders[31], 1080, 458, 116, 190);
     compressorButton.setVisible (currentPage == 2);
-    place (compressorButton, 900, 660, 306, 30);
+    place (compressorButton, 900, 716, 306, 30);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
-    place (pingPongButton, bayX[3] + 18, panelTop + 17, 98, 27);
+    place (pingPongButton, bayX[3] + bayW[3] - 99, panelTop + 17 + 27 + 8, 86, 27);
 
     // Effect-specific sound engines remain on the Effects page.
     const std::array<int, 6> selectorX { 22, 229, 436, 643, 850, 1057 };
@@ -945,7 +945,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     cassetteButton.setVisible (currentPage == 0);
     place (voiceBypassButton, 1008, 174, 148, 30);
     place (freezeButton, 1050, 214, 112, 29);
-    place (cassetteButton, 1050, 195, 112, 27);
+    place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
     // Uniform dimensions preserve the supplied button artwork across all page tabs.
     place (effectsPageButton, 676, 86, 150, 31);
     place (voicePageButton, 838, 86, 150, 31);
