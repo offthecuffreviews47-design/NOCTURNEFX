@@ -288,6 +288,22 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         inputLevel[static_cast<size_t> (ch)].store (inputBlockLevels[static_cast<size_t> (ch)],
                                                    std::memory_order_relaxed);
 
+    // Publish a compact snapshot of the incoming audio waveform for the GUI.
+    // Atomic samples keep the audio and message threads safely decoupled.
+    constexpr int waveformPoints = 64;
+    const int inputChannels = juce::jmin (2, getTotalNumInputChannels());
+    if (numSamples > 0 && inputChannels > 0)
+        for (int point = 0; point < waveformPoints; ++point)
+        {
+            const int sampleIndex = point * (numSamples - 1) / (waveformPoints - 1);
+            float sample = 0.0f;
+            for (int ch = 0; ch < inputChannels; ++ch)
+                sample += buffer.getReadPointer (ch)[sampleIndex];
+            sample /= static_cast<float> (inputChannels);
+            voiceWaveform[static_cast<size_t> (point)].store (
+                juce::jlimit (-1.0f, 1.0f, sample), std::memory_order_relaxed);
+        }
+
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
     const float transientMix = transientAmount->load();
     const float modLink = modulationLink->load();
