@@ -141,6 +141,7 @@ void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height
     juce::ignoreUnused (box);
 }
 
+// The dropdown artwork is embedded from Assets/drop-down.PNG and used for popup menus.
 void NocturneLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     const juce::Rectangle<float> bounds (0.0f, 0.0f, (float) width, (float) height);
