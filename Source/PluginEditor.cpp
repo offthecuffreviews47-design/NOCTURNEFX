@@ -375,7 +375,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                 g.fillRoundedRectangle (x + 48.0f, barY, fillWidth, 5.0f, 2.0f);
             }
             g.setColour (muted.withAlpha (0.85f));
-            g.setFont (juce::Font (juce::FontOptions ("Arial", 6.5f)));
+            g.setFont (juce::Font (juce::FontOptions (6.5f)));
             g.drawText ("L", (int) x + 39, (int) y + 15, 8, 8, juce::Justification::centred);
             g.drawText ("R", (int) x + 39, (int) y + 25, 8, 8, juce::Justification::centred);
         };
