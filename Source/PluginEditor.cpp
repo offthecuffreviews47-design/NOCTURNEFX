@@ -115,7 +115,7 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
 juce::Font NocturneLookAndFeel::getComboBoxFont (juce::ComboBox&)
 {
     // Keep selector text visually balanced with the taller artwork.
-    return juce::Font (juce::FontOptions ("Arial", 11.0f));
+    return juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::plain));
 }
 
 void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
