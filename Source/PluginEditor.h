@@ -60,6 +60,8 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> modeAttachments;
     juce::ToggleButton freezeButton { "FREEZE" };
     juce::ToggleButton cassetteButton { "CASSETTE" };
+    juce::ToggleButton voiceBypassButton { "VOICE OFF" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> voiceBypassAttachment;
     juce::ComboBox modulationCharacterSelector;
     juce::ComboBox modulationTargetSelector;
     juce::Label modulationCharacterLabel;
