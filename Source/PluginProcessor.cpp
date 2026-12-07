@@ -265,27 +265,29 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
-    // Publish the highest input peak since the UI last sampled the meter.
-    // The UI owns the release, so the display still falls when the host stops sending blocks.
-    std::array<float, 2> inputBlockPeaks { 0.0f, 0.0f };
+    // Publish the current block's per-channel RMS level. Unlike a peak-hold accumulator,
+    // this follows sustained signal level instead of latching briefly loud transients.
+    std::array<double, 2> inputBlockEnergy { 0.0, 0.0 };
     for (int ch = 0; ch < juce::jmin (2, getTotalNumInputChannels()); ++ch)
     {
         const auto* input = buffer.getReadPointer (ch);
         for (int i = 0; i < numSamples; ++i)
-            inputBlockPeaks[static_cast<size_t> (ch)] =
-                juce::jmax (inputBlockPeaks[static_cast<size_t> (ch)], std::abs (input[i]));
+        {
+            const double sample = static_cast<double> (input[i]);
+            inputBlockEnergy[static_cast<size_t> (ch)] += sample * sample;
+        }
     }
+    std::array<float, 2> inputBlockLevels { 0.0f, 0.0f };
+    if (numSamples > 0)
+        for (int ch = 0; ch < 2; ++ch)
+            inputBlockLevels[static_cast<size_t> (ch)] =
+                static_cast<float> (std::sqrt (inputBlockEnergy[static_cast<size_t> (ch)] / numSamples));
     if (getTotalNumInputChannels() == 1)
-        inputBlockPeaks[1] = inputBlockPeaks[0];
+        inputBlockLevels[1] = inputBlockLevels[0];
 
     for (int ch = 0; ch < 2; ++ch)
-    {
-        auto& publishedPeak = inputPeak[static_cast<size_t> (ch)];
-        float previous = publishedPeak.load (std::memory_order_relaxed);
-        const float peak = inputBlockPeaks[static_cast<size_t> (ch)];
-        while (peak > previous
-               && ! publishedPeak.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
-    }
+        inputPeak[static_cast<size_t> (ch)].store (inputBlockLevels[static_cast<size_t> (ch)],
+                                                   std::memory_order_relaxed);
 
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
     const float transientMix = transientAmount->load();
@@ -836,26 +838,28 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
     buffer.applyGain (outputGain);
 
-    // Publish the highest post-effect output peak since the UI last sampled it.
-    std::array<float, 2> outputBlockPeaks { 0.0f, 0.0f };
+    // Publish the current post-effect output RMS level for each channel.
+    std::array<double, 2> outputBlockEnergy { 0.0, 0.0 };
     for (int ch = 0; ch < numChannels; ++ch)
     {
         const auto* outputData = buffer.getReadPointer (ch);
         for (int i = 0; i < numSamples; ++i)
-            outputBlockPeaks[static_cast<size_t> (ch)] =
-                juce::jmax (outputBlockPeaks[static_cast<size_t> (ch)], std::abs (outputData[i]));
+        {
+            const double sample = static_cast<double> (outputData[i]);
+            outputBlockEnergy[static_cast<size_t> (ch)] += sample * sample;
+        }
     }
+    std::array<float, 2> outputBlockLevels { 0.0f, 0.0f };
+    if (numSamples > 0)
+        for (int ch = 0; ch < 2; ++ch)
+            outputBlockLevels[static_cast<size_t> (ch)] =
+                static_cast<float> (std::sqrt (outputBlockEnergy[static_cast<size_t> (ch)] / numSamples));
     if (getTotalNumOutputChannels() == 1)
-        outputBlockPeaks[1] = outputBlockPeaks[0];
+        outputBlockLevels[1] = outputBlockLevels[0];
 
     for (int ch = 0; ch < 2; ++ch)
-    {
-        auto& publishedPeak = outputPeak[static_cast<size_t> (ch)];
-        float previous = publishedPeak.load (std::memory_order_relaxed);
-        const float peak = outputBlockPeaks[static_cast<size_t> (ch)];
-        while (peak > previous
-               && ! publishedPeak.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
-    }
+        outputPeak[static_cast<size_t> (ch)].store (outputBlockLevels[static_cast<size_t> (ch)],
+                                                    std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* NOCTURNEFXAudioProcessor::createEditor()
