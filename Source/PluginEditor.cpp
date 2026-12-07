@@ -602,43 +602,105 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setGradientFill (displayShade);
         g.setColour (violet.withAlpha (0.28f));
         g.drawRoundedRectangle (display, 6.0f, 1.0f);
-        // Live input waveform: samples are published atomically by the audio thread.
+        // Cinematic, signal-driven display: mirrored waveform, energy columns and a moving scan.
         const float waveLeft = display.getX() + 18.0f;
         const float waveWidth = display.getWidth() - 36.0f;
         const float waveCentre = display.getCentreY() + 3.0f;
-        const float waveHeight = 22.0f;
+        const float waveHeight = 20.0f;
+        const float displayTop = display.getY() + 15.0f;
+        const float displayBottom = display.getBottom() - 5.0f;
+
+        juce::Path displayClip;
+        displayClip.addRoundedRectangle (display.reduced (2.0f), 5.0f);
+        g.saveState();
+        g.reduceClipRegion (displayClip);
+
         g.setColour (violet.withAlpha (0.10f));
-        for (int grid = 1; grid < 8; ++grid)
+        for (int grid = 1; grid < 12; ++grid)
         {
-            const float gx = waveLeft + waveWidth * (float) grid / 8.0f;
-            g.drawVerticalLine (gx, display.getY() + 17.0f, display.getBottom() - 5.0f);
+            const float gx = waveLeft + waveWidth * (float) grid / 12.0f;
+            g.drawVerticalLine (gx, displayTop, displayBottom);
         }
-        g.setColour (violet.withAlpha (0.24f));
-        g.drawHorizontalLine (juce::roundToInt (waveCentre), waveLeft, waveLeft + waveWidth);
-
-        juce::Path waveform;
-        juce::Path energyBars;
-        for (int i = 0; i < static_cast<int> (displayedVoiceWaveform.size()); ++i)
+        for (int grid = -2; grid <= 2; ++grid)
         {
-            const float sample = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
-            const float px = waveLeft + waveWidth * (float) i
+            const float gy = waveCentre + (float) grid * 9.0f;
+            g.setColour (violet.withAlpha (grid == 0 ? 0.25f : 0.08f));
+            g.drawHorizontalLine (juce::roundToInt (gy), waveLeft, waveLeft + waveWidth);
+        }
+
+        juce::Path spectrumBars;
+        constexpr int barCount = 48;
+        float signalEnergy = 0.0f;
+        for (int bar = 0; bar < barCount; ++bar)
+        {
+            const int first = bar * (int) displayedVoiceWaveform.size() / barCount;
+            const int last = juce::jmax (first + 1,
+                (bar + 1) * (int) displayedVoiceWaveform.size() / barCount);
+            float magnitude = 0.0f;
+            for (int sampleIndex = first; sampleIndex < last; ++sampleIndex)
+                magnitude = juce::jmax (magnitude,
+                    std::abs (displayedVoiceWaveform[(size_t) sampleIndex]));
+            signalEnergy += magnitude;
+            const float barHeight = 2.0f + magnitude * 17.0f;
+            const float x = waveLeft + (float) bar * waveWidth / (float) barCount;
+            spectrumBars.addRoundedRectangle (x + 1.2f, waveCentre - barHeight,
+                                               waveWidth / (float) barCount - 2.4f,
+                                               barHeight * 2.0f, 1.2f);
+        }
+        signalEnergy /= (float) barCount;
+        g.setColour (violet.withAlpha (0.20f + signalEnergy * 0.22f));
+        g.fillPath (spectrumBars);
+
+        juce::Path upperWave, lowerWave, glowWave;
+        for (int i = 0; i < (int) displayedVoiceWaveform.size(); ++i)
+        {
+            const float sample = juce::jlimit (-1.0f, 1.0f,
+                                               displayedVoiceWaveform[(size_t) i]);
+            const float x = waveLeft + waveWidth * (float) i
                 / (float) (displayedVoiceWaveform.size() - 1);
-            const float py = waveCentre - sample * waveHeight;
+            const float y = waveCentre - sample * waveHeight;
+            const float mirroredY = waveCentre + sample * waveHeight * 0.72f;
             if (i == 0)
-                waveform.startNewSubPath (px, py);
+            {
+                upperWave.startNewSubPath (x, y);
+                lowerWave.startNewSubPath (x, mirroredY);
+                glowWave.startNewSubPath (x, waveCentre - std::abs (sample) * waveHeight);
+            }
             else
-                waveform.lineTo (px, py);
-
-            const float barHeight = std::abs (sample) * waveHeight;
-            if (barHeight > 0.35f)
-                energyBars.addRectangle (px - 2.1f, waveCentre - barHeight, 4.2f, barHeight * 2.0f);
+            {
+                upperWave.lineTo (x, y);
+                lowerWave.lineTo (x, mirroredY);
+                glowWave.lineTo (x, waveCentre - std::abs (sample) * waveHeight);
+            }
         }
-        g.setColour (violet.withAlpha (0.16f));
-        g.fillPath (energyBars);
-        g.setColour (violet.withAlpha (0.34f));
-        g.strokePath (waveform, juce::PathStrokeType (6.0f));
-        g.setColour (lavender.withAlpha (0.96f));
-        g.strokePath (waveform, juce::PathStrokeType (1.6f));
+        g.setColour (violet.withAlpha (0.28f + signalEnergy * 0.24f));
+        g.strokePath (upperWave, juce::PathStrokeType (8.0f));
+        g.setColour (violet.withAlpha (0.14f));
+        g.strokePath (lowerWave, juce::PathStrokeType (5.0f));
+        g.setColour (lavender.withAlpha (0.42f));
+        g.strokePath (lowerWave, juce::PathStrokeType (1.0f));
+        g.setColour (lavender.withAlpha (0.98f));
+        g.strokePath (upperWave, juce::PathStrokeType (1.7f));
+
+        // A quiet scanning highlight adds movement without faking the audio response.
+        const float scanPhase = (float) (visualizerFrame % 180) / 180.0f;
+        const float scanX = waveLeft + scanPhase * waveWidth;
+        g.setColour (lavender.withAlpha (0.06f));
+        g.fillRect (scanX - 13.0f, displayTop, 26.0f, displayBottom - displayTop);
+        g.setColour (lavender.withAlpha (0.52f));
+        g.drawVerticalLine (juce::roundToInt (scanX), displayTop + 2.0f, displayBottom - 2.0f);
+
+        // Tiny spectral sparks brighten only when the incoming signal has energy.
+        for (int spark = 0; spark < 18; ++spark)
+        {
+            const float phase = (float) visualizerFrame * 0.035f + (float) spark * 2.399f;
+            const float x = waveLeft + (float) ((spark * 73) % 101) / 100.0f * waveWidth;
+            const float y = waveCentre + std::sin (phase) * (5.0f + (float) (spark % 4) * 3.0f);
+            const float radius = 0.7f + signalEnergy * 1.8f;
+            g.setColour (lavender.withAlpha (0.16f + signalEnergy * 0.52f));
+            g.fillEllipse (x - radius, y - radius, radius * 2.0f, radius * 2.0f);
+        }
+        g.restoreState();
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
         g.drawText ("LIVE INPUT / WAVEFORM", 58, 266, 180, 12, juce::Justification::left);
@@ -1058,6 +1120,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
     for (size_t i = 0; i < displayedVoiceWaveform.size(); ++i)
         displayedVoiceWaveform[i] =
             audioProcessor.voiceWaveform[i].load (std::memory_order_relaxed);
+    ++visualizerFrame;
 
     if (currentPage == 0 || currentPage == 1)
     {
