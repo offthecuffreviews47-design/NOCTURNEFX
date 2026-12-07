@@ -85,6 +85,7 @@ private:
     bool changingPresetList = false;
     std::array<float, 2> displayedInputLevel { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputLevel { 0.0f, 0.0f };
+    std::array<float, 64> displayedVoiceWaveform {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
