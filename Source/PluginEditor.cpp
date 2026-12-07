@@ -477,7 +477,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
-        g.drawText ("TONE & MODULATION", 58, 174, 520, 34, juce::Justification::left);
+        g.drawText ("TONE", 58, 174, 520, 34, juce::Justification::left);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
         g.drawText ("AMPLITUDE MOVEMENT  /  FREQUENCY SHAPING  /  SATURATION",
