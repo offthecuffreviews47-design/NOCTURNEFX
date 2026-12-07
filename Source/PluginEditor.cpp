@@ -117,20 +117,27 @@ void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height
                                           juce::ComboBox& box)
 {
     auto bounds = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height);
-    auto face = bounds.reduced (1.0f);
-    g.setColour (juce::Colour::fromRGB (3, 4, 9));
-    g.fillRoundedRectangle (bounds, 4.5f);
-    juce::ColourGradient gradient (isButtonDown ? juce::Colour::fromRGB (55, 35, 75)
-                                                : juce::Colour::fromRGB (39, 39, 51),
-                                   face.getX(), face.getY(),
-                                   juce::Colour::fromRGB (13, 15, 23),
-                                   face.getRight(), face.getBottom(), false);
-    g.setGradientFill (gradient);
-    g.fillRoundedRectangle (face, 3.5f);
-    g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (isButtonDown ? 0.82f : 0.48f));
-    g.drawRoundedRectangle (face, 3.5f, 1.0f);
-    g.setColour (juce::Colour::fromRGB (207, 160, 255).withAlpha (0.22f));
-    g.drawHorizontalLine (2.0f, face.getX() + 5.0f, face.getRight() - 5.0f);
+
+    // Use the supplied artwork for the closed selector itself, not the popup menu.
+    if (dropDownImage.isValid())
+        g.drawImage (dropDownImage, bounds, juce::RectanglePlacement::stretchToFit);
+    else
+    {
+        auto face = bounds.reduced (1.0f);
+        g.setColour (juce::Colour::fromRGB (3, 4, 9));
+        g.fillRoundedRectangle (bounds, 4.5f);
+        juce::ColourGradient gradient (isButtonDown ? juce::Colour::fromRGB (55, 35, 75)
+                                                    : juce::Colour::fromRGB (39, 39, 51),
+                                       face.getX(), face.getY(),
+                                       juce::Colour::fromRGB (13, 15, 23),
+                                       face.getRight(), face.getBottom(), false);
+        g.setGradientFill (gradient);
+        g.fillRoundedRectangle (face, 3.5f);
+        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (isButtonDown ? 0.82f : 0.48f));
+        g.drawRoundedRectangle (face, 3.5f, 1.0f);
+        g.setColour (juce::Colour::fromRGB (207, 160, 255).withAlpha (0.22f));
+        g.drawHorizontalLine (2.0f, face.getX() + 5.0f, face.getRight() - 5.0f);
+    }
 
     juce::Path arrow;
     const float cx = (float) buttonX + (float) buttonW * 0.5f;
@@ -141,17 +148,12 @@ void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height
     juce::ignoreUnused (box);
 }
 
-// The dropdown artwork is embedded from Assets/drop-down.PNG and used for popup menus.
+// Keep the opened item list separate from the selector artwork.
 void NocturneLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     const juce::Rectangle<float> bounds (0.0f, 0.0f, (float) width, (float) height);
-    if (dropDownImage.isValid())
-        g.drawImage (dropDownImage, bounds, juce::RectanglePlacement::stretchToFit);
-    else
-    {
-        g.setColour (juce::Colour::fromRGB (17, 19, 24));
-        g.fillRoundedRectangle (bounds, 5.0f);
-    }
+    g.setColour (juce::Colour::fromRGB (17, 19, 24));
+    g.fillRoundedRectangle (bounds, 5.0f);
     g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.55f));
     g.drawRoundedRectangle (bounds.reduced (0.7f), 5.0f, 1.2f);
 }
