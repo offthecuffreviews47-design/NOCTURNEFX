@@ -13,9 +13,13 @@ public:
                            float, float, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
+    void drawPopupMenuBackground (juce::Graphics&, int, int) override;
+    void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>&, bool, bool, bool,
+                            bool, bool, const juce::String&, const juce::String&,
+                            const juce::Drawable*, const juce::Colour*) override;
 private:
     juce::AudioProcessorValueTreeState& parameterState;
-    juce::Image knobOnImage, knobOffImage;
+    juce::Image knobOnImage, knobOffImage, dropDownImage;
     std::unique_ptr<juce::Drawable> switchArtwork;
 };
 

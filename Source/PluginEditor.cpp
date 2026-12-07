@@ -45,6 +45,7 @@ NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& st
 {
     knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOn_PNG, BinaryData::KnobOn_PNGSize);
     knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
+    dropDownImage = juce::ImageFileFormat::loadFrom (BinaryData::dropDown_PNG, BinaryData::dropDown_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
         switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
@@ -109,6 +110,77 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
     g.setFont (juce::Font (juce::FontOptions ("Copperplate", 9.5f, juce::Font::bold)));
     g.drawText (button.getButtonText(), button.getLocalBounds().reduced (5, 1),
                 juce::Justification::centred);
+}
+
+void NocturneLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
+{
+    const juce::Rectangle<float> bounds (0.0f, 0.0f, (float) width, (float) height);
+    if (dropDownImage.isValid())
+        g.drawImage (dropDownImage, bounds, juce::RectanglePlacement::stretchToFit);
+    else
+    {
+        g.setColour (juce::Colour::fromRGB (17, 19, 24));
+        g.fillRoundedRectangle (bounds, 5.0f);
+    }
+    g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.55f));
+    g.drawRoundedRectangle (bounds.reduced (0.7f), 5.0f, 1.2f);
+}
+
+void NocturneLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area,
+                                               bool isSeparator, bool isActive, bool isHighlighted,
+                                               bool isTicked, bool hasSubMenu, const juce::String& text,
+                                               const juce::String& shortcutKeyText,
+                                               const juce::Drawable* icon, const juce::Colour* textColour)
+{
+    if (isSeparator)
+    {
+        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.30f));
+        g.drawHorizontalLine (area.getCentreY(), (float) area.getX() + 10.0f,
+                              (float) area.getRight() - 10.0f);
+        return;
+    }
+
+    if (isHighlighted && isActive)
+    {
+        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.22f));
+        g.fillRoundedRectangle (area.toFloat().reduced (3.0f, 1.0f), 3.0f);
+        g.setColour (juce::Colour::fromRGB (207, 160, 255).withAlpha (0.65f));
+        g.drawRoundedRectangle (area.toFloat().reduced (3.0f, 1.0f), 3.0f, 0.8f);
+    }
+
+    const auto ink = isActive ? juce::Colour::fromRGB (235, 228, 245)
+                              : juce::Colour::fromRGB (116, 111, 126);
+    g.setColour (textColour != nullptr ? *textColour : ink);
+    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f,
+                                               isHighlighted ? juce::Font::bold : juce::Font::plain)));
+    auto textArea = area.reduced (13, 0);
+    if (icon != nullptr)
+        icon->drawWithin (g, juce::Rectangle<float> ((float) textArea.getX(), (float) textArea.getY() + 4.0f,
+                                                       16.0f, (float) textArea.getHeight() - 8.0f),
+                          juce::RectanglePlacement::centred, 1.0f);
+    if (isTicked)
+    {
+        g.setColour (juce::Colour::fromRGB (207, 160, 255));
+        g.fillEllipse ((float) textArea.getX(), (float) area.getCentreY() - 2.5f, 5.0f, 5.0f);
+        textArea.removeFromLeft (13);
+    }
+    g.setColour (isActive ? juce::Colour::fromRGB (239, 231, 248)
+                          : juce::Colour::fromRGB (125, 119, 137));
+    g.drawFittedText (text, textArea, juce::Justification::centredLeft, 1);
+    if (shortcutKeyText.isNotEmpty())
+    {
+        g.setColour (juce::Colour::fromRGB (151, 139, 170));
+        g.drawText (shortcutKeyText, area.reduced (12, 0), juce::Justification::centredRight, false);
+    }
+    if (hasSubMenu)
+    {
+        juce::Path arrow;
+        const float x = (float) area.getRight() - 13.0f;
+        const float y = (float) area.getCentreY();
+        arrow.addTriangle (x - 2.0f, y - 4.0f, x - 2.0f, y + 4.0f, x + 3.0f, y);
+        g.setColour (juce::Colour::fromRGB (207, 160, 255));
+        g.fillPath (arrow);
+    }
 }
 
 void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
