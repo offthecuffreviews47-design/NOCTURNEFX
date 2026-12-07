@@ -853,18 +853,23 @@ void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::St
 
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
-    // Fast attack and gentle release keep the meters responsive without flicker.
+    // Consume peaks accumulated by the audio thread. The UI timer applies a
+    // time-based release, so the bars fall even when the host stops processing audio.
+    constexpr float timerRateHz = 30.0f;
+    constexpr float releaseSeconds = 0.38f;
+    const float release = std::exp (-1.0f / (timerRateHz * releaseSeconds));
     for (int ch = 0; ch < 2; ++ch)
     {
-        const float in = audioProcessor.inputPeak[(size_t) ch].load (std::memory_order_relaxed);
-        const float out = audioProcessor.outputPeak[(size_t) ch].load (std::memory_order_relaxed);
-        auto smooth = [] (float current, float target)
+        const float in = audioProcessor.inputPeak[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
+        const float out = audioProcessor.outputPeak[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
+        auto follow = [release] (float current, float target)
         {
-            const float coefficient = target > current ? 0.72f : 0.34f;
-            return current + coefficient * (target - current);
+            if (target > current)
+                return current + 0.82f * (target - current);
+            return current * release;
         };
-        displayedInputPeak[(size_t) ch] = smooth (displayedInputPeak[(size_t) ch], in);
-        displayedOutputPeak[(size_t) ch] = smooth (displayedOutputPeak[(size_t) ch], out);
+        displayedInputPeak[(size_t) ch] = follow (displayedInputPeak[(size_t) ch], in);
+        displayedOutputPeak[(size_t) ch] = follow (displayedOutputPeak[(size_t) ch], out);
     }
     if (currentPage == 0)
         repaint (440, 818, 372, 58);
