@@ -817,8 +817,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.drawText ("L", (int) x + 39, (int) y + 15, 8, 8, juce::Justification::centred);
             g.drawText ("R", (int) x + 39, (int) y + 25, 8, 8, juce::Justification::centred);
         };
-        drawMeter (454.0f, 826.0f, "INPUT", displayedInputPeak, juce::Colour::fromRGB (126, 202, 190));
-        drawMeter (636.0f, 826.0f, "OUTPUT", displayedOutputPeak, juce::Colour::fromRGB (179, 132, 255));
+        drawMeter (454.0f, 826.0f, "INPUT", displayedInputLevel, juce::Colour::fromRGB (126, 202, 190));
+        drawMeter (636.0f, 826.0f, "OUTPUT", displayedOutputLevel, juce::Colour::fromRGB (179, 132, 255));
     }
 
     // Minimal etched legends below the signal bays.
@@ -1027,23 +1027,14 @@ void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::St
 
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
-    // Consume audio-thread activity snapshots. The UI applies time-based release,
-    // so the displays decay even when the host stops processing audio.
-    constexpr float timerRateHz = 30.0f;
-    constexpr float releaseSeconds = 0.24f;
-    const float release = std::exp (-1.0f / (timerRateHz * releaseSeconds));
+    // Display the latest input and output signal levels directly, with no
+    // attack/release smoothing or peak-hold behavior.
     for (int ch = 0; ch < 2; ++ch)
     {
-        const float in = audioProcessor.inputPeak[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
-        const float out = audioProcessor.outputPeak[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
-        auto follow = [release] (float current, float target)
-        {
-            if (target > current)
-                return current + 0.55f * (target - current);
-            return current * release;
-        };
-        displayedInputPeak[(size_t) ch] = follow (displayedInputPeak[(size_t) ch], in);
-        displayedOutputPeak[(size_t) ch] = follow (displayedOutputPeak[(size_t) ch], out);
+        displayedInputLevel[(size_t) ch] =
+            audioProcessor.inputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
+        displayedOutputLevel[(size_t) ch] =
+            audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
     const float transientTarget = audioProcessor.transientActivityPeak.exchange (0.0f, std::memory_order_relaxed);
     displayedTransientActivity = transientTarget > displayedTransientActivity
