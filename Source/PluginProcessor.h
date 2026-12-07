@@ -39,6 +39,7 @@ public:
     // Current per-block signal levels published atomically for the editor meters.
     std::array<std::atomic<float>, 2> inputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputLevel { 0.0f, 0.0f };
+    std::array<std::atomic<float>, 64> voiceWaveform {};
     std::atomic<float> compressorGainReductionDb { 0.0f };
 
 private:
