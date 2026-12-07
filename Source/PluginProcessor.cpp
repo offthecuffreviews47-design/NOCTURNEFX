@@ -519,9 +519,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float duckReleaseCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * releaseMs * 0.001f));
     const float duckAttackCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * 0.004f));
 
-    // Detect transients continuously for the activity display, and add them to
-    // the signal only when the Pick Attack amount is raised.
-    float blockTransientPeak = 0.0f;
+    // Apply the Pick Attack transient enhancement when its amount is raised.
     for (int ch = 0; ch < numChannels; ++ch)
     {
         auto* dst = buffer.getWritePointer (ch);
@@ -532,16 +530,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const float fast = magnitude > transientEnvelope[static_cast<size_t> (ch)] ? 0.35f : 0.995f;
             transientEnvelope[static_cast<size_t> (ch)] = fast * transientEnvelope[static_cast<size_t> (ch)] + (1.0f - fast) * magnitude;
             const float attack = juce::jmax (0.0f, magnitude - transientEnvelope[static_cast<size_t> (ch)] * 0.72f);
-            blockTransientPeak = juce::jmax (blockTransientPeak, attack);
             if (transientMix > 0.0001f)
                 dst[i] += attack * transientMix * 0.75f;
         }
     }
-    float previousTransientPeak = transientActivityPeak.load (std::memory_order_relaxed);
-    while (blockTransientPeak > previousTransientPeak
-           && ! transientActivityPeak.compare_exchange_weak (previousTransientPeak, blockTransientPeak,
-                                                               std::memory_order_relaxed)) {}
-
     const int bassEnabled = juce::roundToInt (bassMode->load());
     if (bassEnabled > 0)
     {

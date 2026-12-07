@@ -680,23 +680,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (colours[(size_t) i].withAlpha (0.18f));
             g.drawLine (x + 22.0f, 420.0f, x + 330.0f, 420.0f, 1.0f);
         }
-        // Live transient activity display in the Pick Attack card.
-        {
-            const float meterX = 906.0f, meterY = 738.0f, meterW = 300.0f;
-            const float level = juce::jlimit (0.0f, 1.0f, displayedTransientActivity * 5.0f);
-            g.setColour (muted);
-            g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::bold)));
-            g.drawText ("TRANSIENT ACTIVITY", 906, 714, 180, 16, juce::Justification::left);
-            g.setColour (juce::Colour::fromRGB (24, 22, 36));
-            g.fillRoundedRectangle (meterX, meterY, meterW, 12.0f, 4.0f);
-            g.setColour (juce::Colour::fromRGB (194, 129, 255).withAlpha (0.28f));
-            g.fillRoundedRectangle (meterX, meterY - 2.0f, meterW * level, 16.0f, 4.0f);
-            g.setColour (juce::Colour::fromRGB (194, 129, 255));
-            g.fillRoundedRectangle (meterX, meterY, meterW * level, 12.0f, 4.0f);
-            g.setColour (muted.withAlpha (0.85f));
-            g.setFont (juce::Font (juce::FontOptions ("Arial", 7.5f, juce::Font::plain)));
-            g.drawText ("PICK TRANSIENTS DETECTED IN THE INPUT SIGNAL", 906, 758, 300, 14, juce::Justification::left);
-        }
         g.setColour (muted.withAlpha (0.62f));
         g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
         g.drawText ("NOCTURNE FX  •  TONE SHAPING / MODULATION",
@@ -1036,11 +1019,6 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputLevel[(size_t) ch] =
             audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
-    const float transientRelease = std::exp (-1.0f / (30.0f * 0.24f));
-    const float transientTarget = audioProcessor.transientActivityPeak.exchange (0.0f, std::memory_order_relaxed);
-    displayedTransientActivity = transientTarget > displayedTransientActivity
-        ? displayedTransientActivity + 0.82f * (transientTarget - displayedTransientActivity)
-        : displayedTransientActivity * transientRelease;
     if (currentPage == 0)
     {
         // paint() uses a 1280x900 design-space transform, but repaint()
