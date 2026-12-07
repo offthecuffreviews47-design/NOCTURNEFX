@@ -39,10 +39,11 @@ namespace
     };
 }
 
-NocturneLookAndFeel::NocturneLookAndFeel()
+NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& state)
+    : parameterState (state)
 {
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneKnob_svg, BinaryData::NocturneKnob_svgSize)))
-        knobArtwork = juce::Drawable::createFromSVG (*svg);
+    knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::Knob_On_png, BinaryData::Knob_On_pngSize);
+    knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::Knob_Off_png, BinaryData::Knob_Off_pngSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
         switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
@@ -111,16 +112,31 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
 
 void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                                              float sliderPos, float rotaryStartAngle,
-                                             float rotaryEndAngle, juce::Slider&)
+                                             float rotaryEndAngle, juce::Slider& slider)
 {
     const float size = juce::jmin (76.0f, static_cast<float> (width) - 4.0f);
     const float cx = static_cast<float> (x) + static_cast<float> (width) * 0.5f;
     const float cy = static_cast<float> (y) + size * 0.5f + 5.0f;
     const float radius = size * 0.5f;
     const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
-    if (knobArtwork != nullptr)
-        knobArtwork->drawWithin (g, juce::Rectangle<float> (cx - radius, cy - radius, size, size),
-                                 juce::RectanglePlacement::centred, 1.0f);
+
+    bool bypassed = false;
+    const auto bypassID = slider.getProperties()["bypassParameterID"].toString();
+    if (bypassID.isNotEmpty())
+        if (auto* bypass = parameterState.getRawParameterValue (bypassID))
+            bypassed = bypass->load (std::memory_order_relaxed) >= 0.5f;
+
+    const auto& knobImage = bypassed ? knobOffImage : knobOnImage;
+    if (knobImage.isValid())
+    {
+        const float scale = size / static_cast<float> (juce::jmax (knobImage.getWidth(), knobImage.getHeight()));
+        const auto transform = juce::AffineTransform::scale (scale)
+                                   .rotated (angle, cx, cy)
+                                   .translated (cx - knobImage.getWidth() * scale * 0.5f,
+                                                cy - knobImage.getHeight() * scale * 0.5f);
+        g.drawImageTransformed (knobImage, transform, false);
+    }
+
     juce::Path track;
     track.addCentredArc (cx, cy, radius + 4.0f, radius + 4.0f, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
     g.setColour (juce::Colour::fromRGB (62, 56, 76));
@@ -131,14 +147,6 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.strokePath (active, juce::PathStrokeType (7.0f));
     g.setColour (juce::Colour::fromRGB (207, 160, 255));
     g.strokePath (active, juce::PathStrokeType (2.0f));
-    const float px = cx + std::cos (angle - juce::MathConstants<float>::halfPi) * (radius * 0.62f);
-    const float py = cy + std::sin (angle - juce::MathConstants<float>::halfPi) * (radius * 0.62f);
-    g.setColour (juce::Colour::fromRGB (5, 4, 10).withAlpha (0.95f));
-    g.drawLine (cx + 1.2f, cy + 1.8f, px + 1.2f, py + 1.8f, 4.2f);
-    g.setColour (juce::Colour::fromRGB (244, 222, 255));
-    g.drawLine (cx, cy, px, py, 2.3f);
-    g.setColour (juce::Colour::fromRGB (235, 219, 255));
-    g.fillEllipse (cx - 3.0f, cy - 3.0f, 6.0f, 6.0f);
 }
 NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 {
@@ -147,7 +155,7 @@ NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 }
 
 NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor& p)
-    : AudioProcessorEditor (&p), audioProcessor (p)
+    : AudioProcessorEditor (&p), audioProcessor (p), nocturneLookAndFeel (p.parameters)
 {
     setLookAndFeel (&nocturneLookAndFeel);
     startTimerHz (30);
@@ -207,6 +215,16 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         sliders[static_cast<size_t> (i)] = std::make_unique<juce::Slider>();
         auto& slider = *sliders[static_cast<size_t> (i)];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        static const std::array<const char*, 39> knobBypassIDs {
+            "", "", "chorusBypass", "chorusBypass", "chorusBypass",
+            "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass",
+            "spaceBypass", "spaceBypass", "spaceBypass", "",
+            "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass",
+            "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass",
+            "flangerBypass", "flangerBypass", "flangerBypass", "flangerBypass", "compressorBypass",
+            "tremoloBypass", "tremoloBypass", "eqBypass", "eqBypass", "eqBypass", "overdriveBypass", "overdriveBypass"
+        };
+        slider.getProperties().set ("bypassParameterID", knobBypassIDs[static_cast<size_t> (i)]);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, (i >= 27 || i == 23) ? 52 : 68, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setNumDecimalPlacesToDisplay (i == 5 || i == 11 || i == 15 ? 0 : 2);
