@@ -701,8 +701,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         juce::Colour::fromRGB (211, 116, 220),
         juce::Colour::fromRGB (154, 157, 255)
     };
-    const std::array<float, 5> bayX { 22.0f, 214.0f, 478.0f, 742.0f, 1006.0f };
-    const std::array<float, 5> bayW { 180.0f, 252.0f, 252.0f, 252.0f, 252.0f };
+    const std::array<float, 5> bayX { 22.0f, 264.0f, 528.0f, 742.0f, 1006.0f };
+    const std::array<float, 5> bayW { 230.0f, 252.0f, 202.0f, 252.0f, 252.0f };
 
     for (int i = 0; i < 5; ++i)
     {
@@ -733,7 +733,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 130 : (int) pw - 48, 23,
+        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 130 : (i == 2 ? 82 : (int) pw - 48), 23,
                     juce::Justification::left);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
@@ -821,8 +821,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
                      juce::jmax (1, juce::roundToInt (w * sx)), juce::jmax (1, juce::roundToInt (h * sy)));
     };
     const int panelTop = 150;
-    const std::array<int, 5> bayX { 22, 214, 478, 742, 1006 };
-    const std::array<int, 5> bayW { 180, 252, 252, 252, 252 };
+    const std::array<int, 5> bayX { 22, 264, 528, 742, 1006 };
+    const std::array<int, 5> bayW { 230, 252, 202, 252, 252 };
     const std::array<int, 5> counts { 2, 3, 4, 6, 3 };
     const std::array<int, 5> starts { 0, 2, 27, 5, 11 };
 
@@ -831,7 +831,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int x = bayX[(size_t) module];
         const int width = bayW[(size_t) module];
         const int count = counts[(size_t) module];
-        const int columns = module == 0 ? 2 : (module == 2 ? 4 : 3);
+        const int columns = module == 0 ? 2 : (module == 2 ? 3 : 3);
         const int cell = (width - 28) / columns;
         for (int j = 0; j < count; ++j)
         {
@@ -842,7 +842,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int labelY = panelTop + (module == 3 ? 95 + row * 185 : 190);
             const int sliderY = panelTop + (module == 3 ? 109 + row * 185 : 207);
             const int sliderH = module == 3 ? 164 : (module == 0 ? 170 : 178);
-            const int sliderW = module == 0 ? 108 : (module == 2 ? 58 : (module == 3 ? 84 : 72));
+            const int sliderW = module == 0 ? 108 : (module == 2 ? 72 : (module == 3 ? 84 : 72));
             place (*labels[(size_t) index], centre - (module == 2 ? 30 : 45), labelY,
                    module == 2 ? 60 : 90, 18);
             place (*sliders[(size_t) index], centre - sliderW / 2, sliderY, sliderW, sliderH);
@@ -859,11 +859,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
     place (*bypassButtons[7], bayX[0] + bayW[0] - 99, panelTop + 17, 86, 27);
-    // Main-page Overdrive controls sit high in the first bay.
-    place (*labels[37], bayX[0] + 5, panelTop + 205, 82, 18);
-    place (*sliders[37], bayX[0] + 2, panelTop + 223, 86, 150);
-    place (*labels[38], bayX[0] + 93, panelTop + 205, 82, 18);
-    place (*sliders[38], bayX[0] + 90, panelTop + 223, 86, 150);
+    // Drive controls use the wider first bay with balanced spacing.
+    place (*labels[37], bayX[0] + 18, panelTop + 205, 92, 18);
+    place (*sliders[37], bayX[0] + 16, panelTop + 223, 96, 150);
+    place (*labels[38], bayX[0] + 122, panelTop + 205, 92, 18);
+    place (*sliders[38], bayX[0] + 120, panelTop + 223, 96, 150);
     place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 20, panelTop + 524, 82, 142);
     place (*labels[33], bayX[1] + 142, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 136, panelTop + 524, 82, 142);
 
@@ -871,7 +871,17 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*labels[35], bayX[4] + 92, panelTop + 470, 66, 18); place (*sliders[35], bayX[4] + 86, panelTop + 488, 70, 142);
     place (*labels[36], bayX[4] + 166, panelTop + 470, 66, 18); place (*sliders[36], bayX[4] + 160, panelTop + 488, 70, 142);
 
-    // Flanger controls belong to the Effects page only; keep them off Voice and Tone.
+    // Flanger: three controls across the top, with Mix centered beneath them.
+    const std::array<int, 3> flangerTopIndices { 27, 28, 29 };
+    for (int j = 0; j < 3; ++j)
+    {
+        const int centre = bayX[2] + 34 + j * 67;
+        const int index = flangerTopIndices[(size_t) j];
+        place (*labels[(size_t) index], centre - 35, panelTop + 205, 70, 18);
+        place (*sliders[(size_t) index], centre - 39, panelTop + 223, 78, 150);
+    }
+    place (*labels[30], bayX[2] + 66, panelTop + 397, 70, 18);
+    place (*sliders[30], bayX[2] + 62, panelTop + 415, 78, 150);
     for (int i = 27; i <= 30; ++i)
     {
         labels[(size_t) i]->setVisible (currentPage == 0);
