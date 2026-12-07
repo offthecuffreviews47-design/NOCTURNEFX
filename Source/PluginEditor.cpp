@@ -839,12 +839,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
             const int col = module == 0 ? j : (module == 2 ? j : j % 3);
             const int row = module == 3 ? j / 3 : 0;
             const int centre = x + 14 + col * cell + cell / 2;
-            const int labelY = panelTop + (module == 3 ? 95 + row * 185 : 190);
-            const int sliderY = panelTop + (module == 3 ? 109 + row * 185 : 207);
-            const int sliderH = module == 3 ? 148 : (module == 0 ? 150 : 150);
-            const int sliderW = module == 0 ? 88 : (module == 2 ? 56 : (module == 3 ? 64 : 64));
-            place (*labels[(size_t) index], centre - (module == 2 ? 30 : 45), labelY,
-                   module == 2 ? 60 : 90, 18);
+            // Keep the first row of every Effects bay level with Drive.
+            // Tape Echo uses a second, equally spaced row for its six controls.
+            const int labelY = panelTop + 205 + row * 185;
+            const int sliderY = panelTop + 223 + row * 185;
+            const int sliderW = module == 0 ? 88 : (module == 2 ? 56 : 68);
+            const int sliderH = 150;
+            const int labelW = module == 2 ? 56 : sliderW;
+            place (*labels[(size_t) index], centre - labelW / 2, labelY, labelW, 18);
             place (*sliders[(size_t) index], centre - sliderW / 2, sliderY, sliderW, sliderH);
         }
     }
