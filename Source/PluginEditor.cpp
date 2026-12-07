@@ -505,9 +505,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (violet.withAlpha (0.22f));
         g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
 
-        const std::array<juce::String, 3> titles { "TREMOLO", "3-BAND EQ", "OVERDRIVE" };
+        const std::array<juce::String, 3> titles { "TREMOLO", "3-BAND EQ", "PICK ATTACK" };
         const std::array<juce::String, 3> descriptions {
-            "PULSE / AMPLITUDE MODULATION", "LOW / MID / HIGH TONE CONTROL", "ANALOG-INSPIRED SOFT CLIPPING"
+            "PULSE / AMPLITUDE MODULATION", "LOW / MID / HIGH TONE CONTROL", "TRANSIENT SHAPING / PICK PRESENCE"
         };
         const std::array<float, 3> xs { 48.0f, 464.0f, 880.0f };
         const std::array<juce::Colour, 3> colours {
@@ -536,6 +536,23 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (colours[(size_t) i].withAlpha (0.18f));
             g.drawLine (x + 22.0f, 420.0f, x + 330.0f, 420.0f, 1.0f);
         }
+        // Live transient activity display in the Pick Attack card.
+        {
+            const float meterX = 906.0f, meterY = 548.0f, meterW = 300.0f;
+            const float level = juce::jlimit (0.0f, 1.0f, displayedTransientActivity * 5.0f);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::bold)));
+            g.drawText ("TRANSIENT ACTIVITY", 906, 524, 180, 16, juce::Justification::left);
+            g.setColour (juce::Colour::fromRGB (24, 22, 36));
+            g.fillRoundedRectangle (meterX, meterY, meterW, 12.0f, 4.0f);
+            g.setColour (juce::Colour::fromRGB (194, 129, 255).withAlpha (0.28f));
+            g.fillRoundedRectangle (meterX, meterY - 2.0f, meterW * level, 16.0f, 4.0f);
+            g.setColour (juce::Colour::fromRGB (194, 129, 255));
+            g.fillRoundedRectangle (meterX, meterY, meterW * level, 12.0f, 4.0f);
+            g.setColour (muted.withAlpha (0.85f));
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 7.5f)));
+            g.drawText ("PICK TRANSIENTS DETECTED IN THE INPUT SIGNAL", 906, 568, 300, 14, juce::Justification::left);
+        }
         g.setColour (muted.withAlpha (0.62f));
         g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
         g.drawText ("NOCTURNE FX  •  TONE SHAPING / MODULATION",
@@ -544,9 +561,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
-    const std::array<juce::String, 5> names { "PICK ATTACK", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> names { "OVERDRIVE", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 5> descriptors {
-        "PICK DYNAMICS / LEVEL", "MODULATION / WIDTH", "JET / RESONANCE",
+        "AMP DRIVE / TONE", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
     };
     const std::array<juce::String, 5> indices { "01", "02", "03", "04", "05" };
@@ -624,6 +641,26 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + 12.0f);
         drawScrew (x + 12.0f, y + ph - 12.0f);
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
+    }
+
+    // Live compressor gain-reduction meter in the first Effects bay.
+    if (currentPage == 0)
+    {
+        const float meterX = 40.0f, meterY = 812.0f, meterW = 144.0f;
+        const float reduction = juce::jlimit (0.0f, 24.0f, displayedCompressorGainReductionDb);
+        const float amount = reduction / 24.0f;
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.drawText ("GAIN REDUCTION", 40, 797, 100, 12, juce::Justification::left);
+        g.setColour (juce::Colour::fromRGB (24, 22, 36));
+        g.fillRoundedRectangle (meterX, meterY, meterW, 9.0f, 3.0f);
+        g.setColour (juce::Colour::fromRGB (194, 129, 255).withAlpha (0.28f));
+        g.fillRoundedRectangle (meterX, meterY - 2.0f, meterW * amount, 13.0f, 3.0f);
+        g.setColour (juce::Colour::fromRGB (194, 129, 255));
+        g.fillRoundedRectangle (meterX, meterY, meterW * amount, 9.0f, 3.0f);
+        g.setColour (muted.withAlpha (0.9f));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f)));
+        g.drawText (juce::String (reduction, 1) + " dB", 140, 797, 44, 12, juce::Justification::right);
     }
 
     // Live stereo input/output meters are drawn last so the bay artwork cannot cover them.
@@ -707,13 +744,19 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 
     bypassButtons[0]->setVisible (false); // Legacy Preamp bypass retained for session compatibility; no Preamp stage remains.
     for (int i = 1; i < 5; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 0);
-    for (int i = 5; i < 8; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 2);
+    bypassButtons[7]->setVisible (currentPage == 0);
+    for (int i = 5; i < 7; ++i) bypassButtons[(size_t) i]->setVisible (currentPage == 2);
     for (int module = 0; module < 5; ++module)
     {
         const int x = bayX[(size_t) module]; const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
-    // Legacy lower-bay placements are overridden below for the dedicated Tone page.
+    place (*bypassButtons[7], bayX[0] + 42, panelTop + 17, 96, 27);
+    // Main-page Overdrive controls sit high in the first bay.
+    place (*labels[37], bayX[0] + 5, panelTop + 205, 82, 18);
+    place (*sliders[37], bayX[0] + 2, panelTop + 223, 86, 150);
+    place (*labels[38], bayX[0] + 93, panelTop + 205, 82, 18);
+    place (*sliders[38], bayX[0] + 90, panelTop + 223, 86, 150);
     place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 20, panelTop + 524, 82, 142);
     place (*labels[33], bayX[1] + 142, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 136, panelTop + 524, 82, 142);
 
@@ -731,14 +774,17 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         sliders[(size_t) i]->setVisible (currentPage == 0);
     }
 
-    // Pick Attack and the simple compressor share the compact input/preamp bay.
-    labels[23]->setVisible (currentPage == 0);
-    sliders[23]->setVisible (currentPage == 0);
+    // Overdrive replaces Pick Attack in the first Effects bay.
+    for (int i = 37; i <= 38; ++i)
+    {
+        labels[(size_t) i]->setVisible (currentPage == 0);
+        sliders[(size_t) i]->setVisible (currentPage == 0);
+    }
 
-    // Dedicated Tone & Modulation page: Tremolo (32-33), EQ (34-36), Overdrive (37-38).
-    const std::array<int, 7> toneIndices { 32, 33, 34, 35, 36, 37, 38 };
+    // Tone page: Tremolo (32-33), EQ (34-36), Pick Attack (23).
+    const std::array<int, 6> toneIndices { 32, 33, 34, 35, 36, 23 };
     const std::array<int, 3> toneX { 48, 464, 880 };
-    const std::array<int, 3> toneCounts { 2, 3, 2 };
+    const std::array<int, 3> toneCounts { 2, 3, 1 };
     int toneIndex = 0;
     for (int module = 0; module < 3; ++module)
     {
@@ -755,21 +801,19 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*bypassButtons[5], 166, 716, 116, 30);
     place (*bypassButtons[6], 582, 716, 116, 30);
-    place (*bypassButtons[7], 998, 716, 116, 30);
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < static_cast<int> (toneIndices.size()); ++i)
     {
         const int index = toneIndices[(size_t) i];
         labels[(size_t) index]->setVisible (currentPage == 2);
         sliders[(size_t) index]->setVisible (currentPage == 2);
     }
-    place (*labels[23], bayX[0] + 8, panelTop + 424, 76, 18);
-    place (*sliders[23], bayX[0] + 4, panelTop + 442, 72, 166);
+    // Compressor is grouped beneath Overdrive on the main Effects page.
     labels[31]->setVisible (currentPage == 0);
     sliders[31]->setVisible (currentPage == 0);
-    place (*labels[31], bayX[0] + 96, panelTop + 424, 78, 18);
-    place (*sliders[31], bayX[0] + 92, panelTop + 442, 76, 166);
+    place (*labels[31], bayX[0] + 42, panelTop + 450, 96, 18);
+    place (*sliders[31], bayX[0] + 38, panelTop + 468, 104, 128);
     compressorButton.setVisible (currentPage == 0);
-    place (compressorButton, bayX[0] + 96, panelTop + 628, 76, 27);
+    place (compressorButton, bayX[0] + 40, panelTop + 604, 100, 27);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
@@ -806,12 +850,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (modulationTargetLabel, 229, 596, 222, 15);
     place (modulationTargetSelector, 229, 612, 222, 27);
 
-    for (int i = 32; i < 39; ++i)
+    for (int i = 32; i <= 36; ++i)
     {
         labels[(size_t) i]->setVisible (currentPage == 2);
         sliders[(size_t) i]->setVisible (currentPage == 2);
     }
-    // Voice and secondary texture controls remain on their own page; Pick Attack is on Effects.
+    labels[23]->setVisible (currentPage == 2);
+    sliders[23]->setVisible (currentPage == 2);
+    // Voice and secondary texture controls remain on their own page.
     const std::array<int, 11> voiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
     for (int i = 0; i < static_cast<int> (voiceControlIndices.size()); ++i)
     {
@@ -832,8 +878,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) i]->setVisible (visible);
         sliders[(size_t) i]->setVisible (visible);
     }
-    labels[23]->setVisible (currentPage == 0);
-    sliders[23]->setVisible (currentPage == 0);
+    place (*labels[23], 1012, 438, 96, 20);
+    place (*sliders[23], 1002, 458, 116, 210);
 
     place (*labels[14], 1095, 39, 74, 15);
     place (*sliders[14], 1090, 53, 166, 61);
@@ -853,8 +899,8 @@ void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::St
 
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
-    // Consume peaks accumulated by the audio thread. The UI timer applies a
-    // time-based release, so the bars fall even when the host stops processing audio.
+    // Consume audio-thread activity snapshots. The UI applies time-based release,
+    // so the displays decay even when the host stops processing audio.
     constexpr float timerRateHz = 30.0f;
     constexpr float releaseSeconds = 0.38f;
     const float release = std::exp (-1.0f / (timerRateHz * releaseSeconds));
@@ -871,6 +917,18 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedInputPeak[(size_t) ch] = follow (displayedInputPeak[(size_t) ch], in);
         displayedOutputPeak[(size_t) ch] = follow (displayedOutputPeak[(size_t) ch], out);
     }
+    const float transientTarget = audioProcessor.transientActivityPeak.exchange (0.0f, std::memory_order_relaxed);
+    const float reductionTarget = audioProcessor.compressorGainReductionDb.load (std::memory_order_relaxed);
+    displayedTransientActivity = transientTarget > displayedTransientActivity
+        ? displayedTransientActivity + 0.82f * (transientTarget - displayedTransientActivity)
+        : displayedTransientActivity * release;
+    displayedCompressorGainReductionDb = reductionTarget > displayedCompressorGainReductionDb
+        ? displayedCompressorGainReductionDb + 0.65f * (reductionTarget - displayedCompressorGainReductionDb)
+        : displayedCompressorGainReductionDb * release;
+    if (currentPage == 0)
+        repaint (20, 790, 190, 75);
+    else if (currentPage == 2)
+        repaint (870, 520, 330, 80);
     if (currentPage == 0)
         repaint (440, 818, 372, 58);
 }
