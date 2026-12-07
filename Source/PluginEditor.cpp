@@ -42,8 +42,8 @@ namespace
 NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& state)
     : parameterState (state)
 {
-    knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::Knob_On_png, BinaryData::Knob_On_pngSize);
-    knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::Knob_Off_png, BinaryData::Knob_Off_pngSize);
+    knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOn_PNG, BinaryData::KnobOn_PNGSize);
+    knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
         switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
