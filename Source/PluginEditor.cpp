@@ -162,6 +162,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     startTimerHz (30);
     mainBackgroundImage = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg,
                                                                        BinaryData::Background_jpegSize);
+    compressorMeterImage = juce::ImageFileFormat::loadFrom (BinaryData::Compressor_PNG,
+                                                            BinaryData::Compressor_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -643,24 +645,32 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
-    // Live compressor gain-reduction meter in the first Effects bay.
-    if (currentPage == 0)
+    // Analog-style compressor gain-reduction meter. The artwork is the face;
+    // the needle is drawn separately and follows the compressor's measured reduction.
+    if (currentPage == 0 && compressorMeterImage.isValid())
     {
-        const float meterX = 40.0f, meterY = 812.0f, meterW = 144.0f;
+        constexpr float meterX = 22.0f, meterY = 786.0f, meterW = 190.0f, meterH = 94.0f;
         const float reduction = juce::jlimit (0.0f, 24.0f, displayedCompressorGainReductionDb);
         const float amount = reduction / 24.0f;
-        g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-        g.drawText ("GAIN REDUCTION", 40, 797, 100, 12, juce::Justification::left);
-        g.setColour (juce::Colour::fromRGB (24, 22, 36));
-        g.fillRoundedRectangle (meterX, meterY, meterW, 9.0f, 3.0f);
-        g.setColour (juce::Colour::fromRGB (194, 129, 255).withAlpha (0.28f));
-        g.fillRoundedRectangle (meterX, meterY - 2.0f, meterW * amount, 13.0f, 3.0f);
+        g.drawImage (compressorMeterImage, juce::Rectangle<float> (meterX, meterY, meterW, meterH));
+
+        // Pivot sits near the lower centre of the dial; the sweep runs from
+        // the left (no reduction) toward the right (maximum reduction).
+        const float pivotX = meterX + meterW * 0.50f;
+        const float pivotY = meterY + meterH * 0.82f;
+        const float needleLength = meterH * 0.66f;
+        const float angle = juce::degreesToRadians (-48.0f + amount * 96.0f);
+        const float tipX = pivotX + std::sin (angle) * needleLength;
+        const float tipY = pivotY - std::cos (angle) * needleLength;
+
+        g.setColour (juce::Colours::black.withAlpha (0.78f));
+        g.drawLine (pivotX + 1.5f, pivotY + 1.5f, tipX + 1.5f, tipY + 1.5f, 4.0f);
+        g.setColour (juce::Colour::fromRGB (226, 211, 255));
+        g.drawLine (pivotX, pivotY, tipX, tipY, 2.2f);
         g.setColour (juce::Colour::fromRGB (194, 129, 255));
-        g.fillRoundedRectangle (meterX, meterY, meterW * amount, 9.0f, 3.0f);
-        g.setColour (muted.withAlpha (0.9f));
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::plain)));
-        g.drawText (juce::String (reduction, 1) + " dB", 140, 797, 44, 12, juce::Justification::right);
+        g.fillEllipse (pivotX - 4.0f, pivotY - 4.0f, 8.0f, 8.0f);
+        g.setColour (juce::Colour::fromRGB (245, 238, 255));
+        g.fillEllipse (pivotX - 1.5f, pivotY - 1.5f, 3.0f, 3.0f);
     }
 
     // Live stereo input/output meters are drawn last so the bay artwork cannot cover them.
