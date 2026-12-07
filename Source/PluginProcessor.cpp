@@ -275,7 +275,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             for (int i = 0; i < numSamples; ++i)
                 peak = juce::jmax (peak, std::abs (input[i]));
         }
-        inputPeak[static_cast<size_t> (ch)].store (peak, std::memory_order_relaxed);
+        if (getTotalNumInputChannels() == 1 && ch == 1)
+            peak = inputMeterEnvelope[0];
+        auto& envelope = inputMeterEnvelope[static_cast<size_t> (ch)];
+        if (peak >= envelope)
+            envelope = peak;
+        else
+            envelope *= std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 0.28f));
+        inputPeak[static_cast<size_t> (ch)].store (envelope, std::memory_order_relaxed);
     }
 
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
@@ -805,7 +812,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             for (int i = 0; i < numSamples; ++i)
                 peak = juce::jmax (peak, std::abs (outputData[i]));
         }
-        outputPeak[static_cast<size_t> (ch)].store (peak, std::memory_order_relaxed);
+        if (getTotalNumOutputChannels() == 1 && ch == 1)
+            peak = outputMeterEnvelope[0];
+        auto& envelope = outputMeterEnvelope[static_cast<size_t> (ch)];
+        if (peak >= envelope)
+            envelope = peak;
+        else
+            envelope *= std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 0.28f));
+        outputPeak[static_cast<size_t> (ch)].store (envelope, std::memory_order_relaxed);
     }
 }
 
