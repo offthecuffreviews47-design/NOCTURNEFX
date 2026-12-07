@@ -265,6 +265,19 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
+    // Capture true input peaks before any processing. Only atomics cross to the UI thread.
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        float peak = 0.0f;
+        if (ch < getTotalNumInputChannels())
+        {
+            const auto* input = buffer.getReadPointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+                peak = juce::jmax (peak, std::abs (input[i]));
+        }
+        inputPeak[static_cast<size_t> (ch)].store (peak, std::memory_order_relaxed);
+    }
+
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
     const float transientMix = transientAmount->load();
     const float modLink = modulationLink->load();
@@ -781,6 +794,19 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
     buffer.applyGain (outputGain);
+
+    // Publish post-effect output peaks for the real-time stereo output meter.
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        float peak = 0.0f;
+        if (ch < numChannels)
+        {
+            const auto* outputData = buffer.getReadPointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+                peak = juce::jmax (peak, std::abs (outputData[i]));
+        }
+        outputPeak[static_cast<size_t> (ch)].store (peak, std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorEditor* NOCTURNEFXAudioProcessor::createEditor()
