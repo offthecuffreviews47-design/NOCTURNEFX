@@ -1042,9 +1042,16 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         ? displayedTransientActivity + 0.82f * (transientTarget - displayedTransientActivity)
         : displayedTransientActivity * transientRelease;
     if (currentPage == 0)
-        repaint (20, 790, 190, 75);
-    if (currentPage == 0)
-        repaint (440, 818, 372, 58);
+    {
+        // paint() uses a 1280x900 design-space transform, but repaint()
+        // expects coordinates in the actual resized component space.
+        const float sx = static_cast<float> (getWidth()) / 1280.0f;
+        const float sy = static_cast<float> (getHeight()) / 900.0f;
+        repaint (juce::roundToInt (20.0f * sx), juce::roundToInt (790.0f * sy),
+                 juce::roundToInt (190.0f * sx), juce::roundToInt (75.0f * sy));
+        repaint (juce::roundToInt (440.0f * sx), juce::roundToInt (818.0f * sy),
+                 juce::roundToInt (372.0f * sx), juce::roundToInt (58.0f * sy));
+    }
 }
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
