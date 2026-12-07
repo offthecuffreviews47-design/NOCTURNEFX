@@ -836,7 +836,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputPeak[(size_t) ch] = smooth (displayedOutputPeak[(size_t) ch], out);
     }
     if (currentPage == 0)
-        repaint (280, 72, 360, 52);
+        repaint (440, 818, 372, 58);
 }
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
