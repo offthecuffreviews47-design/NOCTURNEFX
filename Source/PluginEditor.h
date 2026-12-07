@@ -56,7 +56,7 @@ private:
     juce::TextButton savePresetButton { "SAVE PRESET" };
     juce::TextButton effectsPageButton { "EFFECTS" };
     juce::TextButton voicePageButton { "MODULAR VOICE" };
-    juce::TextButton tonePageButton { "TONE & MODULATION" };
+    juce::TextButton tonePageButton { "TONE" };
     int currentPage = 0; // 0 = Effects, 1 = Modular Voice, 2 = Tone & Modulation
     void setPage (int page);
     std::array<std::unique_ptr<juce::ComboBox>, 6> modeSelectors;
