@@ -602,22 +602,46 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setGradientFill (displayShade);
         g.setColour (violet.withAlpha (0.28f));
         g.drawRoundedRectangle (display, 6.0f, 1.0f);
-        juce::Path wave;
-        wave.startNewSubPath (display.getX() + 18.0f, display.getCentreY());
-        for (int i = 1; i < 180; ++i)
+        // Live input waveform: samples are published atomically by the audio thread.
+        const float waveLeft = display.getX() + 18.0f;
+        const float waveWidth = display.getWidth() - 36.0f;
+        const float waveCentre = display.getCentreY() + 3.0f;
+        const float waveHeight = 22.0f;
+        g.setColour (violet.withAlpha (0.10f));
+        for (int grid = 1; grid < 8; ++grid)
         {
-            const float px = display.getX() + 18.0f + (display.getWidth() - 36.0f) * (float) i / 179.0f;
-            const float envelope = 0.35f + 0.65f * std::sin ((float) i * 0.018f);
-            const float py = display.getCentreY() + std::sin ((float) i * 0.19f) * 17.0f * envelope;
-            wave.lineTo (px, py);
+            const float gx = waveLeft + waveWidth * (float) grid / 8.0f;
+            g.drawVerticalLine (gx, display.getY() + 17.0f, display.getBottom() - 5.0f);
+        }
+        g.setColour (violet.withAlpha (0.24f));
+        g.drawHorizontalLine (juce::roundToInt (waveCentre), waveLeft, waveLeft + waveWidth);
+
+        juce::Path waveform;
+        juce::Path energyBars;
+        for (int i = 0; i < static_cast<int> (displayedVoiceWaveform.size()); ++i)
+        {
+            const float sample = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
+            const float px = waveLeft + waveWidth * (float) i
+                / (float) (displayedVoiceWaveform.size() - 1);
+            const float py = waveCentre - sample * waveHeight;
+            if (i == 0)
+                waveform.startNewSubPath (px, py);
+            else
+                waveform.lineTo (px, py);
+
+            const float barHeight = std::abs (sample) * waveHeight;
+            if (barHeight > 0.35f)
+                energyBars.addRectangle (px - 2.1f, waveCentre - barHeight, 4.2f, barHeight * 2.0f);
         }
         g.setColour (violet.withAlpha (0.16f));
-        g.strokePath (wave, juce::PathStrokeType (7.0f));
-        g.setColour (lavender.withAlpha (0.85f));
-        g.strokePath (wave, juce::PathStrokeType (1.3f));
+        g.fillPath (energyBars);
+        g.setColour (violet.withAlpha (0.34f));
+        g.strokePath (waveform, juce::PathStrokeType (6.0f));
+        g.setColour (lavender.withAlpha (0.96f));
+        g.strokePath (waveform, juce::PathStrokeType (1.6f));
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-        g.drawText ("VOICE ENGINE", 58, 266, 110, 12, juce::Justification::left);
+        g.drawText ("LIVE INPUT / WAVEFORM", 58, 266, 180, 12, juce::Justification::left);
         g.drawText ("SYNTHESIS PARAMETERS", 48, 337, 300, 14, juce::Justification::left);
         g.drawText ("PERFORMANCE / TEXTURE", 48, 590, 300, 14, juce::Justification::left);
         g.setColour (violet.withAlpha (0.18f));
@@ -1031,16 +1055,22 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputLevel[(size_t) ch] =
             audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
-    if (currentPage == 0)
+    if (currentPage == 0 || currentPage == 1)
     {
         // paint() uses a 1280x900 design-space transform, but repaint()
         // expects coordinates in the actual resized component space.
         const float sx = static_cast<float> (getWidth()) / 1280.0f;
         const float sy = static_cast<float> (getHeight()) / 900.0f;
-        repaint (juce::roundToInt (20.0f * sx), juce::roundToInt (790.0f * sy),
-                 juce::roundToInt (190.0f * sx), juce::roundToInt (75.0f * sy));
-        repaint (juce::roundToInt (440.0f * sx), juce::roundToInt (818.0f * sy),
-                 juce::roundToInt (372.0f * sx), juce::roundToInt (58.0f * sy));
+        if (currentPage == 0)
+        {
+            repaint (juce::roundToInt (20.0f * sx), juce::roundToInt (790.0f * sy),
+                     juce::roundToInt (190.0f * sx), juce::roundToInt (75.0f * sy));
+            repaint (juce::roundToInt (440.0f * sx), juce::roundToInt (818.0f * sy),
+                     juce::roundToInt (372.0f * sx), juce::roundToInt (58.0f * sy));
+        }
+        else
+            repaint (juce::roundToInt (48.0f * sx), juce::roundToInt (260.0f * sy),
+                     juce::roundToInt (1184.0f * sx), juce::roundToInt (68.0f * sy));
     }
 }
 
