@@ -46,6 +46,7 @@ NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& st
     knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOn_PNG, BinaryData::KnobOn_PNGSize);
     knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
     dropDownImage = juce::ImageFileFormat::loadFrom (BinaryData::dropdown_PNG, BinaryData::dropdown_PNGSize);
+    pageButtonImage = juce::ImageFileFormat::loadFrom (BinaryData::Buttons_PNG, BinaryData::Buttons_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
         switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
@@ -59,6 +60,17 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
                                                  const juce::Colour&, bool highlighted, bool down)
 {
     auto r = button.getLocalBounds().toFloat().reduced (1.0f);
+    if (button.getProperties().contains ("pageArtworkButton") && pageButtonImage.isValid())
+    {
+        // Keep the page-navigation artwork behind the label and fit it to each button.
+        g.drawImage (pageButtonImage, r, juce::RectanglePlacement::stretchToFit);
+        if (button.getToggleState())
+        {
+            g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.12f));
+            g.fillRect (r);
+        }
+        return;
+    }
     const bool active = button.getToggleState();
     const auto lamp = active ? juce::Colour::fromRGB (207, 151, 255)
                              : juce::Colour::fromRGB (76, 77, 94);
@@ -100,6 +112,24 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
     g.drawLine (r.getX() + 6.0f, r.getBottom() - 2.0f,
                 r.getRight() - 6.0f, r.getBottom() - 2.0f, 0.7f);
 }
+void NocturneLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,
+                                               bool highlighted, bool down)
+{
+    if (button.getProperties().contains ("pageArtworkButton"))
+    {
+        const bool active = button.getToggleState();
+        g.setColour (active ? juce::Colour::fromRGB (245, 226, 255)
+                            : juce::Colour::fromRGB (191, 183, 204));
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 11.0f,
+                                                   (active || highlighted || down) ? juce::Font::bold
+                                                                                   : juce::Font::plain)));
+        g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (8, 2),
+                          juce::Justification::centred, 1);
+        return;
+    }
+    juce::LookAndFeel_V4::drawButtonText (g, button, highlighted, down);
+}
+
 void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                                              bool highlighted, bool down)
 {
@@ -312,6 +342,9 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     savePresetButton.onClick = [this] { saveUserPreset(); };
     addAndMakeVisible (presetSelector);
     addAndMakeVisible (savePresetButton);
+    effectsPageButton.getProperties().set ("pageArtworkButton", true);
+    voicePageButton.getProperties().set ("pageArtworkButton", true);
+    tonePageButton.getProperties().set ("pageArtworkButton", true);
     effectsPageButton.setClickingTogglesState (false);
     voicePageButton.setClickingTogglesState (false);
     effectsPageButton.onClick = [this] { setPage (0); };
@@ -930,9 +963,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (voiceBypassButton, 1008, 174, 148, 30);
     place (freezeButton, 1050, 214, 112, 29);
     place (cassetteButton, 1050, 195, 112, 27);
-    place (effectsPageButton, 676, 88, 132, 27);
-    place (voicePageButton, 818, 88, 164, 27);
-    place (tonePageButton, 992, 88, 176, 27);
+    // Uniform dimensions preserve the supplied button artwork across all page tabs.
+    place (effectsPageButton, 676, 86, 150, 31);
+    place (voicePageButton, 838, 86, 150, 31);
+    place (tonePageButton, 1000, 86, 150, 31);
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);

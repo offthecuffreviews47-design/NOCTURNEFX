@@ -13,6 +13,7 @@ public:
                            float, float, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool, bool) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
     void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
     void drawPopupMenuBackground (juce::Graphics&, int, int) override;
@@ -21,7 +22,7 @@ public:
                             const juce::Drawable*, const juce::Colour*) override;
 private:
     juce::AudioProcessorValueTreeState& parameterState;
-    juce::Image knobOnImage, knobOffImage, dropDownImage;
+    juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage;
     std::unique_ptr<juce::Drawable> switchArtwork;
 };
 
