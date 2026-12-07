@@ -596,109 +596,139 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                     60, 211, 650, 16, juce::Justification::left);
         g.setColour (violet.withAlpha (0.22f));
         g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
-        juce::Rectangle<float> display (48.0f, 258.0f, w - 96.0f, 148.0f);
-        juce::ColourGradient displayShade (juce::Colour::fromRGB (22, 9, 39), display.getX(), display.getY(),
-                                           juce::Colour::fromRGB (3, 7, 17), display.getRight(), display.getBottom(), false);
-        g.setGradientFill (displayShade);
-        g.fillRoundedRectangle (display, 7.0f);
-        g.setColour (lavender.withAlpha (0.95f));
-        g.drawRoundedRectangle (display, 7.0f, 1.5f);
-        g.setColour (violet.withAlpha (0.14f));
-        g.fillRoundedRectangle (display.expanded (3.0f), 9.0f);
-        const float waveLeft = display.getX() + 16.0f;
-        const float waveWidth = display.getWidth() - 32.0f;
+        // Framed, hardware-style oscilloscope inspired by the supplied reference.
+        const juce::Rectangle<float> housing (38.0f, 250.0f, w - 76.0f, 244.0f);
+        juce::ColourGradient frameMetal (juce::Colour::fromRGB (125, 126, 139), housing.getX(), housing.getY(),
+                                         juce::Colour::fromRGB (24, 26, 36), housing.getRight(), housing.getBottom(), false);
+        g.setColour (juce::Colours::black.withAlpha (0.95f));
+        g.fillRoundedRectangle (housing.translated (0.0f, 5.0f), 12.0f);
+        g.setGradientFill (frameMetal);
+        g.fillRoundedRectangle (housing, 12.0f);
+        g.setColour (juce::Colour::fromRGB (7, 9, 16));
+        g.drawRoundedRectangle (housing, 12.0f, 3.0f);
+        g.setColour (juce::Colour::fromRGB (190, 184, 205).withAlpha (0.28f));
+        g.drawRoundedRectangle (housing.reduced (4.0f), 9.0f, 1.0f);
+        auto bezel = housing.reduced (18.0f, 15.0f);
+        juce::ColourGradient bezelMetal (juce::Colour::fromRGB (7, 8, 15), bezel.getX(), bezel.getY(),
+                                         juce::Colour::fromRGB (36, 36, 49), bezel.getRight(), bezel.getBottom(), false);
+        g.setGradientFill (bezelMetal);
+        g.fillRoundedRectangle (bezel, 9.0f);
+        g.setColour (juce::Colour::fromRGB (3, 4, 10));
+        g.drawRoundedRectangle (bezel, 9.0f, 2.0f);
+
+        const juce::Rectangle<float> display (bezel.getX() + 12.0f, bezel.getY() + 10.0f,
+                                               bezel.getWidth() - 24.0f, bezel.getHeight() - 20.0f);
+        juce::ColourGradient screen (juce::Colour::fromRGB (17, 8, 30), display.getX(), display.getY(),
+                                     juce::Colour::fromRGB (3, 5, 13), display.getRight(), display.getBottom(), false);
+        g.setGradientFill (screen);
+        g.fillRoundedRectangle (display, 5.0f);
+        g.setColour (violet.withAlpha (0.8f));
+        g.drawRoundedRectangle (display, 5.0f, 1.2f);
+
+        const float waveLeft = display.getX() + 8.0f;
+        const float waveWidth = display.getWidth() - 16.0f;
         const float waveCentre = display.getCentreY() + 2.0f;
-        const float waveHeight = 48.0f;
-        const float displayTop = display.getY() + 12.0f;
-        const float displayBottom = display.getBottom() - 10.0f;
-        juce::Path displayClip;
-        displayClip.addRoundedRectangle (display.reduced (2.0f), 5.0f);
+        const float waveHeight = display.getHeight() * 0.34f;
+        const float top = display.getY() + 8.0f;
+        const float bottom = display.getBottom() - 8.0f;
+        juce::Path clip;
+        clip.addRoundedRectangle (display.reduced (1.0f), 4.0f);
         g.saveState();
-        g.reduceClipRegion (displayClip);
+        g.reduceClipRegion (clip);
 
-        g.setColour (violet.withAlpha (0.13f));
-        for (int grid = 0; grid <= 24; ++grid)
+        // Fine oscilloscope graticule and central time/voltage axes.
+        for (int i = 0; i <= 12; ++i)
         {
-            const float gx = waveLeft + waveWidth * (float) grid / 24.0f;
-            g.drawVerticalLine (gx, displayTop, displayBottom);
+            const float x = waveLeft + waveWidth * (float) i / 12.0f;
+            g.setColour (lavender.withAlpha (i == 6 ? 0.28f : 0.10f));
+            g.drawVerticalLine (juce::roundToInt (x), top, bottom);
         }
-        for (int grid = 0; grid <= 6; ++grid)
+        for (int i = 0; i <= 6; ++i)
         {
-            const float gy = displayTop + (displayBottom - displayTop) * (float) grid / 6.0f;
-            g.setColour (lavender.withAlpha (grid == 3 ? 0.30f : 0.09f));
-            g.drawHorizontalLine (juce::roundToInt (gy), waveLeft, waveLeft + waveWidth);
+            const float y = top + (bottom - top) * (float) i / 6.0f;
+            g.setColour (lavender.withAlpha (i == 3 ? 0.32f : 0.10f));
+            g.drawHorizontalLine (juce::roundToInt (y), waveLeft, waveLeft + waveWidth);
+        }
+        g.setColour (lavender.withAlpha (0.25f));
+        for (int tick = 0; tick <= 60; ++tick)
+        {
+            const float x = waveLeft + waveWidth * (float) tick / 60.0f;
+            g.drawLine (x, waveCentre - (tick % 5 == 0 ? 5.0f : 2.0f),
+                        x, waveCentre + (tick % 5 == 0 ? 5.0f : 2.0f), 0.7f);
         }
 
-        float signalEnergy = 0.0f;
-        constexpr int barCount = 64;
-        const float slotWidth = waveWidth / (float) barCount;
-        for (int bar = 0; bar < barCount; ++bar)
+        // Three traces are all derived from the live input snapshot: raw, smoothed and detail.
+        juce::Path mainWave, smoothWave, detailWave;
+        float energy = 0.0f;
+        for (int i = 0; i < 64; ++i)
         {
-            const float sample = std::abs (displayedVoiceWaveform[(size_t) bar]);
-            const float neighbour = std::abs (displayedVoiceWaveform[(size_t) juce::jmin (bar + 1, 63)]);
-            const float magnitude = juce::jlimit (0.0f, 1.0f, sample * 0.72f + neighbour * 0.28f);
-            signalEnergy += magnitude;
-            const float barHeight = 3.0f + magnitude * 83.0f;
-            const float x = waveLeft + (float) bar * slotWidth;
-            const auto barColour = juce::Colour::fromRGB (149, 83 + (bar % 3) * 16, 238)
-                                       .withAlpha (0.30f + magnitude * 0.68f);
-            g.setColour (barColour.withAlpha (0.16f + magnitude * 0.20f));
-            g.fillRoundedRectangle (x + 1.0f, waveCentre - barHeight - 2.0f,
-                                    juce::jmax (1.0f, slotWidth - 2.0f), barHeight * 2.0f + 4.0f, 2.0f);
-            g.setColour (barColour);
-            g.fillRoundedRectangle (x + 1.0f, waveCentre - barHeight,
-                                    juce::jmax (1.0f, slotWidth - 2.0f), barHeight * 2.0f, 1.5f);
-        }
-        signalEnergy /= (float) barCount;
-
-        juce::Path upperWave, lowerWave, waveformFill;
-        waveformFill.startNewSubPath (waveLeft, waveCentre);
-        for (int i = 0; i < (int) displayedVoiceWaveform.size(); ++i)
-        {
-            const float sample = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
+            const float raw = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
+            const float prev = displayedVoiceWaveform[(size_t) juce::jmax (0, i - 1)];
+            const float next = displayedVoiceWaveform[(size_t) juce::jmin (63, i + 1)];
+            const float smooth = (prev + raw * 2.0f + next) * 0.25f;
+            const float detail = raw - smooth;
+            energy += std::abs (raw);
             const float x = waveLeft + waveWidth * (float) i / 63.0f;
-            const float y = waveCentre - sample * waveHeight;
-            const float lowerY = waveCentre + sample * waveHeight;
+            const float yMain = waveCentre - raw * waveHeight;
+            const float ySmooth = waveCentre - smooth * waveHeight * 0.78f;
+            const float yDetail = waveCentre - (smooth + detail * 2.2f) * waveHeight * 0.66f;
             if (i == 0)
             {
-                upperWave.startNewSubPath (x, y);
-                lowerWave.startNewSubPath (x, lowerY);
+                mainWave.startNewSubPath (x, yMain);
+                smoothWave.startNewSubPath (x, ySmooth);
+                detailWave.startNewSubPath (x, yDetail);
             }
             else
             {
-                upperWave.lineTo (x, y);
-                lowerWave.lineTo (x, lowerY);
+                mainWave.lineTo (x, yMain);
+                smoothWave.lineTo (x, ySmooth);
+                detailWave.lineTo (x, yDetail);
             }
-            waveformFill.lineTo (x, y);
         }
-        waveformFill.lineTo (waveLeft + waveWidth, waveCentre);
-        waveformFill.closeSubPath();
-        g.setColour (juce::Colour::fromRGB (149, 64, 255).withAlpha (0.25f + signalEnergy * 0.45f));
-        g.fillPath (waveformFill);
-        g.setColour (violet.withAlpha (0.45f));
-        g.strokePath (upperWave, juce::PathStrokeType (7.0f));
-        g.setColour (lavender.withAlpha (0.34f));
-        g.strokePath (lowerWave, juce::PathStrokeType (4.0f));
-        g.setColour (juce::Colour::fromRGB (238, 218, 255));
-        g.strokePath (upperWave, juce::PathStrokeType (2.2f));
+        energy /= 64.0f;
+        const float glowAlpha = 0.35f + juce::jmin (0.55f, energy * 1.8f);
+        g.setColour (juce::Colour::fromRGB (177, 67, 255).withAlpha (0.22f + energy * 0.45f));
+        g.strokePath (mainWave, juce::PathStrokeType (13.0f));
+        g.setColour (juce::Colour::fromRGB (194, 105, 255).withAlpha (0.30f));
+        g.strokePath (mainWave, juce::PathStrokeType (7.0f));
+        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (glowAlpha));
+        g.strokePath (mainWave, juce::PathStrokeType (2.7f));
+        g.setColour (juce::Colour::fromRGB (218, 133, 255).withAlpha (0.78f));
+        g.strokePath (smoothWave, juce::PathStrokeType (1.4f));
+        g.setColour (juce::Colour::fromRGB (180, 92, 255).withAlpha (0.72f));
+        g.strokePath (detailWave, juce::PathStrokeType (1.0f));
 
-        const float scanPhase = (float) (visualizerFrame % 120) / 120.0f;
-        const float scanX = waveLeft + scanPhase * waveWidth;
-        g.setColour (lavender.withAlpha (0.13f));
-        g.fillRect (scanX - 18.0f, displayTop, 36.0f, displayBottom - displayTop);
-        g.setColour (lavender.withAlpha (0.82f));
-        g.drawVerticalLine (juce::roundToInt (scanX), displayTop, displayBottom);
-        g.setColour (juce::Colour::fromRGB (236, 202, 255).withAlpha (0.55f + signalEnergy * 0.4f));
-        g.drawRoundedRectangle (display.reduced (1.0f), 6.0f, 1.0f);
+        // A narrow luminous sweep and tiny hardware indicator lamps.
+        const float scanX = waveLeft + (float) (visualizerFrame % 240) / 240.0f * waveWidth;
+        g.setColour (lavender.withAlpha (0.08f));
+        g.fillRect (scanX - 8.0f, top, 16.0f, bottom - top);
+        g.setColour (lavender.withAlpha (0.52f));
+        g.drawVerticalLine (juce::roundToInt (scanX), top, bottom);
         g.restoreState();
 
+        auto drawBolt = [&g] (float x, float y)
+        {
+            g.setColour (juce::Colour::fromRGB (8, 9, 14));
+            g.fillEllipse (x - 3.4f, y - 3.4f, 6.8f, 6.8f);
+            g.setColour (juce::Colour::fromRGB (175, 174, 190).withAlpha (0.75f));
+            g.drawEllipse (x - 2.3f, y - 2.3f, 4.6f, 4.6f, 0.8f);
+            g.drawLine (x - 1.2f, y + 1.0f, x + 1.2f, y - 1.0f, 0.7f);
+        };
+        drawBolt (housing.getX() + 11.0f, housing.getY() + 12.0f);
+        drawBolt (housing.getRight() - 11.0f, housing.getY() + 12.0f);
+        drawBolt (housing.getX() + 11.0f, housing.getBottom() - 12.0f);
+        drawBolt (housing.getRight() - 11.0f, housing.getBottom() - 12.0f);
+        g.setColour (lavender.withAlpha (0.22f));
+        g.fillEllipse (housing.getX() + 9.0f, housing.getCentreY() - 5.0f, 10.0f, 10.0f);
+        g.setColour (juce::Colour::fromRGB (205, 115, 255).withAlpha (0.95f));
+        g.fillEllipse (housing.getX() + 12.0f, housing.getCentreY() - 2.0f, 4.0f, 4.0f);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-        g.drawText ("LIVE INPUT  /  REAL-TIME OSCILLOSCOPE", 60, 266, 260, 12, juce::Justification::left);
-        g.drawText ("SYNTHESIS PARAMETERS", 48, 418, 300, 14, juce::Justification::left);
-        g.drawText ("PERFORMANCE / TEXTURE", 48, 650, 300, 14, juce::Justification::left);
+        g.drawText ("LIVE INPUT  /  OSCILLOSCOPE", 52, 264, 250, 12, juce::Justification::left);
+        g.drawText ("SYNTHESIS PARAMETERS", 48, 515, 300, 14, juce::Justification::left);
+        g.drawText ("PERFORMANCE / TEXTURE", 48, 690, 300, 14, juce::Justification::left);
         g.setColour (violet.withAlpha (0.24f));
-        g.drawLine (48.0f, 642.0f, w - 48.0f, 642.0f, 1.0f);
+        g.drawLine (48.0f, 682.0f, w - 48.0f, 682.0f, 1.0f);
         return;
     }
 
@@ -1067,12 +1097,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int row = i / 6;
         const int col = i % 6;
         const int centre = 48 + col * 197 + 98;
-        const int labelY = row == 0 ? 440 : 676;
-        const int sliderY = row == 0 ? 455 : 691;
+        const int labelY = row == 0 ? 515 : 690;
+        const int sliderY = row == 0 ? 530 : 705;
         labels[(size_t) index]->setVisible (currentPage == 1);
         sliders[(size_t) index]->setVisible (currentPage == 1);
         place (*labels[(size_t) index], centre - 72, labelY, 144, 18);
-        place (*sliders[(size_t) index], centre - 68, sliderY, 136, 170);
+        place (*sliders[(size_t) index], centre - 68, sliderY, 136, 150);
     }
     for (int i = 0; i < 15; ++i)
     {
@@ -1126,8 +1156,8 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
                      juce::roundToInt (372.0f * sx), juce::roundToInt (58.0f * sy));
         }
         else
-            repaint (juce::roundToInt (45.0f * sx), juce::roundToInt (255.0f * sy),
-                     juce::roundToInt (1190.0f * sx), juce::roundToInt (155.0f * sy));
+            repaint (juce::roundToInt (35.0f * sx), juce::roundToInt (245.0f * sy),
+                     juce::roundToInt (1210.0f * sx), juce::roundToInt (255.0f * sy));
     }
 }
 
