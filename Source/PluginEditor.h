@@ -37,7 +37,6 @@ private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
     juce::Image mainBackgroundImage;
-    juce::Image compressorMeterImage;
     std::unique_ptr<juce::Drawable> backgroundArtwork;
     std::unique_ptr<juce::Drawable> sigilArtwork;
     std::unique_ptr<juce::Drawable> wordmarkArtwork;
@@ -80,7 +79,6 @@ private:
     std::array<float, 2> displayedInputPeak { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputPeak { 0.0f, 0.0f };
     float displayedTransientActivity = 0.0f;
-    float displayedCompressorGainReductionDb = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
