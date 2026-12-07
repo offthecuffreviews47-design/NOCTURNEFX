@@ -1055,6 +1055,10 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputLevel[(size_t) ch] =
             audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
+    for (size_t i = 0; i < displayedVoiceWaveform.size(); ++i)
+        displayedVoiceWaveform[i] =
+            audioProcessor.voiceWaveform[i].load (std::memory_order_relaxed);
+
     if (currentPage == 0 || currentPage == 1)
     {
         // paint() uses a 1280x900 design-space transform, but repaint()
