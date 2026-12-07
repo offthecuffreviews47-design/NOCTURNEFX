@@ -112,6 +112,35 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
                 juce::Justification::centred);
 }
 
+void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
+                                          int buttonX, int buttonY, int buttonW, int buttonH,
+                                          juce::ComboBox& box)
+{
+    auto bounds = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height);
+    auto face = bounds.reduced (1.0f);
+    g.setColour (juce::Colour::fromRGB (3, 4, 9));
+    g.fillRoundedRectangle (bounds, 4.5f);
+    juce::ColourGradient gradient (isButtonDown ? juce::Colour::fromRGB (55, 35, 75)
+                                                : juce::Colour::fromRGB (39, 39, 51),
+                                   face.getX(), face.getY(),
+                                   juce::Colour::fromRGB (13, 15, 23),
+                                   face.getRight(), face.getBottom(), false);
+    g.setGradientFill (gradient);
+    g.fillRoundedRectangle (face, 3.5f);
+    g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (isButtonDown ? 0.82f : 0.48f));
+    g.drawRoundedRectangle (face, 3.5f, 1.0f);
+    g.setColour (juce::Colour::fromRGB (207, 160, 255).withAlpha (0.22f));
+    g.drawHorizontalLine (2.0f, face.getX() + 5.0f, face.getRight() - 5.0f);
+
+    juce::Path arrow;
+    const float cx = (float) buttonX + (float) buttonW * 0.5f;
+    const float cy = (float) buttonY + (float) buttonH * 0.5f;
+    arrow.addTriangle (cx - 4.0f, cy - 2.0f, cx + 4.0f, cy - 2.0f, cx, cy + 3.0f);
+    g.setColour (juce::Colour::fromRGB (207, 160, 255));
+    g.fillPath (arrow);
+    juce::ignoreUnused (box);
+}
+
 void NocturneLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     const juce::Rectangle<float> bounds (0.0f, 0.0f, (float) width, (float) height);
