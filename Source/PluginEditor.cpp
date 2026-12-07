@@ -151,6 +151,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 {
     setLookAndFeel (&nocturneLookAndFeel);
     startTimerHz (30);
+    mainBackgroundImage = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg,
+                                                                       BinaryData::Background_jpegSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -340,9 +342,15 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                                      juce::Colour::fromRGB (5, 7, 13), w, h, false);
     g.setGradientFill (atmosphere);
     g.fillAll();
+    if (mainBackgroundImage.isValid())
+        g.drawImageWithin (mainBackgroundImage, 0, 0, juce::roundToInt (w), juce::roundToInt (h),
+                           juce::RectanglePlacement::fillDestination);
+    // Darken the artwork slightly so labels and controls remain easy to read.
+    g.setColour (juce::Colours::black.withAlpha (0.34f));
+    g.fillRect (0.0f, 0.0f, w, h);
     if (backgroundArtwork != nullptr)
         backgroundArtwork->drawWithin (g, juce::Rectangle<float> (0, 0, w, h),
-                                       juce::RectanglePlacement::stretchToFit, 0.92f);
+                                       juce::RectanglePlacement::stretchToFit, 0.20f);
 
     const auto steelDark = juce::Colour::fromRGB (10, 13, 21);
     const auto steelMid = juce::Colour::fromRGB (31, 34, 47);
@@ -398,10 +406,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     if (currentPage == 1)
     {
         juce::Rectangle<float> voicePage (22.0f, 150.0f, w - 44.0f, 724.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.94f));
+        g.setColour (juce::Colours::black.withAlpha (0.66f));
         g.fillRoundedRectangle (voicePage.translated (0.0f, 6.0f), 10.0f);
-        juce::ColourGradient voiceMetal (juce::Colour::fromRGB (58, 43, 76), 22.0f, 150.0f,
-                                         juce::Colour::fromRGB (8, 13, 23), w - 22.0f, 874.0f, false);
+        juce::ColourGradient voiceMetal (juce::Colour::fromRGB (58, 43, 76).withAlpha (0.76f), 22.0f, 150.0f,
+                                         juce::Colour::fromRGB (8, 13, 23).withAlpha (0.76f), w - 22.0f, 874.0f, false);
         g.setGradientFill (voiceMetal);
         g.fillRoundedRectangle (voicePage, 10.0f);
         g.setColour (juce::Colour::fromRGB (3, 5, 10));
@@ -454,10 +462,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     if (currentPage == 2)
     {
         const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.94f));
+        g.setColour (juce::Colours::black.withAlpha (0.66f));
         g.fillRoundedRectangle (page.translated (0.0f, 6.0f), 10.0f);
-        juce::ColourGradient metal (juce::Colour::fromRGB (55, 39, 75), 22.0f, 150.0f,
-                                    juce::Colour::fromRGB (8, 13, 23), w - 22.0f, 874.0f, false);
+        juce::ColourGradient metal (juce::Colour::fromRGB (55, 39, 75).withAlpha (0.76f), 22.0f, 150.0f,
+                                    juce::Colour::fromRGB (8, 13, 23).withAlpha (0.76f), w - 22.0f, 874.0f, false);
         g.setGradientFill (metal);
         g.fillRoundedRectangle (page, 10.0f);
         g.setColour (juce::Colour::fromRGB (3, 5, 10));
@@ -493,8 +501,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             juce::Rectangle<float> card (x, 270.0f, 352.0f, 520.0f);
             g.setColour (juce::Colours::black.withAlpha (0.72f));
             g.fillRoundedRectangle (card.translated (0.0f, 5.0f), 8.0f);
-            juce::ColourGradient cardMetal (juce::Colour::fromRGB (43, 39, 58), x, 270.0f,
-                                            juce::Colour::fromRGB (12, 16, 27), x + 352.0f, 790.0f, false);
+            juce::ColourGradient cardMetal (juce::Colour::fromRGB (43, 39, 58).withAlpha (0.82f), x, 270.0f,
+                                            juce::Colour::fromRGB (12, 16, 27).withAlpha (0.82f), x + 352.0f, 790.0f, false);
             g.setGradientFill (cardMetal);
             g.fillRoundedRectangle (card, 8.0f);
             g.setColour (colours[(size_t) i].withAlpha (0.38f));
@@ -545,10 +553,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
 
-        g.setColour (juce::Colours::black.withAlpha (0.92f));
+        g.setColour (juce::Colours::black.withAlpha (0.62f));
         g.fillRoundedRectangle (bay.translated (0.0f, 6.0f), 8.0f);
-        juce::ColourGradient body (juce::Colour::fromRGB (49, 46, 62), x, y,
-                                   juce::Colour::fromRGB (12, 16, 26), x + pw, y + ph, false);
+        juce::ColourGradient body (juce::Colour::fromRGB (49, 46, 62).withAlpha (0.78f), x, y,
+                                   juce::Colour::fromRGB (12, 16, 26).withAlpha (0.78f), x + pw, y + ph, false);
         g.setGradientFill (body);
         g.fillRoundedRectangle (bay, 8.0f);
         g.setColour (juce::Colour::fromRGB (3, 5, 10));
