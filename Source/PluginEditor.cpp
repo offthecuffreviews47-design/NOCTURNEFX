@@ -538,11 +538,11 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         }
         // Live transient activity display in the Pick Attack card.
         {
-            const float meterX = 906.0f, meterY = 548.0f, meterW = 300.0f;
+            const float meterX = 906.0f, meterY = 738.0f, meterW = 300.0f;
             const float level = juce::jlimit (0.0f, 1.0f, displayedTransientActivity * 5.0f);
             g.setColour (muted);
             g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::bold)));
-            g.drawText ("TRANSIENT ACTIVITY", 906, 524, 180, 16, juce::Justification::left);
+            g.drawText ("TRANSIENT ACTIVITY", 906, 714, 180, 16, juce::Justification::left);
             g.setColour (juce::Colour::fromRGB (24, 22, 36));
             g.fillRoundedRectangle (meterX, meterY, meterW, 12.0f, 4.0f);
             g.setColour (juce::Colour::fromRGB (194, 129, 255).withAlpha (0.28f));
@@ -551,7 +551,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             g.fillRoundedRectangle (meterX, meterY, meterW * level, 12.0f, 4.0f);
             g.setColour (muted.withAlpha (0.85f));
             g.setFont (juce::Font (juce::FontOptions ("Arial", 7.5f)));
-            g.drawText ("PICK TRANSIENTS DETECTED IN THE INPUT SIGNAL", 906, 568, 300, 14, juce::Justification::left);
+            g.drawText ("PICK TRANSIENTS DETECTED IN THE INPUT SIGNAL", 906, 758, 300, 14, juce::Justification::left);
         }
         g.setColour (muted.withAlpha (0.62f));
         g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
@@ -606,7 +606,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 64 : (int) pw - 48, 23,
+        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 130 : (int) pw - 48, 23,
                     juce::Justification::left);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
@@ -751,7 +751,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         const int x = bayX[(size_t) module]; const int width = bayW[(size_t) module];
         place (*bypassButtons[(size_t) module], x + width - 99, panelTop + 17, 86, 27);
     }
-    place (*bypassButtons[7], bayX[0] + 42, panelTop + 17, 96, 27);
+    place (*bypassButtons[7], bayX[0] + 42, panelTop + 70, 96, 27);
     // Main-page Overdrive controls sit high in the first bay.
     place (*labels[37], bayX[0] + 5, panelTop + 205, 82, 18);
     place (*sliders[37], bayX[0] + 2, panelTop + 223, 86, 150);
@@ -763,9 +763,6 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*labels[34], bayX[4] + 18, panelTop + 470, 66, 18); place (*sliders[34], bayX[4] + 12, panelTop + 488, 70, 142);
     place (*labels[35], bayX[4] + 92, panelTop + 470, 66, 18); place (*sliders[35], bayX[4] + 86, panelTop + 488, 70, 142);
     place (*labels[36], bayX[4] + 166, panelTop + 470, 66, 18); place (*sliders[36], bayX[4] + 160, panelTop + 488, 70, 142);
-
-    place (*labels[37], bayX[2] + 58, panelTop + 470, 66, 18); place (*sliders[37], bayX[2] + 52, panelTop + 488, 70, 142);
-    place (*labels[38], bayX[2] + 142, panelTop + 470, 66, 18); place (*sliders[38], bayX[2] + 136, panelTop + 488, 70, 142);
 
     // Flanger controls belong to the Effects page only; keep them off Voice and Tone.
     for (int i = 27; i <= 30; ++i)
