@@ -8,13 +8,14 @@
 class NocturneLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    NocturneLookAndFeel();
+    explicit NocturneLookAndFeel (juce::AudioProcessorValueTreeState&);
     void drawRotarySlider (juce::Graphics&, int, int, int, int, float,
                            float, float, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
 private:
-    std::unique_ptr<juce::Drawable> knobArtwork;
+    juce::AudioProcessorValueTreeState& parameterState;
+    juce::Image knobOnImage, knobOffImage;
     std::unique_ptr<juce::Drawable> switchArtwork;
 };
 
