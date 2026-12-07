@@ -325,6 +325,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     // A single Amount macro moves threshold and ratio together; fixed timing keeps it simple.
     // This sits before modulation effects, while Pick Attack is enhanced later in the chain.
+    float blockGainReductionDb = 0.0f;
     if (compressorBypass->load() < 0.5f)
     {
         const float amount = compressorAmount->load();
@@ -335,7 +336,9 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         juce::dsp::AudioBlock<float> compressorBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> compressorContext (compressorBlock);
         compressor.process (compressorContext);
+        blockGainReductionDb = juce::jmax (0.0f, compressor.getGainReductionDb());
     }
+    compressorGainReductionDb.store (blockGainReductionDb, std::memory_order_relaxed);
 
     // Measure playing intensity before modulation so the dynamic cross-link responds in this block.
     double preModLevel = 0.0;
@@ -491,23 +494,28 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float duckReleaseCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * releaseMs * 0.001f));
     const float duckAttackCoeff = std::exp (-1.0f / (static_cast<float> (currentSampleRate) * 0.004f));
 
-    // Parallel transient path preserves pick attack above the modulated wet signal.
-    if (transientMix > 0.0001f)
+    // Detect transients continuously for the activity display, and add them to
+    // the signal only when the Pick Attack amount is raised.
+    float blockTransientPeak = 0.0f;
+    for (int ch = 0; ch < numChannels; ++ch)
     {
-        for (int ch = 0; ch < numChannels; ++ch)
+        auto* dst = buffer.getWritePointer (ch);
+        const auto* src = inputBuffer.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
         {
-            auto* dst = buffer.getWritePointer (ch);
-            const auto* src = inputBuffer.getReadPointer (ch);
-            for (int i = 0; i < numSamples; ++i)
-            {
-                const float magnitude = std::abs (src[i]);
-                const float fast = magnitude > transientEnvelope[static_cast<size_t> (ch)] ? 0.35f : 0.995f;
-                transientEnvelope[static_cast<size_t> (ch)] = fast * transientEnvelope[static_cast<size_t> (ch)] + (1.0f - fast) * magnitude;
-                const float attack = juce::jmax (0.0f, magnitude - transientEnvelope[static_cast<size_t> (ch)] * 0.72f);
+            const float magnitude = std::abs (src[i]);
+            const float fast = magnitude > transientEnvelope[static_cast<size_t> (ch)] ? 0.35f : 0.995f;
+            transientEnvelope[static_cast<size_t> (ch)] = fast * transientEnvelope[static_cast<size_t> (ch)] + (1.0f - fast) * magnitude;
+            const float attack = juce::jmax (0.0f, magnitude - transientEnvelope[static_cast<size_t> (ch)] * 0.72f);
+            blockTransientPeak = juce::jmax (blockTransientPeak, attack);
+            if (transientMix > 0.0001f)
                 dst[i] += attack * transientMix * 0.75f;
-            }
         }
     }
+    float previousTransientPeak = transientActivityPeak.load (std::memory_order_relaxed);
+    while (blockTransientPeak > previousTransientPeak
+           && ! transientActivityPeak.compare_exchange_weak (previousTransientPeak, blockTransientPeak,
+                                                               std::memory_order_relaxed)) {}
 
     const int bassEnabled = juce::roundToInt (bassMode->load());
     if (bassEnabled > 0)
