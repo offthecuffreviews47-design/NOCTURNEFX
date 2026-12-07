@@ -265,24 +265,26 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
-    // Capture true input peaks before any processing. Only atomics cross to the UI thread.
+    // Publish the highest input peak since the UI last sampled the meter.
+    // The UI owns the release, so the display still falls when the host stops sending blocks.
+    std::array<float, 2> inputBlockPeaks { 0.0f, 0.0f };
+    for (int ch = 0; ch < juce::jmin (2, getTotalNumInputChannels()); ++ch)
+    {
+        const auto* input = buffer.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            inputBlockPeaks[static_cast<size_t> (ch)] =
+                juce::jmax (inputBlockPeaks[static_cast<size_t> (ch)], std::abs (input[i]));
+    }
+    if (getTotalNumInputChannels() == 1)
+        inputBlockPeaks[1] = inputBlockPeaks[0];
+
     for (int ch = 0; ch < 2; ++ch)
     {
-        float peak = 0.0f;
-        if (ch < getTotalNumInputChannels())
-        {
-            const auto* input = buffer.getReadPointer (ch);
-            for (int i = 0; i < numSamples; ++i)
-                peak = juce::jmax (peak, std::abs (input[i]));
-        }
-        if (getTotalNumInputChannels() == 1 && ch == 1)
-            peak = inputMeterEnvelope[0];
-        auto& envelope = inputMeterEnvelope[static_cast<size_t> (ch)];
-        if (peak >= envelope)
-            envelope = peak;
-        else
-            envelope *= std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 0.28f));
-        inputPeak[static_cast<size_t> (ch)].store (envelope, std::memory_order_relaxed);
+        auto& publishedPeak = inputPeak[static_cast<size_t> (ch)];
+        float previous = publishedPeak.load (std::memory_order_relaxed);
+        const float peak = inputBlockPeaks[static_cast<size_t> (ch)];
+        while (peak > previous
+               && ! publishedPeak.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
     }
 
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
@@ -802,25 +804,25 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
     buffer.applyGain (outputGain);
 
-    // Publish post-effect output peaks for the real-time stereo output meter.
+    // Publish the highest post-effect output peak since the UI last sampled it.
+    std::array<float, 2> outputBlockPeaks { 0.0f, 0.0f };
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        const auto* outputData = buffer.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            outputBlockPeaks[static_cast<size_t> (ch)] =
+                juce::jmax (outputBlockPeaks[static_cast<size_t> (ch)], std::abs (outputData[i]));
+    }
+    if (getTotalNumOutputChannels() == 1)
+        outputBlockPeaks[1] = outputBlockPeaks[0];
+
     for (int ch = 0; ch < 2; ++ch)
     {
-        float peak = 0.0f;
-        if (ch < numChannels)
-        {
-            const auto* outputData = buffer.getReadPointer (ch);
-            for (int i = 0; i < numSamples; ++i)
-                peak = juce::jmax (peak, std::abs (outputData[i]));
-        }
-        // A mono track feeds one signal; show that same signal on both visual meter rows.
-        if (getTotalNumInputChannels() == 1 && ch == 1)
-            peak = outputMeterEnvelope[0];
-        auto& envelope = outputMeterEnvelope[static_cast<size_t> (ch)];
-        if (peak >= envelope)
-            envelope = peak;
-        else
-            envelope *= std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 0.28f));
-        outputPeak[static_cast<size_t> (ch)].store (envelope, std::memory_order_relaxed);
+        auto& publishedPeak = outputPeak[static_cast<size_t> (ch)];
+        float previous = publishedPeak.load (std::memory_order_relaxed);
+        const float peak = outputBlockPeaks[static_cast<size_t> (ch)];
+        while (peak > previous
+               && ! publishedPeak.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
     }
 }
 
