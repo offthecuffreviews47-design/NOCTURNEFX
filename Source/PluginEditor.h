@@ -18,7 +18,7 @@ private:
     std::unique_ptr<juce::Drawable> switchArtwork;
 };
 
-class NOCTURNEFXAudioProcessorEditor final : public juce::AudioProcessorEditor
+class NOCTURNEFXAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor&);
@@ -26,6 +26,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void timerCallback() override;
     void loadFactoryPreset (int index);
     void refreshPresetList();
     void saveUserPreset();
@@ -72,6 +73,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cassetteAttachment;
     juce::File presetFolder;
     bool changingPresetList = false;
+    std::array<float, 2> displayedInputPeak { 0.0f, 0.0f };
+    std::array<float, 2> displayedOutputPeak { 0.0f, 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
