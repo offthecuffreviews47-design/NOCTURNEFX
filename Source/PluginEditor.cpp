@@ -264,6 +264,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         {
             auto& b = *bypassButtons[static_cast<size_t> (i)];
             b.setButtonText (b.getToggleState() ? "BYPASS" : "ACTIVE");
+            refreshKnobArtworkForBypass (juce::String (bypassIDs[static_cast<size_t> (i)]));
         };
         button.setButtonText (button.getToggleState() ? "BYPASS" : "ACTIVE");
     }
@@ -278,6 +279,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     compressorButton.onClick = [this]
     {
         compressorButton.setButtonText (compressorButton.getToggleState() ? "COMP OFF" : "COMP ON");
+        refreshKnobArtworkForBypass ("compressorBypass");
     };
     compressorButton.setButtonText (compressorButton.getToggleState() ? "COMP OFF" : "COMP ON");
 
@@ -338,7 +340,11 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     voiceBypassButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
     addAndMakeVisible (voiceBypassButton);
     voiceBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "voiceBypass", voiceBypassButton);
-    voiceBypassButton.onClick = [this] { voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON"); };
+    voiceBypassButton.onClick = [this]
+    {
+        voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
+        refreshKnobArtworkForBypass ("voiceBypass");
+    };
     voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
 
     // Smaller initial footprint, with proportional resizing for desktop and laptop displays.
@@ -832,6 +838,16 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 1090, 53, 166, 61);
     place (presetSelector, 690, 52, 180, 31);
     place (savePresetButton, 884, 52, 122, 31);
+}
+
+void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
+{
+    // The custom knob renderer reads the bypass parameter when it paints.
+    // Repaint every slider tied to this bypass immediately after the button click.
+    for (auto& slider : sliders)
+        if (slider != nullptr
+            && slider->getProperties()["bypassParameterID"].toString() == bypassID)
+            slider->repaint();
 }
 
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
