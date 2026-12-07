@@ -130,10 +130,11 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     if (knobImage.isValid())
     {
         const float scale = size / static_cast<float> (juce::jmax (knobImage.getWidth(), knobImage.getHeight()));
-        const auto transform = juce::AffineTransform::scale (scale)
-                                   .rotated (angle, cx, cy)
-                                   .translated (cx - knobImage.getWidth() * scale * 0.5f,
-                                                cy - knobImage.getHeight() * scale * 0.5f);
+        const auto transform = juce::AffineTransform::translation (-knobImage.getWidth() * 0.5f,
+                                                                     -knobImage.getHeight() * 0.5f)
+                                   .scaled (scale)
+                                   .rotated (angle)
+                                   .translated (cx, cy);
         g.drawImageTransformed (knobImage, transform, false);
     }
 
@@ -220,7 +221,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass",
             "spaceBypass", "spaceBypass", "spaceBypass", "",
             "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass",
-            "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass",
+            "voiceBypass", "voiceBypass", "voiceBypass", "", "voiceBypass", "voiceBypass", "voiceBypass",
             "flangerBypass", "flangerBypass", "flangerBypass", "flangerBypass", "compressorBypass",
             "tremoloBypass", "tremoloBypass", "eqBypass", "eqBypass", "eqBypass", "overdriveBypass", "overdriveBypass"
         };
