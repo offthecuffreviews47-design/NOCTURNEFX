@@ -812,7 +812,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             for (int i = 0; i < numSamples; ++i)
                 peak = juce::jmax (peak, std::abs (outputData[i]));
         }
-        if (getTotalNumOutputChannels() == 1 && ch == 1)
+        // A mono track feeds one signal; show that same signal on both visual meter rows.
+        if (getTotalNumInputChannels() == 1 && ch == 1)
             peak = outputMeterEnvelope[0];
         auto& envelope = outputMeterEnvelope[static_cast<size_t> (ch)];
         if (peak >= envelope)
