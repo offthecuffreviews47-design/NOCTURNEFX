@@ -717,6 +717,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*labels[37], bayX[2] + 58, panelTop + 470, 66, 18); place (*sliders[37], bayX[2] + 52, panelTop + 488, 70, 142);
     place (*labels[38], bayX[2] + 142, panelTop + 470, 66, 18); place (*sliders[38], bayX[2] + 136, panelTop + 488, 70, 142);
 
+    // Flanger controls belong to the Effects page only; keep them off Voice and Tone.
+    for (int i = 27; i <= 30; ++i)
+    {
+        labels[(size_t) i]->setVisible (currentPage == 0);
+        sliders[(size_t) i]->setVisible (currentPage == 0);
+    }
+
     // Pick Attack and the simple compressor share the compact input/preamp bay.
     labels[23]->setVisible (currentPage == 0);
     sliders[23]->setVisible (currentPage == 0);
