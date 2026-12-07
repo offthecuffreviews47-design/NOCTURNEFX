@@ -36,6 +36,10 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
 
+    // Peak levels published atomically from the audio thread for the editor meters.
+    std::array<std::atomic<float>, 2> inputPeak { 0.0f, 0.0f };
+    std::array<std::atomic<float>, 2> outputPeak { 0.0f, 0.0f };
+
 private:
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Compressor<float> compressor;
