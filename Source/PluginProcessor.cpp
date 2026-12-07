@@ -46,6 +46,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     reverbMix = parameters.getRawParameterValue ("reverbMix");
     output = parameters.getRawParameterValue ("output");
     preampBypass = parameters.getRawParameterValue ("preampBypass");
+    voiceBypass = parameters.getRawParameterValue ("voiceBypass");
     chorusBypass = parameters.getRawParameterValue ("chorusBypass");
     delayBypass = parameters.getRawParameterValue ("delayBypass");
     spaceBypass = parameters.getRawParameterValue ("spaceBypass");
@@ -164,6 +165,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("overdriveGain", "Overdrive Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.25f));
     p.push_back (std::make_unique<Float> ("overdriveTone", "Overdrive Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("overdriveBypass", "Overdrive Bypass", true));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("voiceBypass", "Modular Voice Bypass", true));
     return { p.begin(), p.end() };
 }
 
@@ -263,10 +265,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
-    const float driveAmount = 1.0f + (*drive * 11.0f);
-    const float toneAmount = 0.15f + (*tone * 0.85f);
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
-    const int preampMode = juce::roundToInt (preampVoice->load() * 2.0f);
     const float transientMix = transientAmount->load();
     const float modLink = modulationLink->load();
     const float modAmount = modulationAmount->load();
@@ -279,46 +278,25 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const bool modToFilter = modTarget == 3 || modTarget == 4;
     float blockDrive = 0.0f;
 
-    // Preamp: gentle asymmetric saturation with a simple tone-dependent brightness control.
-    if (preampBypass->load() < 0.5f)
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        auto* data = buffer.getWritePointer (ch);
-        float lowState = 0.0f;
-        const float lowCoefficient = 0.015f + (toneAmount * 0.35f);
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float x = data[i] * driveAmount;
-            const float modeDrive = preampMode == 0 ? 1.0f : (preampMode == 1 ? 1.55f : 2.0f);
-            const float saturated = std::tanh (x * modeDrive) * (1.0f + 0.12f * std::tanh (x * 0.5f));
-            lowState += lowCoefficient * (saturated - lowState);
-            float shaped = lowState * 0.72f + saturated * 0.28f;
-            if (preampMode == 2)
-            {
-                preampLowState[static_cast<size_t> (ch)] += 0.11f * (shaped - preampLowState[static_cast<size_t> (ch)]);
-                shaped = preampLowState[static_cast<size_t> (ch)] * 0.82f + shaped * 0.18f;
-                noiseSeed = noiseSeed * 1664525u + 1013904223u;
-                const float hiss = (static_cast<float> ((noiseSeed >> 8) & 0xffffu) / 32767.5f - 1.0f) * 0.00045f;
-                shaped += hiss;
-            }
-            data[i] = shaped;
-        }
-    }
-
-    // Dedicated overdrive: soft clipping with an adjustable post-drive tone.
+    // Legacy Preamp saturation and its injected hiss have been removed from the signal path.
+    // Amp-style overdrive: stronger soft clipping as Drive rises, with a restrained speaker-like top end.
+    // This stage adds no noise; its tone filter smooths high-frequency clipping fizz.
     if (overdriveBypass->load() < 0.5f)
     {
-        const float gain = 1.0f + overdriveGain->load() * 14.0f;
-        const float toneHz = 900.0f + overdriveTone->load() * 8500.0f;
+        const float amount = overdriveGain->load();
+        const float gain = 1.0f + amount * 22.0f;
+        const float normaliser = std::tanh (1.0f + amount * 1.8f);
+        const float toneHz = 1900.0f + overdriveTone->load() * 4300.0f;
         const float coeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * toneHz / static_cast<float> (currentSampleRate));
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            const auto c = static_cast<size_t> (ch); auto* data = buffer.getWritePointer (ch);
+            const auto c = static_cast<size_t> (ch);
+            auto* data = buffer.getWritePointer (ch);
             for (int i = 0; i < numSamples; ++i)
             {
-                const float driven = std::tanh (data[i] * gain) / std::tanh (gain);
+                const float driven = std::tanh (data[i] * gain) / juce::jmax (0.001f, normaliser);
                 overdriveToneState[c] += coeff * (driven - overdriveToneState[c]);
-                data[i] = overdriveToneState[c] * 0.72f + driven * 0.28f;
+                data[i] = overdriveToneState[c] * 0.94f;
             }
         }
     }
@@ -435,7 +413,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     // Modular Voice: a lightweight oscillator layer shaped by the guitar's amplitude envelope.
     const float voiceMix = synthMix->load();
-    if (voiceMix > 0.0001f)
+    if (voiceBypass->load() < 0.5f && voiceMix > 0.0001f)
     {
         const float attack = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.008));
         const float release = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.180));
