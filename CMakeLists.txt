@@ -42,6 +42,8 @@ juce_add_binary_data(NOCTURNEFXArtwork
         Assets/NocturneSwitch.svg
         Assets/NocturnePanelTexture.svg
         Assets/NocturneVoiceTexture.svg
+        Assets/Knob-On.PNG
+        Assets/Knob-Off.PNG
 )
 
 target_sources(NOCTURNEFX PRIVATE
