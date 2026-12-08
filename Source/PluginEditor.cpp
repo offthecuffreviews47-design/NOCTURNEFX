@@ -1675,7 +1675,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (currentPage == 0);
-    place (presetSelector, 410, 116, 380, 42);
+    place (presetSelector, 450, 116, 380, 42);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
