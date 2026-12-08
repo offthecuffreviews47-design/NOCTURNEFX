@@ -1,0 +1,64 @@
+name: Build Windows VST3 and Standalone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure x64 Release build
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_CONFIGURATION_TYPES=Release
+
+      - name: Build VST3 and standalone
+        run: cmake --build build --config Release --parallel
+
+      - name: Test NAM capture loading
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package Windows plugin artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $artifactRoot = Join-Path $PWD "artifacts"
+          New-Item -ItemType Directory -Force -Path $artifactRoot | Out-Null
+
+          $vst3Bundles = Get-ChildItem -Path "build" -Directory -Filter "*.vst3" -Recurse
+          if (-not $vst3Bundles) {
+            throw "No VST3 bundle was produced by the build."
+          }
+
+          foreach ($bundle in $vst3Bundles) {
+            $destination = Join-Path $artifactRoot $bundle.Name
+            Copy-Item -Path $bundle.FullName -Destination $destination -Recurse -Force
+          }
+
+          $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "*.exe" -Recurse |
+            Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" -and $_.Name -notmatch "SmokeTest" }
+          if (-not $standaloneExecutables) {
+            throw "No standalone application executable was produced by the build."
+          }
+
+          $standaloneDir = Join-Path $artifactRoot "Standalone"
+          New-Item -ItemType Directory -Force -Path $standaloneDir | Out-Null
+          foreach ($executable in $standaloneExecutables) {
+            Copy-Item -Path $executable.FullName -Destination (Join-Path $standaloneDir $executable.Name) -Force
+          }
+
+          Write-Host "Packaged artifacts:"
+          Get-ChildItem -Path $artifactRoot -Recurse | Select-Object FullName
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOCTURNE-FX-Windows-x64-VST3-Standalone
+          path: artifacts/
+          if-no-files-found: error
