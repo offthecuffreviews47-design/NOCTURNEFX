@@ -360,8 +360,9 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         panelTextureArtwork = juce::Drawable::createFromSVG (*svg);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneVoiceTexture_svg, BinaryData::NocturneVoiceTexture_svgSize)))
         voiceTextureArtwork = juce::Drawable::createFromSVG (*svg);
-    presetFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                       .getChildFile ("NOCTURNE FX").getChildFile ("Presets");
+    presetFolder = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                       .getChildFile ("Library").getChildFile ("Audio").getChildFile ("Presets")
+                       .getChildFile ("Nocturne");
     presetFolder.createDirectory();
     refreshPresetList();
     presetSelector.onChange = [this]
@@ -1322,19 +1323,46 @@ void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
 
 void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
 {
-    juce::FileChooser chooser ("Save NOCTURNE FX preset", presetFolder, "*.xml");
-    chooser.launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-        [this] (const juce::FileChooser& result)
+    if (presetFolder.createDirectory().failed())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+            "NOCTURNE FX", "Could not access the user preset folder:\n" + presetFolder.getFullPathName());
+        return;
+    }
+
+    // Keep the asynchronous chooser alive until the native save dialog calls back.
+    auto chooser = std::make_shared<juce::FileChooser> (
+        "Save NOCTURNE FX preset", presetFolder, "*.xml");
+
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                          | juce::FileBrowserComponent::canSelectFiles,
+        [this, chooser] (const juce::FileChooser& result)
         {
-            const auto file = result.getResult();
-            if (file == juce::File()) return;
+            const auto selectedFile = result.getResult();
+            if (selectedFile == juce::File())
+                return;
+
+            const auto destination = selectedFile.hasFileExtension ("xml")
+                ? selectedFile : selectedFile.withFileExtension ("xml");
+
             auto state = audioProcessor.parameters.copyState();
             std::unique_ptr<juce::XmlElement> xml (state.createXml());
-            if (xml != nullptr)
+            if (xml == nullptr || ! destination.replaceWithText (xml->toString()))
             {
-                const auto destination = file.hasFileExtension ("xml") ? file : file.withFileExtension ("xml");
-                destination.replaceWithText (xml->toString());
-                refreshPresetList();
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                    "NOCTURNE FX", "The preset could not be saved. Please check folder permissions.");
+                return;
             }
+
+            refreshPresetList();
+            juce::Array<juce::File> savedPresets;
+            presetFolder.findChildFiles (savedPresets, juce::File::findFiles, false, "*.xml");
+            savedPresets.sort();
+            for (int i = 0; i < savedPresets.size(); ++i)
+                if (savedPresets.getReference (i) == destination)
+                {
+                    presetSelector.setSelectedId (1000 + i, juce::dontSendNotification);
+                    break;
+                }
         });
 }
