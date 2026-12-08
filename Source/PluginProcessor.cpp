@@ -211,13 +211,6 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     spec.numChannels = 2;
 
     chorus.prepare (spec);
-    heavyOversampling = std::make_unique<juce::dsp::Oversampling<float>> (
-        2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true);
-    heavyOversampling->initProcessing (static_cast<size_t> (samplesPerBlock));
-    heavyOversampling->reset();
-    heavyCabinetLowState = { 0.0f, 0.0f };
-    heavyRumbleInput = { 0.0f, 0.0f };
-    heavyRumbleState = { 0.0f, 0.0f };
     compressor.prepare (spec);
     compressor.reset();
     compressor.setAttack (10.0f);
@@ -286,7 +279,6 @@ void NOCTURNEFXAudioProcessor::releaseResources()
 {
     chorus.reset();
     compressor.reset();
-    if (heavyOversampling != nullptr) heavyOversampling->reset();
     reverb.reset();
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
@@ -357,87 +349,9 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const bool modToFilter = modTarget == 3 || modTarget == 4;
     float blockDrive = 0.0f;
 
-    // HEAVY section: oversampling is paid for only when an amp or fuzz stage is active.
-    // 2x polyphase IIR oversampling reduces aliasing without oversampling the whole plugin.
-    const bool heavyAmpOn = heavyAmpBypass->load (std::memory_order_relaxed) < 0.5f;
-    const bool heavyFuzzOn = heavyFuzzBypass->load (std::memory_order_relaxed) < 0.5f;
-    const bool heavyCabOn = heavyCabinetBypass->load (std::memory_order_relaxed) < 0.5f;
-    if ((heavyAmpOn || heavyFuzzOn) && heavyOversampling != nullptr)
-    {
-        juce::dsp::AudioBlock<float> heavyBaseBlock (buffer);
-        auto highRateBlock = heavyOversampling->processSamplesUp (heavyBaseBlock);
-        const float ampDrive = heavyAmpDrive->load();
-        const float ampTone = heavyAmpTone->load();
-        const int ampVoice = juce::jlimit (0, 3, juce::roundToInt (heavyAmpCharacter->load() * 3.0f));
-        const float fuzzDrive = heavyFuzzDrive->load();
-        const float fuzzBlend = heavyFuzzBlend->load();
-        const int fuzzVoice = juce::jlimit (0, 2, juce::roundToInt (heavyFuzzCharacter->load() * 2.0f));
-        const float density = heavyDoomDensity->load();
-        const float gate = heavyGateThreshold->load();
-        const float ampGain = 1.0f + ampDrive * (ampVoice == 1 ? 17.0f : 23.0f);
-        const float ampBias = ampVoice == 0 ? 0.035f : (ampVoice == 2 ? -0.025f : (ampVoice == 3 ? -0.065f : 0.0f));
-        const float ampNorm = juce::jmax (0.001f, std::tanh (1.0f + std::abs (ampBias)));
-        for (size_t ch = 0; ch < highRateBlock.getNumChannels(); ++ch)
-        {
-            auto* samples = highRateBlock.getChannelPointer (ch);
-            for (size_t i = 0; i < highRateBlock.getNumSamples(); ++i)
-            {
-                float x = samples[i];
-                if (heavyAmpOn)
-                {
-                    const float shaped = std::tanh (x * ampGain + ampBias) / ampNorm;
-                    x = shaped * (1.0f - ampTone * 0.10f);
-                }
-                if (heavyFuzzOn)
-                {
-                    const float gain = 1.0f + fuzzDrive * 42.0f;
-                    float fuzz = std::tanh (x * gain) / juce::jmax (0.001f, std::tanh (gain * 0.72f));
-                    if (fuzzVoice == 1)
-                    {
-                        const float magnitude = std::abs (x);
-                        const float gateGain = juce::jlimit (0.0f, 1.0f, (magnitude - gate) / juce::jmax (0.001f, gate * 2.0f));
-                        fuzz *= gateGain;
-                    }
-                    else if (fuzzVoice == 2)
-                    {
-                        const float octave = (2.0f * std::abs (x) - 1.0f);
-                        fuzz = fuzz * 0.55f + octave * 0.45f;
-                    }
-                    const float blend = fuzzBlend * (0.72f + density * 0.28f);
-                    x = x * (1.0f - blend) + fuzz * blend;
-                }
-                samples[i] = x;
-            }
-        }
-        heavyOversampling->processSamplesDown (heavyBaseBlock);
-    }
-
-    // Cabinet filtering and Doom weight are lightweight one-pole filters, not convolution.
-    if (heavyCabOn || heavyAmpOn || heavyFuzzOn)
-    {
-        const float tone = heavyCabOn ? heavyCabinetTone->load() : 0.62f;
-        const float cutoff = 2300.0f + tone * 5200.0f;
-        const float lowCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * cutoff / static_cast<float> (currentSampleRate));
-        const float rumbleCoeff = std::exp (-juce::MathConstants<float>::twoPi * 38.0f / static_cast<float> (currentSampleRate));
-        const float weight = (heavyAmpOn || heavyFuzzOn || heavyCabOn) ? heavyDoomWeight->load() : 0.0f;
-        for (int ch = 0; ch < numChannels; ++ch)
-        {
-            const auto channel = static_cast<size_t> (ch);
-            auto* data = buffer.getWritePointer (ch);
-            for (int i = 0; i < numSamples; ++i)
-            {
-                const float input = data[i];
-                heavyCabinetLowState[channel] += lowCoeff * (input - heavyCabinetLowState[channel]);
-                const float highPassed = rumbleCoeff * (heavyRumbleState[channel] + input - heavyRumbleInput[channel]);
-                heavyRumbleInput[channel] = input;
-                heavyRumbleState[channel] = highPassed;
-                const float cabinet = heavyCabOn ? heavyCabinetLowState[channel] : input;
-                const float weighted = highPassed * (1.0f - weight * 0.28f)
-                    + heavyCabinetLowState[channel] * weight * 0.42f;
-                data[i] = heavyCabOn ? cabinet * 0.78f + weighted * 0.22f : weighted;
-            }
-        }
-    }
+    // Heavy DSP temporarily disabled: the Heavy page is UI-only until its
+    // processing is redesigned and independently validated. This guarantees
+    // the new section cannot alter the established signal path.
 
     // Legacy Preamp saturation and its injected hiss have been removed from the signal path.
     // Amp-style overdrive: stronger soft clipping as Drive rises, with a restrained speaker-like top end.
