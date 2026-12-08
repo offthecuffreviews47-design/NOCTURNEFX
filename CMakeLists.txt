@@ -15,6 +15,34 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
+# Neural Amp Modeler Core (pinned release). Build only the DSP library sources;
+# the upstream tools/tests are intentionally not added to the plugin build.
+FetchContent_Declare(
+    NAMCore
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG v0.6.0
+    GIT_SHALLOW TRUE
+    GIT_SUBMODULES Dependencies/eigen
+    GIT_SUBMODULES_RECURSE TRUE
+)
+FetchContent_GetProperties(NAMCore)
+if(NOT namcore_POPULATED)
+    FetchContent_Populate(NAMCore)
+endif()
+
+file(GLOB_RECURSE NAM_CORE_SOURCES CONFIGURE_DEPENDS
+    "${namcore_SOURCE_DIR}/NAM/*.cpp"
+)
+add_library(NAMCoreDSP STATIC ${NAM_CORE_SOURCES})
+target_compile_features(NAMCoreDSP PUBLIC cxx_std_20)
+target_compile_definitions(NAMCoreDSP PUBLIC NAM_SAMPLE_FLOAT)
+target_include_directories(NAMCoreDSP SYSTEM PUBLIC
+    "${namcore_SOURCE_DIR}/NAM"
+    "${namcore_SOURCE_DIR}/Dependencies/eigen"
+    "${namcore_SOURCE_DIR}/Dependencies/nlohmann"
+)
+set_target_properties(NAMCoreDSP PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 juce_add_plugin(NOCTURNEFX
     COMPANY_NAME "NOCTURNE FX"
     BUNDLE_ID "com.offthecuffreviews.nocturnefx"
@@ -67,6 +95,7 @@ target_link_libraries(NOCTURNEFX PRIVATE
     NOCTURNEFXArtwork
     juce::juce_audio_utils
     juce::juce_dsp
+    NAMCoreDSP
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
