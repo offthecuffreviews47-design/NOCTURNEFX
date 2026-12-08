@@ -1133,11 +1133,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     compressorButton.setVisible (currentPage == 2);
     place (compressorButton, 900, 716, 306, 30);
 
-    // Reverb voicing selector sits in the upper control area of the Space bay.
+    // Align the Space reverb selector with the Character selector in Chorus.
     reverbTypeLabel.setVisible (currentPage == 0);
     reverbTypeSelector.setVisible (currentPage == 0);
-    place (reverbTypeLabel, bayX[4] + 20, panelTop + 220, 212, 16);
-    place (reverbTypeSelector, bayX[4] + 18, panelTop + 240, 216, 34);
+    place (reverbTypeLabel, bayX[4] + 20, 548, 212, 15);
+    place (reverbTypeSelector, bayX[4] + 18, 564, 216, 32);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
