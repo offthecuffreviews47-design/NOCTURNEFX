@@ -39,6 +39,24 @@ namespace
         "RATE", "DEPTH", "LOW", "MID", "HIGH", "DRIVE", "TONE"
     };
 
+    juce::Image boostWordmarkOpacity (juce::Image source, float alphaBoost)
+    {
+        if (! source.isValid())
+            return source;
+        auto enhanced = source.createCopy();
+        for (int y = 0; y < enhanced.getHeight(); ++y)
+            for (int x = 0; x < enhanced.getWidth(); ++x)
+            {
+                const auto pixel = enhanced.getPixelAt (x, y);
+                if (pixel.getAlpha() == 0)
+                    continue;
+                enhanced.setPixelAt (x, y, juce::Colour::fromRGBA (
+                    pixel.getRed(), pixel.getGreen(), pixel.getBlue(),
+                    (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (pixel.getAlpha() * alphaBoost))));
+            }
+        return enhanced;
+    }
+
     std::shared_ptr<juce::Drawable> loadCachedSvg (const char* data, int size)
     {
         if (auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, size)))
@@ -62,7 +80,7 @@ namespace
             savePreset = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
             background = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg, BinaryData::Background_jpegSize);
             crescentLogo = juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize);
-            wordmarkLogo = juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize);
+            wordmarkLogo = boostWordmarkOpacity (juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize), 2.1f);
             switchSvg = loadCachedSvg (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize);
             backgroundSvg = loadCachedSvg (BinaryData::NocturneBackground_svg, BinaryData::NocturneBackground_svgSize);
             sigilSvg = loadCachedSvg (BinaryData::NocturneSigil_svg, BinaryData::NocturneSigil_svgSize);
