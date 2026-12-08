@@ -1769,9 +1769,6 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
         if (folder.isDirectory())
             folder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
         files.sort();
-        if (files.isEmpty())
-            return;
-
         presetSelector.addSeparator();
         presetSelector.addSectionHeading (heading);
         for (const auto& file : files)
@@ -1793,19 +1790,14 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
     if (expansionsRoot.isDirectory())
         expansionsRoot.findChildFiles (expansionFolders, juce::File::findDirectories, false);
     expansionFolders.sort();
-    bool hasExpansionFiles = false;
+    presetSelector.addSeparator();
+    presetSelector.addSectionHeading ("EXPANSION PACKS");
     for (const auto& folder : expansionFolders)
     {
         juce::Array<juce::File> files;
         folder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
         if (! files.isEmpty())
         {
-            if (! hasExpansionFiles)
-            {
-                presetSelector.addSeparator();
-                presetSelector.addSectionHeading ("EXPANSION PACKS");
-                hasExpansionFiles = true;
-            }
             files.sort();
             presetSelector.addSectionHeading (folder.getFileName());
             for (const auto& file : files)
@@ -1813,7 +1805,6 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
                 const int itemId = 1000 + static_cast<int> (presetFiles.size());
                 presetFiles.push_back (file);
                 presetSelector.addItem (file.getFileNameWithoutExtension(), itemId);
-            }
         }
     }
 
