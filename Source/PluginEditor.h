@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include <array>
 #include <memory>
+#include <vector>
 
 class NocturneLookAndFeel final : public juce::LookAndFeel_V4
 {
