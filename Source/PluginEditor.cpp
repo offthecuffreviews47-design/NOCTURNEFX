@@ -1793,7 +1793,7 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
     const std::array<juce::String, 5> bassNames { "Midnight Plectrum", "Cold Wire",
         "Concrete Pulse", "Black Glass Bass", "Afterhours Motorik" };
     presetSelector.addSeparator();
-    presetSelector.addSectionHeading ("BASS — POST-PUNK");
+    presetSelector.addSectionHeading ("BASS PRESETS");
     for (int i = 0; i < static_cast<int> (bassNames.size()); ++i)
         presetSelector.addItem (bassNames[static_cast<size_t> (i)], 20 + i);
 
