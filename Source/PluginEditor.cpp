@@ -458,6 +458,11 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             }
         }
     };
+#if JucePlugin_Build_Standalone
+    exitStandaloneButton.setTooltip ("Close the NOCTURNE FX standalone application.");
+    exitStandaloneButton.onClick = [] { juce::JUCEApplicationBase::quit(); };
+    addAndMakeVisible (exitStandaloneButton);
+#endif
     savePresetButton.getProperties().set ("savePresetArtworkButton", true);
     savePresetButton.setTooltip ("Save the current plugin settings as a user preset.");
     settingsPageButton.setTooltip ("Open plugin settings and instrument configuration.");
@@ -1589,6 +1594,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (heavyPageButton, 815, 88, 150, 32);
     place (settingsPageButton, 1000, 66, 76, 76);
     place (savePresetButton, 1110, 66, 76, 76);
+#if JucePlugin_Build_Standalone
+    place (exitStandaloneButton, 1190, 88, 72, 32);
+#endif
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
@@ -1769,8 +1777,13 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
         if (folder.isDirectory())
             folder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
         files.sort();
-        presetSelector.addSeparator();
-        presetSelector.addSectionHeading (heading);
+        if (files.isEmpty())
+            return;
+        if (heading.isNotEmpty())
+        {
+            presetSelector.addSeparator();
+            presetSelector.addSectionHeading (heading);
+        }
         for (const auto& file : files)
         {
             const int itemId = 1000 + static_cast<int> (presetFiles.size());
@@ -1779,8 +1792,8 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
         }
     };
 
-    // User-installed bass and heavy presets live in their own folders.
-    addPresetFiles ("BASS PRESETS", presetFolder.getChildFile ("Bass"));
+    // Bass-folder XML files continue directly under the single BASS heading above.
+    addPresetFiles ({}, presetFolder.getChildFile ("Bass"));
     addPresetFiles ("HEAVY / DOOMGAZE", presetFolder.getChildFile ("Heavy"));
 
     // Each expansion collection gets its own named heading. Install a pack by
