@@ -756,7 +756,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         heavySliders[(size_t) i] = std::make_unique<juce::Slider>();
         auto& slider = *heavySliders[(size_t) i];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 20);
+        // Heavy Blend uses a narrower readout so its smaller control remains fully contained.
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, i == 8 ? 58 : 72, i == 8 ? 18 : 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         // Restore the fine hardware-style outline around each numeric readout.
@@ -1608,9 +1609,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     namLoaderArtworkButton.setVisible (currentPage == 4);
     namLoaderLinkLabel.setVisible (currentPage == 4);
-    // Align the NAM shortcut's left edge with the AMP selector and enlarge its artwork.
-    place (namLoaderArtworkButton, 64, 644, 112, 60);
-    place (namLoaderLinkLabel, 176, 655, 213, 38);
+    // Keep the NAM shortcut aligned with the AMP selector and make the artwork
+    // substantially larger so the clickable artwork is clearly visible.
+    place (namLoaderArtworkButton, 64, 640, 150, 90);
+    place (namLoaderLinkLabel, 224, 665, 180, 38);
 
     // Centre the Heavy controls within their respective section cards.
     // The Fuzz Engine's four controls share one balanced, centred row.
@@ -1620,10 +1622,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         const bool heavyBlend = (i == 8);
         const int controlWidth = heavyBlend ? 64 : 72;
-        const int labelWidth = heavyBlend ? 68 : 74;
-        const int labelY = heavyBlend ? 602 : 438;
-        const int sliderY = heavyBlend ? 620 : 456;
-        const int sliderHeight = heavyBlend ? 140 : 160;
+        const int labelWidth = heavyBlend ? 86 : 74;
+        const int labelY = heavyBlend ? 620 : 438;
+        const int sliderY = heavyBlend ? 638 : 456;
+        const int sliderHeight = heavyBlend ? 118 : 160;
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
                labelY, labelWidth, 18);
         // Keep the numeric readout inside the same control bounds as the other sections.
