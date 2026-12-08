@@ -1164,6 +1164,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*labels[14], 490, 708, 150, 18);
     place (*sliders[14], 490, 735, 310, 72);
+    presetSelector.setVisible (currentPage == 3);
     place (presetSelector, 78, 708, 310, 38);
 }
 
