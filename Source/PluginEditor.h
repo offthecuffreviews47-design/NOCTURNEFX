@@ -63,6 +63,9 @@ private:
     juce::ToggleButton compressorButton { "COMP OFF" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> compressorAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
+#if JucePlugin_Build_Standalone
+    juce::TextButton exitStandaloneButton { "EXIT" };
+#endif
     juce::ComboBox presetSelector;
     juce::ComboBox factoryIrSelector;
     juce::TextButton importCabinetIrButton { "LOAD CABINET IR" };
