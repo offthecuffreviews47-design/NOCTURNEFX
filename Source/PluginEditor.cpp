@@ -760,7 +760,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         // Restore the fine hardware-style outline around each numeric readout.
-        slider.setColour (juce::Slider::textBoxOutlineColourId, violet.withAlpha (0.62f));
+        slider.setColour (juce::Slider::textBoxOutlineColourId, panelEdge);
         slider.setColour (juce::Slider::textBoxHighlightColourId, violet);
         addAndMakeVisible (slider);
         heavyLabels[(size_t) i] = std::make_unique<juce::Label>();
@@ -961,11 +961,11 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
 
         const std::array<juce::String, 3> titles {
-            "PROFILE LIBRARY", "AMP INTEGRATION", "PROFILE COMPATIBILITY"
+            "NAM PROFILE", "CABINET IR", "PROFILE COMPATIBILITY"
         };
         const std::array<juce::String, 3> descriptions {
             "LOAD AND ACTIVATE A NAM CAPTURE",
-            "YOUR CAPTURE BECOMES THE HEAVY AMP STAGE",
+            "LOAD A FACTORY OR YOUR OWN WAV IR",
             "IMPORT A .NAM FILE FROM YOUR COMPUTER"
         };
         const std::array<float, 3> xs { 58.0f, 455.0f, 852.0f };
@@ -987,13 +987,13 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         }
 
         g.setColour (bright);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
-        g.drawText ("The loaded capture is stored in your NOCTURNEFX user library.",
-                    480, 420, 320, 54, juce::Justification::centredLeft);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("Choose a factory IR or import your own WAV cabinet response.",
+                    480, 565, 320, 42, juce::Justification::centredLeft);
         g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
-        g.drawFittedText ("When NAM AMP is enabled, the capture replaces the built-in Heavy amp stage. The Heavy fuzz and cabinet sections remain available.",
-                          juce::Rectangle<int> (480, 482, 320, 110), juce::Justification::topLeft, 4);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f)));
+        g.drawFittedText ("Enable USER IR to use your imported impulse response. Factory choices are available in the dropdown.",
+                          juce::Rectangle<int> (480, 610, 320, 64), juce::Justification::topLeft, 4);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
         g.drawText ("Choose a compatible .nam capture.",
@@ -1539,14 +1539,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // All instrument and voicing dropdowns live together on the Settings page.
     const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
     const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
-    factoryIrSelector.setVisible (currentPage == 3);
-    place (factoryIrSelector, 78, 650, 310, 34);
-    importCabinetIrButton.setVisible (currentPage == 3);
-    cabinetIrEnabledButton.setVisible (currentPage == 3);
-    cabinetIrNameLabel.setVisible (currentPage == 3);
-    place (importCabinetIrButton, 78, 700, 220, 34);
-    place (cabinetIrEnabledButton, 315, 700, 140, 34);
-    place (cabinetIrNameLabel, 470, 700, 700, 34);
+    factoryIrSelector.setVisible (currentPage == 5);
+    place (factoryIrSelector, 480, 400, 310, 36);
+    importCabinetIrButton.setVisible (currentPage == 5);
+    cabinetIrEnabledButton.setVisible (currentPage == 5);
+    cabinetIrNameLabel.setVisible (currentPage == 5);
+    place (importCabinetIrButton, 480, 452, 220, 36);
+    place (cabinetIrEnabledButton, 710, 452, 120, 36);
+    place (cabinetIrNameLabel, 480, 500, 320, 48);
     importNamModelButton.setVisible (currentPage == 5);
     namModelEnabledButton.setVisible (currentPage == 5);
     namModelNameLabel.setVisible (currentPage == 5);
