@@ -33,7 +33,12 @@ endif()
 file(GLOB_RECURSE NAM_CORE_SOURCES CONFIGURE_DEPENDS
     "${namcore_SOURCE_DIR}/NAM/*.cpp"
 )
-add_library(NAMCoreDSP STATIC ${NAM_CORE_SOURCES})
+# Ensure the NAM 0.6.0 SlimmableContainer parser is part of the build.
+# Its only purpose is static registration, so it must be linked into every
+# consumer rather than hidden in an unreferenced static-archive object.
+list(APPEND NAM_CORE_SOURCES "${namcore_SOURCE_DIR}/NAM/container.cpp")
+list(REMOVE_DUPLICATES NAM_CORE_SOURCES)
+add_library(NAMCoreDSP OBJECT ${NAM_CORE_SOURCES})
 target_compile_features(NAMCoreDSP PUBLIC cxx_std_20)
 target_compile_definitions(NAMCoreDSP PUBLIC NAM_SAMPLE_FLOAT)
 target_include_directories(NAMCoreDSP SYSTEM PUBLIC
