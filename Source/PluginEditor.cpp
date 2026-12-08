@@ -446,15 +446,20 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     voicePageButton.setTooltip ("Open the modular voice page for synthesis and texture controls.");
     tonePageButton.getProperties().set ("pageArtworkButton", true);
     tonePageButton.setTooltip ("Open the tone page for compressor, tremolo, EQ and pick attack.");
+    heavyPageButton.getProperties().set ("pageArtworkButton", true);
+    heavyPageButton.setTooltip ("Open the dedicated high-gain amp, fuzz, cabinet and doom-shaping page.");
     effectsPageButton.setClickingTogglesState (false);
     voicePageButton.setClickingTogglesState (false);
     effectsPageButton.onClick = [this] { setPage (0); };
     voicePageButton.onClick = [this] { setPage (1); };
     tonePageButton.setClickingTogglesState (false);
     tonePageButton.onClick = [this] { setPage (2); };
+    heavyPageButton.setClickingTogglesState (false);
+    heavyPageButton.onClick = [this] { setPage (4); };
     addAndMakeVisible (effectsPageButton);
     addAndMakeVisible (voicePageButton);
     addAndMakeVisible (tonePageButton);
+    addAndMakeVisible (heavyPageButton);
 
     for (int i = 0; i < parameterCount; ++i)
     {
@@ -604,6 +609,76 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     };
     voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
 
+    // Dedicated Heavy page controls. Their bypass parameters are true in the
+    // processor layout, so none of these stages affects audio until enabled.
+    const std::array<const char*, 8> heavyIDs {
+        "heavyAmpDrive", "heavyAmpTone", "heavyFuzzDrive", "heavyFuzzBlend",
+        "heavyGateThreshold", "heavyCabinetTone", "heavyDoomWeight", "heavyDoomDensity"
+    };
+    const std::array<const char*, 8> heavyNames {
+        "AMP DRIVE", "AMP TONE", "FUZZ DRIVE", "FUZZ BLEND",
+        "GATE", "CAB TONE", "LOW WEIGHT", "DENSITY"
+    };
+    for (int i = 0; i < 8; ++i)
+    {
+        heavySliders[(size_t) i] = std::make_unique<juce::Slider>();
+        auto& slider = *heavySliders[(size_t) i];
+        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 20);
+        slider.setColour (juce::Slider::textBoxTextColourId, bright);
+        addAndMakeVisible (slider);
+        heavyLabels[(size_t) i] = std::make_unique<juce::Label>();
+        auto& label = *heavyLabels[(size_t) i];
+        label.setText (heavyNames[(size_t) i], juce::dontSendNotification);
+        label.setJustificationType (juce::Justification::centred);
+        label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+        label.setColour (juce::Label::textColourId, muted);
+        addAndMakeVisible (label);
+        heavyAttachments[(size_t) i] =
+            std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+                (audioProcessor.parameters, heavyIDs[(size_t) i], slider);
+    }
+
+    const std::array<const char*, 3> heavyBypassIDs {
+        "heavyAmpBypass", "heavyFuzzBypass", "heavyCabinetBypass"
+    };
+    const std::array<const char*, 3> heavyBypassNames { "AMP BYPASSED", "FUZZ BYPASSED", "CAB BYPASSED" };
+    for (int i = 0; i < 3; ++i)
+    {
+        heavyBypassButtons[(size_t) i] = std::make_unique<juce::ToggleButton> (heavyBypassNames[(size_t) i]);
+        auto& button = *heavyBypassButtons[(size_t) i];
+        button.setClickingTogglesState (true);
+        button.setColour (juce::ToggleButton::textColourId, bright);
+        button.setColour (juce::ToggleButton::tickColourId, violet);
+        button.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+        addAndMakeVisible (button);
+        heavyBypassAttachments[(size_t) i] =
+            std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+                (audioProcessor.parameters, heavyBypassIDs[(size_t) i], button);
+        button.onClick = [this, i]
+        {
+            static const std::array<const char*, 3> offNames { "AMP BYPASSED", "FUZZ BYPASSED", "CAB BYPASSED" };
+            static const std::array<const char*, 3> onNames { "AMP ACTIVE", "FUZZ ACTIVE", "CAB ACTIVE" };
+            heavyBypassButtons[(size_t) i]->setButtonText (
+                heavyBypassButtons[(size_t) i]->getToggleState() ? offNames[(size_t) i] : onNames[(size_t) i]);
+        };
+    }
+
+    const std::array<const char*, 2> heavySelectorIDs { "heavyAmpCharacter", "heavyFuzzCharacter" };
+    const std::array<juce::StringArray, 2> heavySelectorItems {
+        juce::StringArray { "British", "American", "Vintage", "Dark" },
+        juce::StringArray { "Thick", "Gated", "Octave" }
+    };
+    for (int i = 0; i < 2; ++i)
+    {
+        heavySelectors[(size_t) i] = std::make_unique<juce::ComboBox>();
+        heavySelectors[(size_t) i]->addItemList (heavySelectorItems[(size_t) i], 1);
+        addAndMakeVisible (*heavySelectors[(size_t) i]);
+        heavySelectorAttachments[(size_t) i] =
+            std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+                (audioProcessor.parameters, heavySelectorIDs[(size_t) i], *heavySelectors[(size_t) i]);
+    }
+
     // Smaller initial footprint, with proportional resizing for desktop and laptop displays.
     setResizable (true, true);
     setResizeLimits (900, 650, 1600, 1125);
@@ -708,6 +783,59 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 11.0f, juce::Font::bold)));
         g.drawText ("MASTER OUTPUT", 490, 680, 210, 20, juce::Justification::left);
+        return;
+    }
+
+
+    if (currentPage == 4)
+    {
+        const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
+        g.setColour (juce::Colour::fromRGB (3, 5, 10));
+        g.fillRoundedRectangle (page, 10.0f);
+        if (panelTextureArtwork != nullptr)
+            panelTextureArtwork->drawWithin (g, page.reduced (3.0f),
+                                              juce::RectanglePlacement::stretchToFit, 0.20f);
+        g.setColour (lavender.withAlpha (0.9f));
+        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+        g.drawText ("HEAVY", 58, 174, 430, 34, juce::Justification::left);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("HIGH-GAIN AMP  /  FUZZ  /  CABINET  /  DOOM WEIGHT",
+                    60, 211, 760, 16, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.22f));
+        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
+
+        const std::array<juce::String, 3> names { "AMP / POWER STAGE", "FUZZ ENGINE", "CABINET / DOOM CONTROL" };
+        const std::array<juce::String, 3> details {
+            "British / American / Vintage / Dark",
+            "Thick / Gated / Octave-style",
+            "Speaker roll-off / low-end weight / density"
+        };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float x = 42.0f + (float) i * 405.0f;
+            juce::Rectangle<float> card (x, 270.0f, 382.0f, 500.0f);
+            juce::ColourGradient shade (juce::Colour::fromRGB (43, 28, 57), x, 270.0f,
+                                        juce::Colour::fromRGB (8, 12, 21), x + 382.0f, 770.0f, false);
+            g.setGradientFill (shade);
+            g.fillRoundedRectangle (card, 8.0f);
+            g.setColour (lavender.withAlpha (0.48f));
+            g.drawRoundedRectangle (card, 8.0f, 1.0f);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f, juce::Font::bold)));
+            g.drawText (names[(size_t) i], (int) x + 20, 292, 340, 22, juce::Justification::left);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f, juce::Font::plain)));
+            g.drawText (details[(size_t) i], (int) x + 20, 318, 340, 18, juce::Justification::left);
+            g.setColour (violet.withAlpha (0.18f));
+            g.drawLine (x + 18.0f, 348.0f, x + 364.0f, 348.0f, 0.8f);
+        }
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::plain)));
+        g.drawFittedText ("2x oversampling is applied only while the nonlinear amp or fuzz stages are active. Cabinet shaping uses efficient filtering, not convolution.",
+                          juce::Rectangle<int> (64, 790, 1152, 34), juce::Justification::centred, 2);
         return;
     }
 
@@ -1208,15 +1336,47 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (voiceBypassButton, 1008, 174, 148, 30);
     place (freezeButton, 1050, 214, 112, 29);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
-    // Navigation sits directly beneath the enlarged central wordmark.
-    place (effectsPageButton, 356, 88, 150, 32);
-    place (voicePageButton, 522, 88, 170, 32);
-    place (tonePageButton, 708, 88, 150, 32);
+    // Four navigation links are balanced beneath the central wordmark.
+    place (effectsPageButton, 315, 88, 150, 32);
+    place (voicePageButton, 475, 88, 170, 32);
+    place (tonePageButton, 655, 88, 150, 32);
+    place (heavyPageButton, 815, 88, 150, 32);
     place (settingsPageButton, 1000, 66, 76, 76);
     place (savePresetButton, 1110, 66, 76, 76);
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
+    heavyPageButton.setToggleState (currentPage == 4, juce::dontSendNotification);
+
+
+    // Heavy page: three independent bypassable blocks with their own controls.
+    for (int i = 0; i < 8; ++i)
+    {
+        heavyLabels[(size_t) i]->setVisible (currentPage == 4);
+        heavySliders[(size_t) i]->setVisible (currentPage == 4);
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        heavyBypassButtons[(size_t) i]->setVisible (currentPage == 4);
+        place (*heavyBypassButtons[(size_t) i], 42 + i * 405 + 220, 365, 142, 28);
+    }
+    for (int i = 0; i < 2; ++i)
+    {
+        heavySelectors[(size_t) i]->setVisible (currentPage == 4);
+        place (*heavySelectors[(size_t) i], i == 0 ? 64 : 469, 360, 180, 34);
+    }
+    const std::array<int, 8> heavyX { 92, 252, 486, 596, 706, 892, 1002, 1112 };
+    const std::array<int, 8> heavyY { 438, 438, 438, 438, 625, 438, 438, 438 };
+    for (int i = 0; i < 8; ++i)
+    {
+        place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - 48, heavyY[(size_t) i], 96, 18);
+        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116, 178);
+    }
+    // Cabinet and Doom controls are grouped on the third card; gate sits below fuzz.
+    heavyLabels[4]->setVisible (currentPage == 4);
+    heavySliders[4]->setVisible (currentPage == 4);
+    place (*heavyLabels[4], 596, 625, 96, 18);
+    place (*heavySliders[4], 586, 643, 116, 115);
 
     // Modulation macro selectors belong to the Effects page.
     modulationCharacterLabel.setVisible (currentPage == 0);
@@ -1310,7 +1470,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
-    currentPage = juce::jlimit (0, 3, page);
+    currentPage = juce::jlimit (0, 4, page);
     resized();
     repaint();
 }
