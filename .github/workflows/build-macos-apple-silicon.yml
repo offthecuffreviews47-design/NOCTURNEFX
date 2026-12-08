@@ -36,7 +36,7 @@ jobs:
       - name: Package plugin artifacts
         run: |
           mkdir -p artifacts
-          find build -type d \\( -name "*.vst3" -o -name "*.component" -o -name "*.app" \\) -print
+          find build -type d \( -name "*.vst3" -o -name "*.component" -o -name "*.app" \) -print
           find build -type d -name "*.vst3" -exec sh -c '
             for bundle do
               ditto "$bundle" "artifacts/$(basename "$bundle")"
@@ -54,6 +54,57 @@ jobs:
           ' sh {} +
           echo "Packaged artifacts:"
           find artifacts -maxdepth 2 -print
+
+      - name: Create macOS Apple Silicon installer package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VST3_BUNDLE="$(find build -type d -name "*.vst3" -print -quit)"
+          AU_BUNDLE="$(find build -type d -name "*.component" -print -quit)"
+          APP_BUNDLE="$(find build -type d -name "*.app" -print -quit)"
+
+          test -n "$VST3_BUNDLE" || { echo "VST3 bundle was not found"; exit 1; }
+          test -n "$AU_BUNDLE" || { echo "AU component was not found"; exit 1; }
+          test -n "$APP_BUNDLE" || { echo "Standalone app was not found"; exit 1; }
+
+          PKG_ROOT="$PWD/pkg-root"
+          DMG_ROOT="$PWD/dmg-root"
+          mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/VST3"
+          mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$PKG_ROOT/Applications"
+          mkdir -p "$DMG_ROOT" installer
+
+          ditto "$VST3_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/VST3/$(basename "$VST3_BUNDLE")"
+          ditto "$AU_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/Components/$(basename "$AU_BUNDLE")"
+          ditto "$APP_BUNDLE" "$PKG_ROOT/Applications/$(basename "$APP_BUNDLE")"
+
+          pkgbuild \
+            --root "$PKG_ROOT" \
+            --identifier "com.offthecuffreviews.nocturnefx" \
+            --version "0.1.0" \
+            --install-location "/" \
+            --ownership recommended \
+            "installer/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
+
+          ditto "installer/NOCTURNE-FX-macOS-Apple-Silicon.pkg" "$DMG_ROOT/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
+          hdiutil create \
+            -volname "NOCTURNE FX Apple Silicon Installer" \
+            -srcfolder "$DMG_ROOT" \
+            -ov \
+            -format UDZO \
+            "installer/NOCTURNE-FX-macOS-Apple-Silicon.dmg"
+
+          hdiutil verify "installer/NOCTURNE-FX-macOS-Apple-Silicon.dmg"
+          echo "Created installer:"
+          ls -lh installer/
+
+      - name: Upload macOS Apple Silicon DMG installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOCTURNE-FX-macOS-Apple-Silicon-DMG-Installer
+          path: installer/NOCTURNE-FX-macOS-Apple-Silicon.dmg
+          if-no-files-found: error
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
