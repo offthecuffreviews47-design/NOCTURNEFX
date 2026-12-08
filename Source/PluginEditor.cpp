@@ -871,21 +871,12 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
 
-    // A dedicated preset station separates the selector from the effect bays.
+    // Preset label sits in the header gap above the unchanged Effects bays.
     if (currentPage == 0)
     {
-        const juce::Rectangle<float> presetPanel (300.0f, 122.0f, 680.0f, 66.0f);
-        juce::ColourGradient presetMetal (juce::Colour::fromRGB (48, 37, 65), presetPanel.getX(), presetPanel.getY(),
-                                          juce::Colour::fromRGB (10, 13, 23), presetPanel.getRight(), presetPanel.getBottom(), false);
-        g.setGradientFill (presetMetal);
-        g.fillRoundedRectangle (presetPanel, 8.0f);
-        g.setColour (lavender.withAlpha (0.78f));
-        g.drawRoundedRectangle (presetPanel, 8.0f, 1.3f);
         g.setColour (bright);
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f, juce::Font::bold)));
-        g.drawText ("PRESET LIBRARY", 316, 139, 128, 24, juce::Justification::centredLeft);
-        g.setColour (lavender.withAlpha (0.35f));
-        g.drawVerticalLine (452, 133.0f, 177.0f);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 14.0f, juce::Font::bold)));
+        g.drawText ("PRESET LIBRARY", 338, 123, 124, 26, juce::Justification::centredLeft);
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
@@ -908,9 +899,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     for (int i = 0; i < 5; ++i)
     {
         const float x = bayX[(size_t) i];
-        const float y = 200.0f;
+        const float y = 150.0f;
         const float pw = bayW[(size_t) i];
-        const float ph = 650.0f;
+        const float ph = 700.0f;
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
 
@@ -1021,7 +1012,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         c.setBounds (juce::roundToInt (x * sx), juce::roundToInt (y * sy),
                      juce::jmax (1, juce::roundToInt (w * sx)), juce::jmax (1, juce::roundToInt (h * sy)));
     };
-    const int panelTop = 200;
+    const int panelTop = 150;
     const std::array<int, 5> bayX { 22, 264, 528, 742, 1006 };
     const std::array<int, 5> bayW { 230, 252, 202, 252, 252 };
     const std::array<int, 5> counts { 2, 3, 4, 6, 3 };
@@ -1211,7 +1202,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (currentPage == 0);
-    place (presetSelector, 390, 132, 500, 54);
+    place (presetSelector, 470, 120, 480, 30);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
