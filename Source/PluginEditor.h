@@ -37,6 +37,7 @@ public:
     void timerCallback() override;
     void refreshKnobArtworkForBypass (const juce::String& bypassID);
     void loadFactoryPreset (int index);
+    void loadBassPreset (int index);
     void refreshPresetList();
     void saveUserPreset();
 
@@ -108,6 +109,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> freezeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cassetteAttachment;
     juce::File presetFolder;
+    std::vector<juce::File> presetFiles;
     bool changingPresetList = false;
     std::array<float, 2> displayedInputLevel { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputLevel { 0.0f, 0.0f };
