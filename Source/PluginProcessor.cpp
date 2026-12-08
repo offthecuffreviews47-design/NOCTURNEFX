@@ -1182,7 +1182,7 @@ bool NOCTURNEFXAudioProcessor::loadFactoryCabinetImpulseResponse (int index)
     const double irSampleRate = reader->sampleRate;
     cabinetConvolution.loadImpulseResponse (std::move (impulse), irSampleRate,
         reader->numChannels == 1 ? juce::dsp::Convolution::Stereo::no : juce::dsp::Convolution::Stereo::yes,
-        juce::dsp::Convolution::Trim::yes, 131072, juce::dsp::Convolution::Normalise::yes);
+        juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::yes);
     cabinetIrPath = "factory:" + juce::String (index);
     parameters.state.setProperty ("cabinetIrPath", cabinetIrPath, nullptr);
     return true;
