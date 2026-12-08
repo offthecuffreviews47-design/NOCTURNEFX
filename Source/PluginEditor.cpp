@@ -1539,12 +1539,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // All instrument and voicing dropdowns live together on the Settings page.
     const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
     const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
-    factoryIrSelector.setVisible (currentPage == 5);
-    // Cabinet IR mirrors the NAM card's vertical control stack, with its status first.
+    // Keep the IR status and user-import controls on NAM Profiles; the factory IR
+    // selector itself sits directly below the AMP model selector on the Heavy page.
     cabinetIrNameLabel.setVisible (currentPage == 5);
     place (cabinetIrNameLabel, 480, 400, 320, 40);
-    factoryIrSelector.setVisible (currentPage == 5);
-    place (factoryIrSelector, 480, 448, 310, 36);
+    factoryIrSelector.setVisible (currentPage == 4);
+    place (factoryIrSelector, 64, 405, 180, 28);
     importCabinetIrButton.setVisible (currentPage == 5);
     cabinetIrEnabledButton.setVisible (currentPage == 5);
     place (importCabinetIrButton, 480, 496, 220, 42);
