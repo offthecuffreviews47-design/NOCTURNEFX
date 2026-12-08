@@ -224,6 +224,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
 {
     currentSampleRate = sampleRate;
     currentMaxBlockSize = juce::jmax (1, samplesPerBlock);
+    namModelBuffer.setSize (2, currentMaxBlockSize, false, false, true);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -428,17 +429,16 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float doomCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 135.0f / static_cast<float> (currentSampleRate));
 
         const bool useNamAmp = ampOn && namModelEnabled->load (std::memory_order_relaxed) >= 0.5f
-            && namModelHost.processBlock (buffer, numChannels, numSamples);
+            && namModelHost.processBlock (buffer, namModelBuffer, numChannels, numSamples);
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const auto channel = static_cast<size_t> (ch);
             auto* data = buffer.getWritePointer (ch);
-            const auto* namOutput = useNamAmp ? namModelHost.getOutputData (ch) : nullptr;
             for (int i = 0; i < numSamples; ++i)
             {
                 const float dry = data[i];
-                float shaped = useNamAmp && namOutput != nullptr ? namOutput[i] : dry;
+                float shaped = useNamAmp ? namModelBuffer.getSample (ch, i) : dry;
                 if (ampOn && ! useNamAmp)
                 {
                     const float driven = std::tanh (shaped * ampGain) / ampNormaliser;

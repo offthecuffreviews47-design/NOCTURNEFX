@@ -54,6 +54,7 @@ private:
     juce::dsp::Reverb reverb;
     juce::dsp::Convolution cabinetConvolution;
     NamModelHost namModelHost;
+    juce::AudioBuffer<float> namModelBuffer;
     juce::String namModelPath;
     int currentMaxBlockSize = 512;
     std::atomic<float>* namModelEnabled = nullptr;

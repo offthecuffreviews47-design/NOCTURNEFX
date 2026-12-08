@@ -7,6 +7,7 @@ struct NamModelHost::ModelPair
     std::array<std::unique_ptr<nam::DSP>, 2> models;
     std::array<std::vector<NAM_SAMPLE>, 2> input;
     std::array<std::vector<NAM_SAMPLE>, 2> output;
+    int maximumBlockSize = 512;
 };
 
 NamModelHost::~NamModelHost()
@@ -44,14 +45,11 @@ bool NamModelHost::load (const juce::File& file, double sampleRate, int maximumB
             candidate->output[channel].resize ((size_t) maximumBlockSize);
         }
 
-        for (auto& channelOutput : output)
-            channelOutput.resize ((size_t) maximumBlockSize);
-
+        candidate->maximumBlockSize = maximumBlockSize;
         active.store (candidate.get(), std::memory_order_release);
         while (readers.load (std::memory_order_acquire) != 0)
             juce::Thread::sleep (1);
         owner = std::move (candidate);
-        maximumBlock = maximumBlockSize;
         modelPath = file.getFullPathName();
         return true;
     }
@@ -61,11 +59,13 @@ bool NamModelHost::load (const juce::File& file, double sampleRate, int maximumB
     }
 }
 
-bool NamModelHost::processBlock (const juce::AudioBuffer<float>& input, int channels, int samples) noexcept
+bool NamModelHost::processBlock (const juce::AudioBuffer<float>& input, juce::AudioBuffer<float>& output,
+                                  int channels, int samples) noexcept
 {
     readers.fetch_add (1, std::memory_order_acq_rel);
     auto* model = active.load (std::memory_order_acquire);
-    if (model == nullptr || samples > maximumBlock || channels < 1 || channels > 2)
+    if (model == nullptr || samples > model->maximumBlockSize || channels < 1 || channels > 2
+        || output.getNumSamples() < samples || output.getNumChannels() < channels)
     {
         readers.fetch_sub (1, std::memory_order_release);
         return false;
@@ -83,19 +83,13 @@ bool NamModelHost::processBlock (const juce::AudioBuffer<float>& input, int chan
         NAM_SAMPLE* outputChannels[1] { out.data() };
         model->models[(size_t) channel]->process (inputChannels, outputChannels, samples);
 
+        auto* destination = output.getWritePointer (channel);
         for (int i = 0; i < samples; ++i)
-            output[(size_t) channel][(size_t) i] = static_cast<float> (out[(size_t) i]);
+            destination[i] = static_cast<float> (out[(size_t) i]);
     }
 
     readers.fetch_sub (1, std::memory_order_release);
     return true;
-}
-
-const float* NamModelHost::getOutputData (int channel) const noexcept
-{
-    if (channel < 0 || channel >= (int) output.size() || output[(size_t) channel].empty())
-        return nullptr;
-    return output[(size_t) channel].data();
 }
 
 juce::String NamModelHost::getModelName() const
