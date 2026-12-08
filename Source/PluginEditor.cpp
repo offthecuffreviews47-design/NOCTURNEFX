@@ -1542,13 +1542,15 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // Keep the IR status and user-import controls on NAM Profiles; the factory IR
     // selector itself sits directly below the AMP model selector on the Heavy page.
     cabinetIrNameLabel.setVisible (currentPage == 5);
-    place (cabinetIrNameLabel, 480, 400, 320, 40);
+    // Mirror the NAM profile controls in the adjacent Cabinet IR card.
+    // Both cards use the same left inset and vertical control rhythm.
+    place (cabinetIrNameLabel, 485, 526, 320, 58);
     factoryIrSelector.setVisible (currentPage == 4);
     place (factoryIrSelector, 64, 405, 180, 28);
     importCabinetIrButton.setVisible (currentPage == 5);
     cabinetIrEnabledButton.setVisible (currentPage == 5);
-    place (importCabinetIrButton, 480, 496, 220, 42);
-    place (cabinetIrEnabledButton, 480, 548, 160, 36);
+    place (importCabinetIrButton, 485, 400, 220, 42);
+    place (cabinetIrEnabledButton, 485, 468, 160, 36);
     importNamModelButton.setVisible (currentPage == 5);
     namModelEnabledButton.setVisible (currentPage == 5);
     namModelNameLabel.setVisible (currentPage == 5);
