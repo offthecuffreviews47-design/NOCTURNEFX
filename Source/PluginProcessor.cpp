@@ -87,6 +87,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     heavyFuzzDrive = parameters.getRawParameterValue ("heavyFuzzDrive");
     heavyFuzzBlend = parameters.getRawParameterValue ("heavyFuzzBlend");
     heavyFuzzCharacter = parameters.getRawParameterValue ("heavyFuzzCharacter");
+    heavyFuzzModel = parameters.getRawParameterValue ("heavyFuzzModel");
     heavyCabinetTone = parameters.getRawParameterValue ("heavyCabinetTone");
     heavyDoomWeight = parameters.getRawParameterValue ("heavyDoomWeight");
     heavyDoomDensity = parameters.getRawParameterValue ("heavyDoomDensity");
@@ -194,6 +195,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("heavyFuzzDrive", "Heavy Fuzz Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.72f));
     p.push_back (std::make_unique<Float> ("heavyFuzzBlend", "Heavy Fuzz Blend", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.65f));
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("heavyFuzzCharacter", "Heavy Fuzz Character", juce::StringArray { "Thick", "Gated", "Octave" }, 0));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("heavyFuzzModel", "Heavy Fuzz Model", juce::StringArray { "Classic", "Cloven Hoof Style", "Jupiter Style", "Eons Multi-Fuzz" }, 0));
     p.push_back (std::make_unique<Float> ("heavyCabinetTone", "Heavy Cabinet Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.52f));
     p.push_back (std::make_unique<Float> ("heavyDoomWeight", "Doom Low Weight", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
     p.push_back (std::make_unique<Float> ("heavyDoomDensity", "Doom Density", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.30f));
@@ -383,7 +385,9 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float ampToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * ampToneHz / static_cast<float> (currentSampleRate));
         const int ampCharacter = juce::jlimit (0, 3, juce::roundToInt (heavyAmpCharacter->load() * 3.0f));
         const float characterGain = ampCharacter == 0 ? 1.08f : (ampCharacter == 1 ? 0.94f : (ampCharacter == 2 ? 1.02f : 0.88f));
-        const float fuzzGain = 1.0f + heavyFuzzDrive->load() * 11.0f;
+        const int fuzzModel = juce::jlimit (0, 3, juce::roundToInt (heavyFuzzModel->load() * 3.0f));
+        const float modelGain = fuzzModel == 1 ? 1.28f : (fuzzModel == 2 ? 1.48f : (fuzzModel == 3 ? 1.22f : 1.0f));
+        const float fuzzGain = (1.0f + heavyFuzzDrive->load() * 11.0f) * modelGain;
         const float fuzzNormaliser = juce::jmax (0.001f, std::tanh (fuzzGain));
         const float fuzzBlend = heavyFuzzBlend->load();
         const int fuzzCharacter = juce::jlimit (0, 2, juce::roundToInt (heavyFuzzCharacter->load() * 2.0f));
@@ -410,7 +414,23 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 }
                 if (fuzzOn)
                 {
-                    float fuzzed = std::tanh (shaped * fuzzGain) / fuzzNormaliser;
+                    const float driven = shaped * fuzzGain;
+                    float fuzzed = std::tanh (driven) / fuzzNormaliser;
+                    if (fuzzModel == 1) // Cloven Hoof-inspired: thick sustain with a harder, more compressed clipping edge.
+                    {
+                        const float hardEdge = juce::jlimit (-1.0f, 1.0f, driven * 0.82f);
+                        fuzzed = fuzzed * 0.68f + hardEdge * 0.32f;
+                    }
+                    else if (fuzzModel == 2) // Jupiter-inspired: hotter, denser saturation with a slightly asymmetric texture.
+                    {
+                        const float asym = 0.5f * (std::tanh ((driven + 0.20f) * 1.18f) + std::tanh ((driven - 0.20f) * 1.18f));
+                        fuzzed = asym / juce::jmax (0.001f, std::tanh (fuzzGain * 1.18f));
+                    }
+                    else if (fuzzModel == 3) // Eons-inspired: layered fuzz with a restrained octave-up component.
+                    {
+                        const float octaveTexture = std::copysign (std::sqrt (std::abs (fuzzed)), fuzzed);
+                        fuzzed = fuzzed * 0.76f + octaveTexture * 0.24f;
+                    }
                     if (fuzzCharacter == 1)
                         fuzzed *= juce::jlimit (0.0f, 1.0f, (std::abs (shaped) - 0.012f) * 45.0f);
                     else if (fuzzCharacter == 2)
