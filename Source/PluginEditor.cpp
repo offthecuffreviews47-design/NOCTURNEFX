@@ -1274,7 +1274,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
-    const std::array<juce::String, 5> names { "DRIVE", "CHORUS", "FLANGER", "TAPE ECHO", "SPACE" };
+    const std::array<juce::String, 5> names { "DRIVE", "CHORUS", "FLANG", "TAPE ECHO", "SPACE" };
     const std::array<juce::String, 5> descriptors {
         "AMP DRIVE / TONE", "MODULATION / WIDTH", "JET / RESONANCE",
         "MAGNETIC LOOP / INSTABILITY", "AMBIENCE / DECAY"
@@ -1468,8 +1468,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         place (*labels[(size_t) index], centre - 28, panelTop + 205, 56, 18);
         place (*sliders[(size_t) index], centre - 28, panelTop + 223, 56, 145);
     }
-    place (*labels[30], bayX[2] + 73, panelTop + 390, 56, 18);
-    place (*sliders[30], bayX[2] + 73, panelTop + 408, 56, 145);
+    place (*labels[30], bayX[2] + 67, panelTop + 390, 68, 18);
+    place (*sliders[30], bayX[2] + 67, panelTop + 408, 68, 150);
     for (int i = 27; i <= 30; ++i)
     {
         labels[(size_t) i]->setVisible (currentPage == 0);
