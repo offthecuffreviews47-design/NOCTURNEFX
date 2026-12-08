@@ -611,15 +611,15 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 
     // Dedicated Heavy page controls. Their bypass parameters are true in the
     // processor layout, so none of these stages affects audio until enabled.
-    const std::array<const char*, 8> heavyIDs {
+    const std::array<const char*, 9> heavyIDs {
         "heavyAmpDrive", "heavyAmpTone", "heavyFuzzDrive", "heavyFuzzBlend",
-        "heavyGateThreshold", "heavyCabinetTone", "heavyDoomWeight", "heavyDoomDensity"
+        "heavyGateThreshold", "heavyCabinetTone", "heavyDoomWeight", "heavyDoomDensity", "heavyMix"
     };
-    const std::array<const char*, 8> heavyNames {
+    const std::array<const char*, 9> heavyNames {
         "AMP DRIVE", "AMP TONE", "FUZZ DRIVE", "FUZZ BLEND",
-        "GATE", "CAB TONE", "LOW WEIGHT", "DENSITY"
+        "GATE", "CAB TONE", "LOW WEIGHT", "DENSITY", "HEAVY BLEND"
     };
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         heavySliders[(size_t) i] = std::make_unique<juce::Slider>();
         auto& slider = *heavySliders[(size_t) i];
@@ -664,12 +664,28 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         };
     }
 
-    const std::array<const char*, 2> heavySelectorIDs { "heavyAmpCharacter", "heavyFuzzCharacter" };
-    const std::array<juce::StringArray, 2> heavySelectorItems {
-        juce::StringArray { "British", "American", "Vintage", "Dark" },
-        juce::StringArray { "Thick", "Gated", "Octave" }
+    heavyMasterButton.setClickingTogglesState (true);
+    heavyMasterButton.setColour (juce::ToggleButton::textColourId, bright);
+    heavyMasterButton.setColour (juce::ToggleButton::tickColourId, violet);
+    heavyMasterButton.setTooltip ("Enable or completely bypass the entire Heavy signal-processing section.");
+    addAndMakeVisible (heavyMasterButton);
+    heavyMasterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "heavyEnabled", heavyMasterButton);
+    heavyMasterButton.onClick = [this]
+    {
+        heavyMasterButton.setButtonText (heavyMasterButton.getToggleState() ? "HEAVY ON" : "HEAVY OFF");
     };
-    for (int i = 0; i < 2; ++i)
+    heavyMasterButton.setButtonText (heavyMasterButton.getToggleState() ? "HEAVY ON" : "HEAVY OFF");
+
+    const std::array<const char*, 3> heavySelectorIDs {
+        "heavyAmpCharacter", "heavyFuzzCharacter", "heavyRouting"
+    };
+    const std::array<juce::StringArray, 3> heavySelectorItems {
+        juce::StringArray { "British", "American", "Vintage", "Dark" },
+        juce::StringArray { "Thick", "Gated", "Octave" },
+        juce::StringArray { "Amp Before Effects", "Amp After Effects" }
+    };
+    for (int i = 0; i < 3; ++i)
     {
         heavySelectors[(size_t) i] = std::make_unique<juce::ComboBox>();
         heavySelectors[(size_t) i]->addItemList (heavySelectorItems[(size_t) i], 1);
@@ -1350,24 +1366,27 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 
 
     // Heavy page: three independent bypassable blocks with their own controls.
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         heavyLabels[(size_t) i]->setVisible (currentPage == 4);
         heavySliders[(size_t) i]->setVisible (currentPage == 4);
     }
+    heavyMasterButton.setVisible (currentPage == 4);
+    place (heavyMasterButton, 850, 174, 150, 30);
     for (int i = 0; i < 3; ++i)
     {
         heavyBypassButtons[(size_t) i]->setVisible (currentPage == 4);
         place (*heavyBypassButtons[(size_t) i], 42 + i * 405 + 220, 365, 142, 28);
     }
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 3; ++i)
     {
         heavySelectors[(size_t) i]->setVisible (currentPage == 4);
-        place (*heavySelectors[(size_t) i], i == 0 ? 64 : 469, 360, 180, 34);
+        place (*heavySelectors[(size_t) i], i == 0 ? 64 : (i == 1 ? 469 : 1015), i == 2 ? 174 : 360,
+               i == 2 ? 205 : 180, 34);
     }
-    const std::array<int, 8> heavyX { 92, 252, 486, 596, 706, 892, 1002, 1112 };
-    const std::array<int, 8> heavyY { 438, 438, 438, 438, 625, 438, 438, 438 };
-    for (int i = 0; i < 8; ++i)
+    const std::array<int, 9> heavyX { 92, 252, 486, 596, 706, 892, 1002, 1112, 1002 };
+    const std::array<int, 9> heavyY { 438, 438, 438, 438, 625, 438, 438, 438, 625 };
+    for (int i = 0; i < 9; ++i)
     {
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - 48, heavyY[(size_t) i], 96, 18);
         place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116, 178);
@@ -1377,6 +1396,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     heavySliders[4]->setVisible (currentPage == 4);
     place (*heavyLabels[4], 596, 625, 96, 18);
     place (*heavySliders[4], 586, 643, 116, 115);
+    place (*heavyLabels[8], 954, 625, 96, 18);
+    place (*heavySliders[8], 944, 643, 116, 115);
 
     // Modulation macro selectors belong to the Effects page.
     modulationCharacterLabel.setVisible (currentPage == 0);

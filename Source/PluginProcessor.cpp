@@ -94,6 +94,9 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     heavyAmpBypass = parameters.getRawParameterValue ("heavyAmpBypass");
     heavyFuzzBypass = parameters.getRawParameterValue ("heavyFuzzBypass");
     heavyCabinetBypass = parameters.getRawParameterValue ("heavyCabinetBypass");
+    heavyEnabled = parameters.getRawParameterValue ("heavyEnabled");
+    heavyRouting = parameters.getRawParameterValue ("heavyRouting");
+    heavyMix = parameters.getRawParameterValue ("heavyMix");
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::createParameterLayout()
@@ -195,9 +198,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("heavyDoomWeight", "Doom Low Weight", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
     p.push_back (std::make_unique<Float> ("heavyDoomDensity", "Doom Density", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.30f));
     p.push_back (std::make_unique<Float> ("heavyGateThreshold", "Heavy Gate Threshold", juce::NormalisableRange<float> (0.0f, 0.2f, 0.001f), 0.025f));
-    p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyAmpBypass", "Heavy Amp Bypass", true));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyAmpBypass", "Heavy Amp Bypass", false));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyFuzzBypass", "Heavy Fuzz Bypass", true));
-    p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyCabinetBypass", "Heavy Cabinet Bypass", true));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyCabinetBypass", "Heavy Cabinet Bypass", false));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("heavyEnabled", "Heavy Enabled", false));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("heavyRouting", "Heavy Routing",
+        juce::StringArray { "Amp Before Effects", "Amp After Effects" }, 0));
+    p.push_back (std::make_unique<Float> ("heavyMix", "Heavy Blend", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 1.0f));
     return { p.begin(), p.end() };
 }
 
@@ -273,6 +280,12 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     synthEnvelope = 0.0f;
     tremoloPhase = 0.0;
     eqLowState = { 0.0f, 0.0f }; eqMidLowState = { 0.0f, 0.0f }; eqMidHighState = { 0.0f, 0.0f }; overdriveToneState = { 0.0f, 0.0f };
+    heavyAmpToneState = { 0.0f, 0.0f };
+    heavyCabinetInputState = { 0.0f, 0.0f };
+    heavyCabinetHighState = { 0.0f, 0.0f };
+    heavyCabinetLowState = { 0.0f, 0.0f };
+    heavyDoomLowState = { 0.0f, 0.0f };
+    heavyGateEnvelope = { 0.0f, 0.0f };
 }
 
 void NOCTURNEFXAudioProcessor::releaseResources()
@@ -349,9 +362,96 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const bool modToFilter = modTarget == 3 || modTarget == 4;
     float blockDrive = 0.0f;
 
-    // Heavy DSP temporarily disabled: the Heavy page is UI-only until its
-    // processing is redesigned and independently validated. This guarantees
-    // the new section cannot alter the established signal path.
+    // Heavy is a separately enabled insert, placed before or after the existing effects.
+    // It has no regenerative routing: each sample passes through the insert once.
+    auto processHeavyInsert = [&]()
+    {
+        if (heavyEnabled->load (std::memory_order_relaxed) < 0.5f)
+            return;
+        const bool ampOn = heavyAmpBypass->load (std::memory_order_relaxed) < 0.5f;
+        const bool fuzzOn = heavyFuzzBypass->load (std::memory_order_relaxed) < 0.5f;
+        const bool cabinetOn = heavyCabinetBypass->load (std::memory_order_relaxed) < 0.5f;
+        if (! ampOn && ! fuzzOn && ! cabinetOn)
+            return;
+        const float blend = juce::jlimit (0.0f, 1.0f, heavyMix->load (std::memory_order_relaxed));
+        if (blend <= 0.0001f)
+            return;
+
+        const float ampGain = 1.0f + heavyAmpDrive->load() * 4.0f;
+        const float ampNormaliser = juce::jmax (0.001f, std::tanh (ampGain));
+        const float ampToneHz = 1800.0f + heavyAmpTone->load() * 5200.0f;
+        const float ampToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * ampToneHz / static_cast<float> (currentSampleRate));
+        const int ampCharacter = juce::jlimit (0, 3, juce::roundToInt (heavyAmpCharacter->load() * 3.0f));
+        const float characterGain = ampCharacter == 0 ? 1.08f : (ampCharacter == 1 ? 0.94f : (ampCharacter == 2 ? 1.02f : 0.88f));
+        const float fuzzGain = 1.0f + heavyFuzzDrive->load() * 11.0f;
+        const float fuzzNormaliser = juce::jmax (0.001f, std::tanh (fuzzGain));
+        const float fuzzBlend = heavyFuzzBlend->load();
+        const int fuzzCharacter = juce::jlimit (0, 2, juce::roundToInt (heavyFuzzCharacter->load() * 2.0f));
+        const float doomWeight = heavyDoomWeight->load();
+        const float doomDensity = heavyDoomDensity->load();
+        const float gateThresholdValue = heavyGateThreshold->load();
+        const float hpCoeff = std::exp (-juce::MathConstants<float>::twoPi * (55.0f + doomWeight * 55.0f) / static_cast<float> (currentSampleRate));
+        const float lpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * (3200.0f + heavyCabinetTone->load() * 4300.0f) / static_cast<float> (currentSampleRate));
+        const float doomCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 135.0f / static_cast<float> (currentSampleRate));
+
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            auto* data = buffer.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float dry = data[i];
+                float shaped = dry;
+                if (ampOn)
+                {
+                    const float driven = std::tanh (shaped * ampGain) / ampNormaliser;
+                    heavyAmpToneState[channel] += ampToneCoeff * (driven - heavyAmpToneState[channel]);
+                    shaped = (driven * 0.35f + heavyAmpToneState[channel] * 0.65f) * characterGain;
+                }
+                if (fuzzOn)
+                {
+                    float fuzzed = std::tanh (shaped * fuzzGain) / fuzzNormaliser;
+                    if (fuzzCharacter == 1)
+                        fuzzed *= juce::jlimit (0.0f, 1.0f, (std::abs (shaped) - 0.012f) * 45.0f);
+                    else if (fuzzCharacter == 2)
+                        fuzzed = std::copysign (std::sqrt (std::abs (fuzzed)), fuzzed);
+                    shaped = shaped * (1.0f - fuzzBlend) + fuzzed * fuzzBlend;
+                }
+                if (doomDensity > 0.0001f)
+                {
+                    const float dense = std::tanh (shaped * (1.0f + doomDensity * 2.2f));
+                    shaped += (dense - shaped) * (doomDensity * 0.45f);
+                }
+                if (cabinetOn)
+                {
+                    const float highPassed = hpCoeff * (heavyCabinetHighState[channel] + shaped - heavyCabinetInputState[channel]);
+                    heavyCabinetInputState[channel] = shaped;
+                    heavyCabinetHighState[channel] = highPassed;
+                    heavyCabinetLowState[channel] += lpCoeff * (highPassed - heavyCabinetLowState[channel]);
+                    shaped = heavyCabinetLowState[channel];
+                }
+                if (doomWeight > 0.0001f)
+                {
+                    heavyDoomLowState[channel] += doomCoeff * (shaped - heavyDoomLowState[channel]);
+                    shaped += heavyDoomLowState[channel] * doomWeight * 0.32f;
+                }
+                if (gateThresholdValue > 0.0001f)
+                {
+                    const float envCoeff = std::abs (shaped) > heavyGateEnvelope[channel] ? 0.995f : 0.9995f;
+                    heavyGateEnvelope[channel] = envCoeff * heavyGateEnvelope[channel] + (1.0f - envCoeff) * std::abs (shaped);
+                    const float gate = juce::jlimit (0.0f, 1.0f, (heavyGateEnvelope[channel] - gateThresholdValue) / juce::jmax (0.001f, gateThresholdValue));
+                    shaped *= gate;
+                }
+                // Fixed soft ceiling prevents post-reverb/delay gain spikes from overwhelming the output.
+                shaped = std::tanh (shaped * 1.15f) * 0.82f;
+                data[i] = dry + (shaped - dry) * blend;
+            }
+        }
+    };
+
+    const bool heavyAfterEffects = heavyRouting->load (std::memory_order_relaxed) >= 0.5f;
+    if (! heavyAfterEffects)
+        processHeavyInsert();
 
     // Legacy Preamp saturation and its injected hiss have been removed from the signal path.
     // Amp-style overdrive: stronger soft clipping as Drive rises, with a restrained speaker-like top end.
@@ -893,6 +993,9 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             }
         }
     }
+    if (heavyAfterEffects)
+        processHeavyInsert();
+
     buffer.applyGain (outputGain);
 
     // Measure the current output signal level after processing.

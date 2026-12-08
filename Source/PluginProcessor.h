@@ -78,6 +78,12 @@ private:
     std::array<float, 2> cabinetLowState { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
+    std::array<float, 2> heavyAmpToneState { 0.0f, 0.0f };
+    std::array<float, 2> heavyCabinetInputState { 0.0f, 0.0f };
+    std::array<float, 2> heavyCabinetHighState { 0.0f, 0.0f };
+    std::array<float, 2> heavyCabinetLowState { 0.0f, 0.0f };
+    std::array<float, 2> heavyDoomLowState { 0.0f, 0.0f };
+    std::array<float, 2> heavyGateEnvelope { 0.0f, 0.0f };
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> inputBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
@@ -175,6 +181,9 @@ private:
     std::atomic<float>* heavyAmpBypass = nullptr;
     std::atomic<float>* heavyFuzzBypass = nullptr;
     std::atomic<float>* heavyCabinetBypass = nullptr;
+    std::atomic<float>* heavyEnabled = nullptr;
+    std::atomic<float>* heavyRouting = nullptr;
+    std::atomic<float>* heavyMix = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };

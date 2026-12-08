@@ -69,13 +69,15 @@ private:
     juce::TextButton tonePageButton { "TONE" };
     juce::TextButton heavyPageButton { "HEAVY" };
     int currentPage = 0; // 0 = Effects, 1 = Modular Voice, 2 = Tone, 3 = Settings, 4 = Heavy
-    std::array<std::unique_ptr<juce::Slider>, 8> heavySliders;
-    std::array<std::unique_ptr<juce::Label>, 8> heavyLabels;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 8> heavyAttachments;
+    std::array<std::unique_ptr<juce::Slider>, 9> heavySliders;
+    std::array<std::unique_ptr<juce::Label>, 9> heavyLabels;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 9> heavyAttachments;
     std::array<std::unique_ptr<juce::ToggleButton>, 3> heavyBypassButtons;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 3> heavyBypassAttachments;
-    std::array<std::unique_ptr<juce::ComboBox>, 2> heavySelectors;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 2> heavySelectorAttachments;
+    std::array<std::unique_ptr<juce::ComboBox>, 3> heavySelectors;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 3> heavySelectorAttachments;
+    juce::ToggleButton heavyMasterButton { "HEAVY OFF" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> heavyMasterAttachment;
     void setPage (int page);
     std::array<std::unique_ptr<juce::ComboBox>, 6> modeSelectors;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> modeAttachments;
