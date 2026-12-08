@@ -742,7 +742,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
-        slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        // Restore the fine hardware-style outline around each numeric readout.
+        slider.setColour (juce::Slider::textBoxOutlineColourId, lavender.withAlpha (0.62f));
         slider.setColour (juce::Slider::textBoxHighlightColourId, violet);
         addAndMakeVisible (slider);
         heavyLabels[(size_t) i] = std::make_unique<juce::Label>();
@@ -1533,8 +1534,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         constexpr int sliderY = 456;
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
                labelY, labelWidth, 18);
+        // A shorter slider bounds the readout higher beneath the rotary control,
+        // matching the tighter number placement used elsewhere in the interface.
         place (*heavySliders[(size_t) i], heavyX[(size_t) i] - controlWidth / 2,
-               sliderY, controlWidth, 178);
+               sliderY, controlWidth, 160);
     }
     // Gate, fuzz shaping and overall blend occupy the lower control row.
 
