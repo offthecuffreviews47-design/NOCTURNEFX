@@ -1608,9 +1608,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     namLoaderArtworkButton.setVisible (currentPage == 4);
     namLoaderLinkLabel.setVisible (currentPage == 4);
-    // Keep the NAM shortcut beneath the AMP controls, inside the amp section.
-    place (namLoaderArtworkButton, 64, 650, 112, 48);
-    place (namLoaderLinkLabel, 184, 655, 205, 38);
+    // Align the NAM shortcut's left edge with the AMP selector and enlarge its artwork.
+    place (namLoaderArtworkButton, 64, 644, 112, 60);
+    place (namLoaderLinkLabel, 176, 655, 213, 38);
 
     // Centre the Heavy controls within their respective section cards.
     // The Fuzz Engine's four controls share one balanced, centred row.
