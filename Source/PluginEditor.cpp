@@ -1416,6 +1416,32 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                 30, 882, 500, 10, juce::Justification::left);
 }
 
+#if JucePlugin_Build_Standalone
+void NOCTURNEFXAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
+{
+    // The empty upper strip doubles as a drag handle if the native title bar
+    // is obscured or positioned outside the visible desktop area.
+    if (event.y <= 54)
+        if (auto* window = getTopLevelComponent())
+        {
+            standaloneWindowDragOffset = event.getScreenPosition() - window->getScreenPosition();
+            draggingStandaloneWindow = true;
+        }
+}
+
+void NOCTURNEFXAudioProcessorEditor::mouseDrag (const juce::MouseEvent& event)
+{
+    if (draggingStandaloneWindow)
+        if (auto* window = getTopLevelComponent())
+            window->setTopLeftPosition (event.getScreenPosition() - standaloneWindowDragOffset);
+}
+
+void NOCTURNEFXAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
+{
+    draggingStandaloneWindow = false;
+}
+#endif
+
 void NOCTURNEFXAudioProcessorEditor::resized()
 {
     const float sx = static_cast<float> (getWidth()) / 1280.0f;
