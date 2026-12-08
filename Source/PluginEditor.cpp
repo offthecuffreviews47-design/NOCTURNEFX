@@ -991,7 +991,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("Choose a factory IR or import your own WAV cabinet response.",
                     480, 565, 320, 42, juce::Justification::centredLeft);
         g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f)));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f, juce::Font::plain)));
         g.drawFittedText ("Enable USER IR to use your imported impulse response. Factory choices are available in the dropdown.",
                           juce::Rectangle<int> (480, 610, 320, 64), juce::Justification::topLeft, 4);
         g.setColour (bright);
@@ -999,7 +999,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("Choose a compatible .nam capture.",
                     878, 420, 320, 30, juce::Justification::centredLeft);
         g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::plain)));
         g.drawFittedText ("NOCTURNEFX copies imported captures into its application-data folder so the plugin can find them again.",
                           juce::Rectangle<int> (878, 462, 320, 100), juce::Justification::topLeft, 4);
         return;
