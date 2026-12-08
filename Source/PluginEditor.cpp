@@ -989,11 +989,11 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
         g.drawText ("Choose a factory IR or import your own WAV cabinet response.",
-                    480, 565, 320, 42, juce::Justification::centredLeft);
+                    480, 626, 320, 24, juce::Justification::centredLeft);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f, juce::Font::plain)));
         g.drawFittedText ("Enable USER IR to use your imported impulse response. Factory choices are available in the dropdown.",
-                          juce::Rectangle<int> (480, 610, 320, 64), juce::Justification::topLeft, 4);
+                          juce::Rectangle<int> (480, 652, 320, 44), juce::Justification::topLeft, 3);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
         g.drawText ("Choose a compatible .nam capture.",
@@ -1544,9 +1544,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     importCabinetIrButton.setVisible (currentPage == 5);
     cabinetIrEnabledButton.setVisible (currentPage == 5);
     cabinetIrNameLabel.setVisible (currentPage == 5);
-    place (importCabinetIrButton, 480, 452, 220, 36);
-    place (cabinetIrEnabledButton, 710, 452, 120, 36);
-    place (cabinetIrNameLabel, 480, 500, 320, 48);
+    // Stack Cabinet IR actions vertically, matching the NAM Profile controls.
+    place (importCabinetIrButton, 480, 452, 220, 42);
+    place (cabinetIrEnabledButton, 480, 504, 160, 36);
+    place (cabinetIrNameLabel, 480, 556, 320, 58);
     importNamModelButton.setVisible (currentPage == 5);
     namModelEnabledButton.setVisible (currentPage == 5);
     namModelNameLabel.setVisible (currentPage == 5);
@@ -1604,8 +1605,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     namLoaderArtworkButton.setVisible (currentPage == 4);
     namLoaderLinkLabel.setVisible (currentPage == 4);
-    place (namLoaderArtworkButton, 64, 350, 112, 48);
-    place (namLoaderLinkLabel, 188, 356, 210, 38);
+    // Keep the NAM shortcut beneath the AMP controls, inside the amp section.
+    place (namLoaderArtworkButton, 78, 650, 112, 48);
+    place (namLoaderLinkLabel, 198, 655, 205, 38);
 
     // Each control is positioned from the centre of its own section.
     // The five cabinet controls use a compact, evenly spaced row; all readouts
