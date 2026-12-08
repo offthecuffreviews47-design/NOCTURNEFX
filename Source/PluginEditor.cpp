@@ -1818,6 +1818,14 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
 
 void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
 {
+    // Factory guitar presets must not inherit the Heavy section from a preset
+    // selected immediately beforehand.
+    for (const auto& setting : std::array<std::pair<const char*, float>, 4> {{
+             { "heavyEnabled", 0.0f }, { "heavyAmpBypass", 1.0f },
+             { "heavyFuzzBypass", 1.0f }, { "heavyCabinetBypass", 1.0f } }})
+        if (auto* parameter = audioProcessor.parameters.getParameter (setting.first))
+            parameter->setValueNotifyingHost (setting.second);
+
     if (index == 8)
     {
         const std::array<std::pair<const char*, float>, 16> jc120 {{
