@@ -160,7 +160,7 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
 juce::Font NocturneLookAndFeel::getComboBoxFont (juce::ComboBox&)
 {
     // Keep selector text visually balanced with the taller artwork.
-    return juce::Font (juce::FontOptions ("Arial", 16.0f, juce::Font::bold));
+    return juce::Font (juce::FontOptions ("Arial", 17.0f, juce::Font::bold));
 }
 
 void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
@@ -1202,7 +1202,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (currentPage == 0);
-    place (presetSelector, 470, 120, 480, 30);
+    place (presetSelector, 470, 120, 480, 42);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
