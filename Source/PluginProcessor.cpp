@@ -1153,7 +1153,17 @@ bool NOCTURNEFXAudioProcessor::loadFactoryCabinetImpulseResponse (int index)
         return false;
 
     int dataSize = 0;
-    const auto* data = BinaryData::getNamedResource (factoryIRs[(size_t) index].resource, dataSize);
+    const char* resourceName = nullptr;
+    for (int resourceIndex = 0; resourceIndex < BinaryData::namedResourceListSize; ++resourceIndex)
+    {
+        const char* candidateName = BinaryData::namedResourceList[resourceIndex];
+        if (juce::String (candidateName).endsWith (factoryIRs[(size_t) index].resource))
+        {
+            resourceName = candidateName;
+            break;
+        }
+    }
+    const auto* data = resourceName != nullptr ? BinaryData::getNamedResource (resourceName, dataSize) : nullptr;
     if (data == nullptr || dataSize <= 0)
         return false;
 
@@ -1163,7 +1173,8 @@ bool NOCTURNEFXAudioProcessor::loadFactoryCabinetImpulseResponse (int index)
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels < 1 || reader->numChannels > 2)
         return false;
 
-    const int length = (int) juce::jmin<int64> (reader->lengthInSamples, 131072);
+    const auto boundedLength = juce::jmin (reader->lengthInSamples, static_cast<decltype (reader->lengthInSamples)> (131072));
+    const int length = static_cast<int> (boundedLength);
     juce::AudioBuffer<float> impulse ((int) reader->numChannels, length);
     if (! reader->read (&impulse, 0, length, 0, true, true))
         return false;
