@@ -989,11 +989,11 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
         g.drawText ("Choose a factory IR or import your own WAV cabinet response.",
-                    480, 626, 320, 24, juce::Justification::centredLeft);
+                    480, 620, 320, 24, juce::Justification::centredLeft);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f, juce::Font::plain)));
         g.drawFittedText ("Enable USER IR to use your imported impulse response. Factory choices are available in the dropdown.",
-                          juce::Rectangle<int> (480, 652, 320, 44), juce::Justification::topLeft, 3);
+                          juce::Rectangle<int> (480, 648, 320, 44), juce::Justification::topLeft, 3);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
         g.drawText ("Choose a compatible .nam capture.",
@@ -1540,14 +1540,15 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
     const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
     factoryIrSelector.setVisible (currentPage == 5);
-    place (factoryIrSelector, 480, 400, 310, 36);
+    // Cabinet IR mirrors the NAM card's vertical control stack, with its status first.
+    cabinetIrNameLabel.setVisible (currentPage == 5);
+    place (cabinetIrNameLabel, 480, 400, 320, 40);
+    factoryIrSelector.setVisible (currentPage == 5);
+    place (factoryIrSelector, 480, 448, 310, 36);
     importCabinetIrButton.setVisible (currentPage == 5);
     cabinetIrEnabledButton.setVisible (currentPage == 5);
-    cabinetIrNameLabel.setVisible (currentPage == 5);
-    // Stack Cabinet IR actions vertically, matching the NAM Profile controls.
-    place (importCabinetIrButton, 480, 452, 220, 42);
-    place (cabinetIrEnabledButton, 480, 504, 160, 36);
-    place (cabinetIrNameLabel, 480, 556, 320, 58);
+    place (importCabinetIrButton, 480, 496, 220, 42);
+    place (cabinetIrEnabledButton, 480, 548, 160, 36);
     importNamModelButton.setVisible (currentPage == 5);
     namModelEnabledButton.setVisible (currentPage == 5);
     namModelNameLabel.setVisible (currentPage == 5);
@@ -1595,7 +1596,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         heavySelectors[(size_t) i]->setVisible (currentPage == 4);
         if (i == 0)
-            place (*heavySelectors[(size_t) i], 64, 405, 180, 28);
+            place (*heavySelectors[(size_t) i], 64, 365, 180, 28);
         else if (i == 1)
             place (*heavySelectors[(size_t) i], 469, 360, 180, 34);
         else if (i == 2)
@@ -1606,8 +1607,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     namLoaderArtworkButton.setVisible (currentPage == 4);
     namLoaderLinkLabel.setVisible (currentPage == 4);
     // Keep the NAM shortcut beneath the AMP controls, inside the amp section.
-    place (namLoaderArtworkButton, 78, 650, 112, 48);
-    place (namLoaderLinkLabel, 198, 655, 205, 38);
+    place (namLoaderArtworkButton, 64, 650, 112, 48);
+    place (namLoaderLinkLabel, 184, 655, 205, 38);
 
     // Each control is positioned from the centre of its own section.
     // The five cabinet controls use a compact, evenly spaced row; all readouts
