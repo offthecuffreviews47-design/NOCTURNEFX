@@ -646,7 +646,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         }
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 11.0f, juce::Font::bold)));
-        g.drawText ("PRESET LIBRARY", 58, 680, 210, 20, juce::Justification::left);
         g.drawText ("MASTER OUTPUT", 490, 680, 210, 20, juce::Justification::left);
         return;
     }
@@ -869,14 +868,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("NOCTURNE FX  •  TONE SHAPING / MODULATION",
                     30, 882, 500, 10, juce::Justification::left);
         return;
-    }
-
-    // Preset label sits in the header gap above the unchanged Effects bays.
-    if (currentPage == 0)
-    {
-        g.setColour (bright);
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 14.0f, juce::Font::bold)));
-        g.drawText ("PRESET LIBRARY", 338, 123, 124, 26, juce::Justification::centredLeft);
     }
 
     // Five dedicated effect bays; the two-control Preamp is intentionally compact.
@@ -1202,7 +1193,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (currentPage == 0);
-    place (presetSelector, 470, 120, 480, 42);
+    place (presetSelector, 360, 116, 480, 42);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
