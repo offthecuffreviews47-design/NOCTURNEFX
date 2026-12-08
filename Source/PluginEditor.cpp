@@ -677,18 +677,21 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     };
     heavyMasterButton.setButtonText (heavyMasterButton.getToggleState() ? "HEAVY ON" : "HEAVY OFF");
 
-    const std::array<const char*, 3> heavySelectorIDs {
-        "heavyAmpCharacter", "heavyFuzzCharacter", "heavyRouting"
+    const std::array<const char*, 4> heavySelectorIDs {
+        "heavyAmpCharacter", "heavyFuzzCharacter", "heavyRouting", "heavyFuzzModel"
     };
-    const std::array<juce::StringArray, 3> heavySelectorItems {
+    const std::array<juce::StringArray, 4> heavySelectorItems {
         juce::StringArray { "British", "American", "Vintage", "Dark" },
         juce::StringArray { "Thick", "Gated", "Octave" },
-        juce::StringArray { "Amp Before Effects", "Amp After Effects" }
+        juce::StringArray { "Amp Before Effects", "Amp After Effects" },
+        juce::StringArray { "Classic", "Cloven Hoof Style", "Jupiter Style", "Eons Multi-Fuzz" }
     };
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
     {
         heavySelectors[(size_t) i] = std::make_unique<juce::ComboBox>();
         heavySelectors[(size_t) i]->addItemList (heavySelectorItems[(size_t) i], 1);
+        if (i == 3)
+            heavySelectors[(size_t) i]->setTooltip ("Choose the Heavy fuzz voicing: Classic or pedal-inspired Cloven Hoof, Jupiter, and Eons-style textures.");
         addAndMakeVisible (*heavySelectors[(size_t) i]);
         heavySelectorAttachments[(size_t) i] =
             std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
@@ -1378,11 +1381,17 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         heavyBypassButtons[(size_t) i]->setVisible (currentPage == 4);
         place (*heavyBypassButtons[(size_t) i], 42 + i * 405 + 220, 365, 142, 28);
     }
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
     {
         heavySelectors[(size_t) i]->setVisible (currentPage == 4);
-        place (*heavySelectors[(size_t) i], i == 0 ? 64 : (i == 1 ? 469 : 1015), i == 2 ? 174 : 360,
-               i == 2 ? 205 : 180, 34);
+        if (i == 0)
+            place (*heavySelectors[(size_t) i], 64, 360, 180, 34);
+        else if (i == 1)
+            place (*heavySelectors[(size_t) i], 469, 360, 180, 34);
+        else if (i == 2)
+            place (*heavySelectors[(size_t) i], 1015, 174, 205, 34);
+        else
+            place (*heavySelectors[(size_t) i], 469, 402, 180, 32);
     }
     const std::array<int, 9> heavyX { 92, 252, 486, 596, 706, 892, 1002, 1112, 1002 };
     const std::array<int, 9> heavyY { 438, 438, 438, 438, 625, 438, 438, 438, 625 };
