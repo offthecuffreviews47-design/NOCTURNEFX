@@ -57,6 +57,30 @@ namespace
         return enhanced;
     }
 
+    juce::Image restoreCrescentLogoColour (juce::Image source, float alphaBoost)
+    {
+        if (! source.isValid())
+            return source;
+        auto enhanced = source.createCopy();
+        const auto liftChannel = [] (int value, int lift)
+        {
+            return juce::jlimit (0, 255, value + lift + value / 3);
+        };
+        for (int y = 0; y < enhanced.getHeight(); ++y)
+            for (int x = 0; x < enhanced.getWidth(); ++x)
+            {
+                const auto pixel = enhanced.getPixelAt (x, y);
+                if (pixel.getAlpha() == 0)
+                    continue;
+                enhanced.setPixelAt (x, y, juce::Colour::fromRGBA (
+                    (juce::uint8) liftChannel (pixel.getRed(), 12),
+                    (juce::uint8) liftChannel (pixel.getGreen(), 3),
+                    (juce::uint8) liftChannel (pixel.getBlue(), 28),
+                    (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (pixel.getAlpha() * alphaBoost))));
+            }
+        return enhanced;
+    }
+
     std::shared_ptr<juce::Drawable> loadCachedSvg (const char* data, int size)
     {
         if (auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, size)))
@@ -79,7 +103,7 @@ namespace
             settings = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
             savePreset = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
             background = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg, BinaryData::Background_jpegSize);
-            crescentLogo = juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize);
+            crescentLogo = restoreCrescentLogoColour (juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize), 1.9f);
             wordmarkLogo = boostWordmarkOpacity (juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize), 2.1f);
             switchSvg = loadCachedSvg (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize);
             backgroundSvg = loadCachedSvg (BinaryData::NocturneBackground_svg, BinaryData::NocturneBackground_svgSize);
@@ -630,7 +654,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Minimal brand-led masthead: no enclosing fascia or top control box.
     if (crescentLogoImage.isValid())
-        g.drawImageWithin (crescentLogoImage, 0, -12, 150, 142,
+        g.drawImageWithin (crescentLogoImage, -14, -28, 150, 142,
                            juce::RectanglePlacement::centred);
     if (nocturneWordmarkImage.isValid())
         g.drawImageWithin (nocturneWordmarkImage, 230, 0, 820, 91,
