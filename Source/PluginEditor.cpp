@@ -428,22 +428,25 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     // Create the platform-specific preset directory when the plugin UI opens,
     // so users have a ready-made destination for manually installed XML presets.
     presetFolder.createDirectory();
+    presetFolder.getChildFile ("Bass").createDirectory();
+    presetFolder.getChildFile ("Heavy").createDirectory();
+    presetFolder.getChildFile ("Expansion Packs").createDirectory();
     refreshPresetList();
     presetSelector.onChange = [this]
     {
         if (changingPresetList) return;
         const int id = presetSelector.getSelectedId();
-        if (id >= 1 && id <= 9) loadFactoryPreset (id - 1);
+        if (id >= 1 && id <= 9)
+            loadFactoryPreset (id - 1);
+        else if (id >= 20 && id <= 24)
+            loadBassPreset (id - 20);
         else if (id >= 1000)
         {
-            juce::Array<juce::File> files;
-            presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
-            files.sort();
             const int index = id - 1000;
-            if (juce::isPositiveAndBelow (index, files.size()))
+            if (juce::isPositiveAndBelow (index, static_cast<int> (presetFiles.size())))
             {
-                auto xml = juce::XmlDocument::parse (files.getReference (index));
-                if (xml != nullptr)
+                auto xml = juce::XmlDocument::parse (presetFiles[static_cast<size_t> (index)]);
+                if (xml != nullptr && xml->hasTagName ("PARAMETERS"))
                 {
                     audioProcessor.parameters.replaceState (juce::ValueTree::fromXml (*xml));
                     audioProcessor.restoreAuxiliaryAssetsFromState();
@@ -1744,19 +1747,79 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
 {
     changingPresetList = true;
     presetSelector.clear();
-    const std::array<juce::String, 9> names { "Cold Concrete", "Midnight Chorus",
+    presetFiles.clear();
+
+    const std::array<juce::String, 9> factoryNames { "Cold Concrete", "Midnight Chorus",
         "Distant Signal", "Rusty Tape", "Blackout Hall", "Post-Punk Clean",
         "Drowned Guitar", "Nocturnal Drive", "JC-120 Clean" };
     presetSelector.addSectionHeading ("FACTORY PRESETS");
-    for (int i = 0; i < 9; ++i) presetSelector.addItem (names[static_cast<size_t> (i)], i + 1);
+    for (int i = 0; i < static_cast<int> (factoryNames.size()); ++i)
+        presetSelector.addItem (factoryNames[static_cast<size_t> (i)], i + 1);
+
+    const std::array<juce::String, 5> bassNames { "Midnight Plectrum", "Cold Wire",
+        "Concrete Pulse", "Black Glass Bass", "Afterhours Motorik" };
     presetSelector.addSeparator();
-    presetSelector.addSectionHeading ("USER PRESETS");
-    juce::Array<juce::File> files;
-    if (presetFolder.isDirectory())
-        presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
-    files.sort();
-    for (int i = 0; i < files.size(); ++i)
-        presetSelector.addItem (files.getReference (i).getFileNameWithoutExtension(), 1000 + i);
+    presetSelector.addSectionHeading ("BASS — POST-PUNK");
+    for (int i = 0; i < static_cast<int> (bassNames.size()); ++i)
+        presetSelector.addItem (bassNames[static_cast<size_t> (i)], 20 + i);
+
+    auto addPresetFiles = [this] (const juce::String& heading, const juce::File& folder)
+    {
+        juce::Array<juce::File> files;
+        if (folder.isDirectory())
+            folder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
+        files.sort();
+        if (files.isEmpty())
+            return;
+
+        presetSelector.addSeparator();
+        presetSelector.addSectionHeading (heading);
+        for (const auto& file : files)
+        {
+            const int itemId = 1000 + static_cast<int> (presetFiles.size());
+            presetFiles.push_back (file);
+            presetSelector.addItem (file.getFileNameWithoutExtension(), itemId);
+        }
+    };
+
+    // User-installed bass and heavy presets live in their own folders.
+    addPresetFiles ("BASS PRESETS", presetFolder.getChildFile ("Bass"));
+    addPresetFiles ("HEAVY / DOOMGAZE", presetFolder.getChildFile ("Heavy"));
+
+    // Each expansion collection gets its own named heading. Install a pack by
+    // extracting its XML files into Expansion Packs/<Collection Name>/.
+    const auto expansionsRoot = presetFolder.getChildFile ("Expansion Packs");
+    juce::Array<juce::File> expansionFolders;
+    if (expansionsRoot.isDirectory())
+        expansionsRoot.findChildFiles (expansionFolders, juce::File::findDirectories, false);
+    expansionFolders.sort();
+    bool hasExpansionFiles = false;
+    for (const auto& folder : expansionFolders)
+    {
+        juce::Array<juce::File> files;
+        folder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
+        if (! files.isEmpty())
+        {
+            if (! hasExpansionFiles)
+            {
+                presetSelector.addSeparator();
+                presetSelector.addSectionHeading ("EXPANSION PACKS");
+                hasExpansionFiles = true;
+            }
+            files.sort();
+            presetSelector.addSectionHeading (folder.getFileName());
+            for (const auto& file : files)
+            {
+                const int itemId = 1000 + static_cast<int> (presetFiles.size());
+                presetFiles.push_back (file);
+                presetSelector.addItem (file.getFileNameWithoutExtension(), itemId);
+            }
+        }
+    }
+
+    // Backwards-compatible: XML presets saved in the original root folder
+    // continue to appear under USER PRESETS.
+    addPresetFiles ("USER PRESETS", presetFolder);
     presetSelector.setSelectedId (1, juce::dontSendNotification);
     changingPresetList = false;
 }
@@ -1814,6 +1877,68 @@ void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
             p->setValueNotifyingHost (1.0f);
 }
 
+void NOCTURNEFXAudioProcessorEditor::loadBassPreset (int index)
+{
+    // Five direct bass-guitar voicings aimed at post-punk: defined pick attack,
+    // restrained saturation, controlled low end and optional chorus/delay.
+    struct BassVoice
+    {
+        float drive, tone, chorusRate, chorusDepth, chorusMix;
+        float delayTime, delayFeedback, delayMix;
+        float tapeSat, reverbSize, reverbDamping, reverbMix;
+        float eqLow, eqMid, eqHigh, compressor, overdrive;
+    };
+    static const std::array<BassVoice, 5> presets {{
+        { .12f,.42f,.18f,.18f,.08f, 310,.16f,.06f,.12f,.30f,.68f,.08f, 2.8f,1.4f,-1.2f,.62f,.08f },
+        { .08f,.34f,.12f,.10f,.04f, 280,.12f,.04f,.08f,.24f,.78f,.05f, 3.6f,2.0f,-1.8f,.70f,.04f },
+        { .18f,.50f,.24f,.30f,.18f, 390,.22f,.10f,.22f,.42f,.58f,.12f, 2.2f,2.8f,-.8f,.58f,.14f },
+        { .22f,.28f,.10f,.08f,.03f, 240,.10f,.03f,.30f,.22f,.82f,.04f, 4.0f,1.2f,-2.4f,.72f,.18f },
+        { .10f,.58f,.32f,.22f,.12f, 460,.28f,.12f,.16f,.36f,.62f,.10f, 2.4f,2.2f,-.4f,.55f,.06f }
+    }};
+    if (! juce::isPositiveAndBelow (index, static_cast<int> (presets.size())))
+        return;
+
+    const auto& p = presets[static_cast<size_t> (index)];
+    auto setFloat = [this] (const char* id, float value)
+    {
+        if (auto* parameter = audioProcessor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    };
+    auto setSwitch = [this] (const char* id, bool enabled)
+    {
+        if (auto* parameter = audioProcessor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (enabled ? 1.0f : 0.0f);
+    };
+
+    setFloat ("drive", p.drive); setFloat ("tone", p.tone);
+    setFloat ("chorusRate", p.chorusRate); setFloat ("chorusDepth", p.chorusDepth);
+    setFloat ("chorusMix", p.chorusMix); setFloat ("delayTime", p.delayTime);
+    setFloat ("delayFeedback", p.delayFeedback); setFloat ("delayMix", p.delayMix);
+    setFloat ("tapeSaturation", p.tapeSat); setFloat ("tapeWow", .02f);
+    setFloat ("tapeFlutter", .01f); setFloat ("reverbSize", p.reverbSize);
+    setFloat ("reverbDamping", p.reverbDamping); setFloat ("reverbMix", p.reverbMix);
+    setFloat ("eqLow", p.eqLow); setFloat ("eqMid", p.eqMid); setFloat ("eqHigh", p.eqHigh);
+    setFloat ("compressorAmount", p.compressor); setFloat ("overdriveGain", p.overdrive);
+    setFloat ("overdriveTone", .38f); setFloat ("output", 0.0f);
+    setFloat ("bassMix", 0.0f); setFloat ("bassDrive", 0.0f);
+    setFloat ("heavyMix", 0.0f);
+
+    setSwitch ("preampBypass", false); setSwitch ("chorusBypass", p.chorusMix < .01f);
+    setSwitch ("delayBypass", p.delayMix < .01f); setSwitch ("spaceBypass", p.reverbMix < .01f);
+    setSwitch ("compressorBypass", false); setSwitch ("eqBypass", false);
+    setSwitch ("overdriveBypass", p.overdrive < .02f); setSwitch ("flangerBypass", true);
+    setSwitch ("tremoloBypass", true); setSwitch ("voiceBypass", true);
+    setSwitch ("freezeEnabled", false); setSwitch ("cassetteMode", false);
+    setSwitch ("tapePingPong", false); setSwitch ("heavyEnabled", false);
+    setSwitch ("heavyAmpBypass", true); setSwitch ("heavyFuzzBypass", true);
+    setSwitch ("heavyCabinetBypass", true); setSwitch ("cabinetIrEnabled", false);
+    setSwitch ("namModelEnabled", false);
+    if (auto* parameter = audioProcessor.parameters.getParameter ("bassMode"))
+        parameter->setValueNotifyingHost (parameter->convertTo0to1 (0.0f));
+    if (auto* parameter = audioProcessor.parameters.getParameter ("combMode"))
+        parameter->setValueNotifyingHost (parameter->convertTo0to1 (0.0f));
+}
+
 void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
 {
     if (presetFolder.createDirectory().failed())
@@ -1850,13 +1975,10 @@ void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
             }
 
             refreshPresetList();
-            juce::Array<juce::File> savedPresets;
-            presetFolder.findChildFiles (savedPresets, juce::File::findFiles, false, "*.xml");
-            savedPresets.sort();
-            for (int i = 0; i < savedPresets.size(); ++i)
-                if (savedPresets.getReference (i) == destination)
+            for (size_t i = 0; i < presetFiles.size(); ++i)
+                if (presetFiles[i] == destination)
                 {
-                    presetSelector.setSelectedId (1000 + i, juce::dontSendNotification);
+                    presetSelector.setSelectedId (1000 + static_cast<int> (i), juce::dontSendNotification);
                     break;
                 }
         });
