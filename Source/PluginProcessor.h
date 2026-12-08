@@ -84,6 +84,10 @@ private:
     std::array<float, 2> heavyCabinetLowState { 0.0f, 0.0f };
     std::array<float, 2> heavyDoomLowState { 0.0f, 0.0f };
     std::array<float, 2> heavyGateEnvelope { 0.0f, 0.0f };
+    std::array<float, 2> heavyFuzzPreInput { 0.0f, 0.0f };
+    std::array<float, 2> heavyFuzzPreHighpass { 0.0f, 0.0f };
+    std::array<float, 2> heavyFuzzPostLowpass { 0.0f, 0.0f };
+    std::array<float, 2> heavyFuzzPrevious { 0.0f, 0.0f };
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> inputBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
@@ -175,6 +179,8 @@ private:
     std::atomic<float>* heavyFuzzBlend = nullptr;
     std::atomic<float>* heavyFuzzCharacter = nullptr;
     std::atomic<float>* heavyFuzzModel = nullptr;
+    std::atomic<float>* heavyFuzzTone = nullptr;
+    std::atomic<float>* heavyFuzzTightness = nullptr;
     std::atomic<float>* heavyCabinetTone = nullptr;
     std::atomic<float>* heavyDoomWeight = nullptr;
     std::atomic<float>* heavyDoomDensity = nullptr;
