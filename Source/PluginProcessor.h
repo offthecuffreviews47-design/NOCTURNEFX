@@ -46,7 +46,6 @@ private:
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
-    std::unique_ptr<juce::dsp::Oversampling<float>> heavyOversampling;
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
@@ -79,9 +78,6 @@ private:
     std::array<float, 2> cabinetLowState { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
-    std::array<float, 2> heavyCabinetLowState { 0.0f, 0.0f };
-    std::array<float, 2> heavyRumbleInput { 0.0f, 0.0f };
-    std::array<float, 2> heavyRumbleState { 0.0f, 0.0f };
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> inputBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
