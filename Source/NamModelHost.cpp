@@ -1,8 +1,27 @@
 #include "NamModelHost.h"
 #include <get_dsp.h>
 #include <slimmable.h>
+#include <container.h>
+#include <model_config.h>
 #include <filesystem>
 #include <exception>
+
+namespace
+{
+// Explicitly reference the SlimmableContainer factory from the plugin code.
+// This both forces the implementation object into the plugin link and provides
+// a runtime fallback if static auto-registration is stripped by the linker.
+void ensureSlimmableContainerParserRegistered()
+{
+    static std::once_flag registrationFlag;
+    std::call_once (registrationFlag, []
+    {
+        auto& registry = nam::ConfigParserRegistry::instance();
+        if (! registry.has ("SlimmableContainer"))
+            registry.registerParser ("SlimmableContainer", nam::container::create_config);
+    });
+}
+}
 
 struct NamModelHost::ModelPair
 {
@@ -34,6 +53,7 @@ bool NamModelHost::load (const juce::File& file, double sampleRate, int maximumB
     std::lock_guard<std::mutex> lock (loadMutex);
     try
     {
+        ensureSlimmableContainerParserRegistered();
         auto candidate = std::make_unique<ModelPair>();
         nam::DspLoadOptions options;
         options.prewarm = false;
