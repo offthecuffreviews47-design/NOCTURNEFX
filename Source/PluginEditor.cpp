@@ -1612,24 +1612,23 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (namLoaderArtworkButton, 64, 650, 112, 48);
     place (namLoaderLinkLabel, 184, 655, 205, 38);
 
-    // Each control is positioned from the centre of its own section.
-    // The five cabinet controls use a compact, evenly spaced row; all readouts
-    // stay inside their slider bounds and share the same vertical alignment.
-    const std::array<int, 11> heavyX { 142, 324, 492, 582, 887, 962, 1037, 1112, 1187, 672, 762 };
+    // Centre the Heavy controls within their respective section cards.
+    // The Fuzz Engine's four controls share one balanced, centred row.
+    // Cabinet / Doom has three controls across the top and Heavy Blend centred below.
+    const std::array<int, 11> heavyX { 142, 324, 503, 593, 887, 963, 1043, 1123, 1043, 683, 773 };
     for (int i = 0; i < 11; ++i)
     {
         constexpr int controlWidth = 72;
         constexpr int labelWidth = 74;
-        constexpr int labelY = 438;
-        constexpr int sliderY = 456;
+        const bool heavyBlend = (i == 8);
+        const int labelY = heavyBlend ? 582 : 438;
+        const int sliderY = heavyBlend ? 600 : 456;
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
                labelY, labelWidth, 18);
-        // A shorter slider bounds the readout higher beneath the rotary control,
-        // matching the tighter number placement used elsewhere in the interface.
+        // Keep the numeric readout inside the same control bounds as the other sections.
         place (*heavySliders[(size_t) i], heavyX[(size_t) i] - controlWidth / 2,
                sliderY, controlWidth, 160);
     }
-    // Gate, fuzz shaping and overall blend occupy the lower control row.
 
     // Modulation macro selectors belong to the Effects page.
     modulationCharacterLabel.setVisible (currentPage == 0);
