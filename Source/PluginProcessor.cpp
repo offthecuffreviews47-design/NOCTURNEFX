@@ -44,6 +44,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     reverbSize = parameters.getRawParameterValue ("reverbSize");
     reverbDamping = parameters.getRawParameterValue ("reverbDamping");
     reverbMix = parameters.getRawParameterValue ("reverbMix");
+    reverbType = parameters.getRawParameterValue ("reverbType");
     output = parameters.getRawParameterValue ("output");
     preampBypass = parameters.getRawParameterValue ("preampBypass");
     voiceBypass = parameters.getRawParameterValue ("voiceBypass");
@@ -166,6 +167,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("overdriveTone", "Overdrive Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("overdriveBypass", "Overdrive Bypass", true));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("voiceBypass", "Modular Voice Bypass", true));
+    // Appended to preserve the parameter order of existing sessions and automation.
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("reverbType", "Reverb Type",
+        juce::StringArray { "Room", "Chamber", "Plate", "Hall", "Cathedral", "Dark Hall", "Spring", "Ambience" }, 3));
     return { p.begin(), p.end() };
 }
 
@@ -678,11 +682,25 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     dryBuffer.makeCopyOf (buffer, true); // Post-delay signal is the reverb's parallel dry path.
     if (spaceBypass->load() < 0.5f)
     {
-        reverbParameters.roomSize = *reverbSize;
-        reverbParameters.damping = *reverbDamping;
+        // Voiced room profiles shape JUCE's stereo algorithmic reverb while retaining
+        // the Size and Damping knobs as meaningful user controls.
+        static constexpr std::array<float, 8> profileSize {
+            0.62f, 0.78f, 0.92f, 1.00f, 1.16f, 1.08f, 0.68f, 0.42f
+        };
+        static constexpr std::array<float, 8> profileDamping {
+            0.78f, 0.62f, 0.30f, 0.48f, 0.34f, 0.86f, 0.22f, 0.82f
+        };
+        static constexpr std::array<float, 8> profileWidth {
+            0.78f, 0.90f, 1.00f, 1.00f, 1.00f, 0.96f, 0.62f, 0.84f
+        };
+        const int reverbProfile = juce::jlimit (0, 7, juce::roundToInt (reverbType->load()));
+        reverbParameters.roomSize = juce::jlimit (0.0f, 1.0f,
+            *reverbSize * profileSize[static_cast<size_t> (reverbProfile)]);
+        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
+            *reverbDamping * 0.55f + profileDamping[static_cast<size_t> (reverbProfile)] * 0.45f);
         reverbParameters.wetLevel = 1.0f;
         reverbParameters.dryLevel = 0.0f;
-        reverbParameters.width = 1.0f;
+        reverbParameters.width = profileWidth[static_cast<size_t> (reverbProfile)];
         reverbParameters.freezeMode = freezeEnabled->load() > 0.5f ? 1.0f : 0.0f;
         const float reverbMotion = modToReverb && ! modulationBuffer.empty()
             ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount * (modCharacter == 3 ? 0.24f : 0.12f) : 0.0f;

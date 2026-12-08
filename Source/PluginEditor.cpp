@@ -507,6 +507,16 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             (audioProcessor.parameters, selectorIDs[static_cast<size_t> (i)], selector);
     }
 
+    reverbTypeSelector.addItemList (juce::StringArray { "Room", "Chamber", "Plate", "Hall", "Cathedral", "Dark Hall", "Spring", "Ambience" }, 1);
+    addAndMakeVisible (reverbTypeSelector);
+    reverbTypeLabel.setText ("REVERB TYPE", juce::dontSendNotification);
+    reverbTypeLabel.setJustificationType (juce::Justification::centredLeft);
+    reverbTypeLabel.setColour (juce::Label::textColourId, muted);
+    reverbTypeLabel.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold)));
+    addAndMakeVisible (reverbTypeLabel);
+    reverbTypeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+        (audioProcessor.parameters, "reverbType", reverbTypeSelector);
+
     // Dedicated macro modulation controls live in the Chorus bay.
     modulationCharacterSelector.addItemList (juce::StringArray { "Smooth", "Vintage", "Unstable", "Warped", "Random" }, 1);
     modulationTargetSelector.addItemList (juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 1);
@@ -1122,6 +1132,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[31], 1080, 458, 116, 190);
     compressorButton.setVisible (currentPage == 2);
     place (compressorButton, 900, 716, 306, 30);
+
+    // Reverb voicing selector sits in the upper control area of the Space bay.
+    reverbTypeLabel.setVisible (currentPage == 0);
+    reverbTypeSelector.setVisible (currentPage == 0);
+    place (reverbTypeLabel, bayX[4] + 20, panelTop + 220, 212, 16);
+    place (reverbTypeSelector, bayX[4] + 18, panelTop + 240, 216, 34);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
