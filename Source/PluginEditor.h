@@ -69,9 +69,9 @@ private:
     juce::TextButton tonePageButton { "TONE" };
     juce::TextButton heavyPageButton { "HEAVY" };
     int currentPage = 0; // 0 = Effects, 1 = Modular Voice, 2 = Tone, 3 = Settings, 4 = Heavy
-    std::array<std::unique_ptr<juce::Slider>, 9> heavySliders;
-    std::array<std::unique_ptr<juce::Label>, 9> heavyLabels;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 9> heavyAttachments;
+    std::array<std::unique_ptr<juce::Slider>, 11> heavySliders;
+    std::array<std::unique_ptr<juce::Label>, 11> heavyLabels;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 11> heavyAttachments;
     std::array<std::unique_ptr<juce::ToggleButton>, 3> heavyBypassButtons;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 3> heavyBypassAttachments;
     std::array<std::unique_ptr<juce::ComboBox>, 4> heavySelectors;
