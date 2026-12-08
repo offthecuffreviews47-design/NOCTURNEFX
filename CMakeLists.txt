@@ -78,6 +78,11 @@ juce_add_binary_data(NOCTURNEFXArtwork
         Assets/Logo2.PNG
         Assets/Settings.PNG
         Assets/SavePreset.PNG
+        Assets/IRs/NOCTURNE_Vintage_4x12.wav
+        Assets/IRs/NOCTURNE_Modern_4x12.wav
+        Assets/IRs/NOCTURNE_Doom_4x12.wav
+        Assets/IRs/NOCTURNE_OpenBack_2x12.wav
+        Assets/IRs/NOCTURNE_FuzzWall.wav
 )
 
 target_sources(NOCTURNEFX PRIVATE
