@@ -1145,8 +1145,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (effectsPageButton, 356, 88, 150, 32);
     place (voicePageButton, 522, 88, 170, 32);
     place (tonePageButton, 708, 88, 150, 32);
-    place (settingsPageButton, 1000, 42, 76, 76);
-    place (savePresetButton, 1110, 42, 76, 76);
+    place (settingsPageButton, 1000, 66, 76, 76);
+    place (savePresetButton, 1110, 66, 76, 76);
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
