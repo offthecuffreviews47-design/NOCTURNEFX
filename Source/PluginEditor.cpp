@@ -413,11 +413,21 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     wordmarkArtwork = artwork.wordmarkSvg;
     panelTextureArtwork = artwork.panelTextureSvg;
     voiceTextureArtwork = artwork.voiceTextureSvg;
+#if JUCE_WINDOWS
+    // Windows user presets live at:
+    // C:\\Users\\<username>\\Program Data\\NOCTURNEFX\\Presets
+    presetFolder = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                       .getChildFile ("Program Data").getChildFile ("NOCTURNEFX")
+                       .getChildFile ("Presets");
+#else
+    // Keep the existing macOS user preset location unchanged.
     presetFolder = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
                        .getChildFile ("Library").getChildFile ("Audio").getChildFile ("Presets")
                        .getChildFile ("Nocturne");
-    // Do not create or scan the user preset folder during editor startup.
-    // Saving a preset creates it on demand; the selector still lists factory presets immediately.
+#endif
+    // Create the platform-specific preset directory when the plugin UI opens,
+    // so users have a ready-made destination for manually installed XML presets.
+    presetFolder.createDirectory();
     refreshPresetList();
     presetSelector.onChange = [this]
     {
