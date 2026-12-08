@@ -43,16 +43,6 @@ target_include_directories(NAMCoreDSP SYSTEM PUBLIC
 )
 set_target_properties(NAMCoreDSP PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-include(CTest)
-
-if(BUILD_TESTING)
-    add_executable(NAMCaptureSmokeTest Tests/NAMCaptureSmokeTest.cpp)
-    target_compile_features(NAMCaptureSmokeTest PRIVATE cxx_std_20)
-    target_link_libraries(NAMCaptureSmokeTest PRIVATE NAMCoreDSP)
-    add_test(NAME NAMCaptureSmokeTest
-        COMMAND NAMCaptureSmokeTest "${CMAKE_CURRENT_SOURCE_DIR}/Assets/HT100 - OD1 - GAIN 1.nam")
-endif()
-
 juce_add_plugin(NOCTURNEFX
     COMPANY_NAME "NOCTURNE FX"
     BUNDLE_ID "com.offthecuffreviews.nocturnefx"

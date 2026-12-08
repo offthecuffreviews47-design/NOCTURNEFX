@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <algorithm>
 #include <vector>
 
 int main (int argc, char** argv)
@@ -57,6 +58,7 @@ int main (int argc, char** argv)
         NAM_SAMPLE* outputs[1] { output.data() };
         model->process (inputs, outputs, static_cast<int> (input.size()));
 
+        double peakOutput = 0.0;
         for (const auto sample : output)
         {
             if (! std::isfinite (static_cast<double> (sample)))
@@ -64,6 +66,12 @@ int main (int argc, char** argv)
                 std::cerr << "NAM model produced a non-finite output sample.\n";
                 return 1;
             }
+            peakOutput = std::max (peakOutput, std::abs (static_cast<double> (sample)));
+        }
+        if (peakOutput < 1.0e-7)
+        {
+            std::cerr << "NAM model loaded but produced silence for a non-silent test signal.\n";
+            return 1;
         }
 
         std::cout << "Loaded and processed " << path.filename().string()
