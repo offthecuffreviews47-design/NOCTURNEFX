@@ -160,7 +160,7 @@ void NocturneLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
 juce::Font NocturneLookAndFeel::getComboBoxFont (juce::ComboBox&)
 {
     // Keep selector text visually balanced with the taller artwork.
-    return juce::Font (juce::FontOptions ("Arial", 17.0f, juce::Font::bold));
+    return juce::Font (juce::FontOptions ("Copperplate", 11.5f, juce::Font::bold));
 }
 
 void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
@@ -234,8 +234,7 @@ void NocturneLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rect
     const auto ink = isActive ? juce::Colour::fromRGB (235, 228, 245)
                               : juce::Colour::fromRGB (116, 111, 126);
     g.setColour (textColour != nullptr ? *textColour : ink);
-    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f,
-                                               isHighlighted ? juce::Font::bold : juce::Font::plain)));
+    g.setFont (juce::Font (juce::FontOptions ("Copperplate", 11.5f, juce::Font::bold)));
     auto textArea = area.reduced (13, 0);
     if (icon != nullptr)
         icon->drawWithin (g, juce::Rectangle<float> ((float) textArea.getX(), (float) textArea.getY() + 4.0f,
