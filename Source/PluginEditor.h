@@ -35,6 +35,11 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+#if JucePlugin_Build_Standalone
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+#endif
     void timerCallback() override;
     void refreshKnobArtworkForBypass (const juce::String& bypassID);
     void loadFactoryPreset (int index);
@@ -65,6 +70,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
 #if JucePlugin_Build_Standalone
     juce::TextButton exitStandaloneButton { "EXIT" };
+    juce::Point<int> standaloneWindowDragOffset;
+    bool draggingStandaloneWindow = false;
 #endif
     juce::ComboBox presetSelector;
     juce::ComboBox factoryIrSelector;
