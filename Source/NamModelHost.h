@@ -9,7 +9,7 @@
 class NamModelHost
 {
 public:
-    NamModelHost() = default;
+    NamModelHost();
     ~NamModelHost();
     bool load (const juce::File& file, double sampleRate, int maximumBlockSize);
     bool processBlock (const juce::AudioBuffer<float>& input, juce::AudioBuffer<float>& output, int channels, int samples) noexcept;

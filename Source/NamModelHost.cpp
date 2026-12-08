@@ -10,6 +10,8 @@ struct NamModelHost::ModelPair
     int maximumBlockSize = 512;
 };
 
+NamModelHost::NamModelHost() = default;
+
 NamModelHost::~NamModelHost()
 {
     active.store (nullptr, std::memory_order_release);
