@@ -1618,16 +1618,17 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     const std::array<int, 11> heavyX { 142, 324, 503, 593, 887, 963, 1043, 1123, 1043, 683, 773 };
     for (int i = 0; i < 11; ++i)
     {
-        constexpr int controlWidth = 72;
-        constexpr int labelWidth = 74;
         const bool heavyBlend = (i == 8);
-        const int labelY = heavyBlend ? 582 : 438;
-        const int sliderY = heavyBlend ? 600 : 456;
+        const int controlWidth = heavyBlend ? 64 : 72;
+        const int labelWidth = heavyBlend ? 68 : 74;
+        const int labelY = heavyBlend ? 602 : 438;
+        const int sliderY = heavyBlend ? 620 : 456;
+        const int sliderHeight = heavyBlend ? 140 : 160;
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
                labelY, labelWidth, 18);
         // Keep the numeric readout inside the same control bounds as the other sections.
         place (*heavySliders[(size_t) i], heavyX[(size_t) i] - controlWidth / 2,
-               sliderY, controlWidth, 160);
+               sliderY, controlWidth, sliderHeight);
     }
 
     // Modulation macro selectors belong to the Effects page.
