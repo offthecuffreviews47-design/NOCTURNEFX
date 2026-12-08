@@ -388,11 +388,12 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         if (blend <= 0.0001f)
             return;
 
-        const float ampGain = 1.0f + heavyAmpDrive->load() * 4.0f;
+        const int ampCharacter = juce::jlimit (0, 6, juce::roundToInt (heavyAmpCharacter->load() * 6.0f));
+        const float ampGain = 1.0f + heavyAmpDrive->load() * (ampCharacter == 6 ? 5.0f : 4.0f);
         const float ampNormaliser = juce::jmax (0.001f, std::tanh (ampGain));
-        const float ampToneHz = 1800.0f + heavyAmpTone->load() * 5200.0f;
+        const std::array<float, 7> ampVoicingCutoffs { 3300.0f, 4700.0f, 2700.0f, 2100.0f, 3900.0f, 2850.0f, 4550.0f };
+        const float ampToneHz = ampVoicingCutoffs[(size_t) ampCharacter] + heavyAmpTone->load() * 3600.0f;
         const float ampToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * ampToneHz / static_cast<float> (currentSampleRate));
-        const int ampCharacter = juce::jlimit (0, 3, juce::roundToInt (heavyAmpCharacter->load() * 3.0f));
         const float characterGain = ampCharacter == 0 ? 1.08f
             : (ampCharacter == 1 ? 0.94f
             : (ampCharacter == 2 ? 1.02f
