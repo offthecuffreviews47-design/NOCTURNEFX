@@ -611,15 +611,16 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 
     // Dedicated Heavy page controls. Their bypass parameters are true in the
     // processor layout, so none of these stages affects audio until enabled.
-    const std::array<const char*, 9> heavyIDs {
+    const std::array<const char*, 11> heavyIDs {
         "heavyAmpDrive", "heavyAmpTone", "heavyFuzzDrive", "heavyFuzzBlend",
-        "heavyGateThreshold", "heavyCabinetTone", "heavyDoomWeight", "heavyDoomDensity", "heavyMix"
+        "heavyGateThreshold", "heavyCabinetTone", "heavyDoomWeight", "heavyDoomDensity", "heavyMix",
+        "heavyFuzzTone", "heavyFuzzTightness"
     };
-    const std::array<const char*, 9> heavyNames {
+    const std::array<const char*, 11> heavyNames {
         "AMP DRIVE", "AMP TONE", "FUZZ DRIVE", "FUZZ BLEND",
-        "GATE", "CAB TONE", "LOW WEIGHT", "DENSITY", "HEAVY BLEND"
+        "GATE", "CAB TONE", "LOW WEIGHT", "DENSITY", "HEAVY BLEND", "FUZZ TONE", "FUZZ TIGHTNESS"
     };
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 11; ++i)
     {
         heavySliders[(size_t) i] = std::make_unique<juce::Slider>();
         auto& slider = *heavySliders[(size_t) i];
@@ -681,7 +682,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         "heavyAmpCharacter", "heavyFuzzCharacter", "heavyRouting", "heavyFuzzModel"
     };
     const std::array<juce::StringArray, 4> heavySelectorItems {
-        juce::StringArray { "British", "American", "Vintage", "Dark" },
+        juce::StringArray { "British", "American", "Vintage", "Dark", "Blackstar Style", "Orange Style", "Modern High Gain" },
         juce::StringArray { "Thick", "Gated", "Octave" },
         juce::StringArray { "Amp Before Effects", "Amp After Effects" },
         juce::StringArray { "Classic", "Cloven Hoof Style", "Jupiter Style", "Eons Multi-Fuzz" }
@@ -1369,7 +1370,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 
 
     // Heavy page: three independent bypassable blocks with their own controls.
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 11; ++i)
     {
         heavyLabels[(size_t) i]->setVisible (currentPage == 4);
         heavySliders[(size_t) i]->setVisible (currentPage == 4);
@@ -1393,20 +1394,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         else
             place (*heavySelectors[(size_t) i], 469, 402, 180, 32);
     }
-    const std::array<int, 9> heavyX { 92, 252, 486, 596, 706, 892, 1002, 1112, 1002 };
-    const std::array<int, 9> heavyY { 438, 438, 438, 438, 625, 438, 438, 438, 625 };
-    for (int i = 0; i < 9; ++i)
+    const std::array<int, 11> heavyX { 92, 252, 486, 596, 596, 892, 1002, 1112, 1140, 780, 960 };
+    const std::array<int, 11> heavyY { 438, 438, 438, 438, 625, 438, 438, 438, 625, 625, 625 };
+    for (int i = 0; i < 11; ++i)
     {
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - 48, heavyY[(size_t) i], 96, 18);
-        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116, 178);
+        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116, 115);
     }
-    // Cabinet and Doom controls are grouped on the third card; gate sits below fuzz.
-    heavyLabels[4]->setVisible (currentPage == 4);
-    heavySliders[4]->setVisible (currentPage == 4);
-    place (*heavyLabels[4], 596, 625, 96, 18);
-    place (*heavySliders[4], 586, 643, 116, 115);
-    place (*heavyLabels[8], 954, 625, 96, 18);
-    place (*heavySliders[8], 944, 643, 116, 115);
+    // Gate, fuzz shaping and overall blend occupy the lower control row.
 
     // Modulation macro selectors belong to the Effects page.
     modulationCharacterLabel.setVisible (currentPage == 0);
