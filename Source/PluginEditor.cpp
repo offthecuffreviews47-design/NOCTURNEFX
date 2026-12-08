@@ -368,7 +368,7 @@ NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 }
 
 NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioProcessor& p)
-    : AudioProcessorEditor (&p), audioProcessor (p), nocturneLookAndFeel (p.parameters)
+    : AudioProcessorEditor (&p), audioProcessor (p), nocturneLookAndFeel (p.parameters), tooltipWindow (this, 500)
 {
     setLookAndFeel (&nocturneLookAndFeel);
     startTimerHz (30);

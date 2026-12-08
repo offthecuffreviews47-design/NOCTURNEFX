@@ -43,6 +43,7 @@ public:
 private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
+    juce::TooltipWindow tooltipWindow;
     juce::Image mainBackgroundImage, crescentLogoImage, nocturneWordmarkImage;
     std::shared_ptr<juce::Drawable> backgroundArtwork;
     std::shared_ptr<juce::Drawable> sigilArtwork;
