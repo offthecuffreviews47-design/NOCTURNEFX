@@ -3,6 +3,7 @@
 #include <slimmable.h>
 #include <container.h>
 #include <model_config.h>
+#include <wavenet/model.h>
 #include <filesystem>
 #include <exception>
 
@@ -11,14 +12,25 @@ namespace
 // Explicitly reference the SlimmableContainer factory from the plugin code.
 // This both forces the implementation object into the plugin link and provides
 // a runtime fallback if static auto-registration is stripped by the linker.
-void ensureSlimmableContainerParserRegistered()
+void ensureNamArchitectureParsersRegistered()
 {
     static std::once_flag registrationFlag;
     std::call_once (registrationFlag, []
     {
         auto& registry = nam::ConfigParserRegistry::instance();
+
+        // Register the built-in factories explicitly from the plugin binary.
+        // NAM's registry is case-sensitive, while some third-party captures
+        // use lowercase architecture labels instead of the canonical names.
         if (! registry.has ("SlimmableContainer"))
             registry.registerParser ("SlimmableContainer", nam::container::create_config);
+        if (! registry.has ("slimmablecontainer"))
+            registry.registerParser ("slimmablecontainer", nam::container::create_config);
+
+        if (! registry.has ("WaveNet"))
+            registry.registerParser ("WaveNet", nam::wavenet::create_config);
+        if (! registry.has ("wavenet"))
+            registry.registerParser ("wavenet", nam::wavenet::create_config);
     });
 }
 }
@@ -53,7 +65,7 @@ bool NamModelHost::load (const juce::File& file, double sampleRate, int maximumB
     std::lock_guard<std::mutex> lock (loadMutex);
     try
     {
-        ensureSlimmableContainerParserRegistered();
+        ensureNamArchitectureParsersRegistered();
         auto candidate = std::make_unique<ModelPair>();
         nam::DspLoadOptions options;
         options.prewarm = false;
