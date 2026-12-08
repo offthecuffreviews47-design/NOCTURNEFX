@@ -443,6 +443,26 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     settingsPageButton.getProperties().set ("settingsArtworkButton", true);
     settingsPageButton.onClick = [this] { setPage (3); };
     addAndMakeVisible (presetSelector);
+        factoryIrSelector.addItem ("NO FACTORY IR", 1);
+    factoryIrSelector.addItem ("Vintage 4x12", 2);
+    factoryIrSelector.addItem ("Modern 4x12", 3);
+    factoryIrSelector.addItem ("Doom 4x12", 4);
+    factoryIrSelector.addItem ("Open Back 2x12", 5);
+    factoryIrSelector.addItem ("Fuzz Wall", 6);
+    factoryIrSelector.setSelectedId (1, juce::dontSendNotification);
+    factoryIrSelector.setTooltip ("Choose one of the five original NOCTURNE cabinet impulse responses. User WAV imports remain available separately.");
+    factoryIrSelector.onChange = [this]
+    {
+        const int selected = factoryIrSelector.getSelectedId();
+        if (selected >= 2 && audioProcessor.loadFactoryCabinetImpulseResponse (selected - 2))
+        {
+            cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
+            cabinetIrEnabledButton.setToggleState (true, juce::sendNotification);
+        }
+        else if (selected == 1)
+            cabinetIrEnabledButton.setToggleState (false, juce::sendNotification);
+    };
+    addAndMakeVisible (factoryIrSelector);
     importCabinetIrButton.setTooltip ("Import a mono or stereo WAV cabinet impulse response into your NOCTURNEFX user library.");
     importCabinetIrButton.onClick = [this]
     {
@@ -470,6 +490,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                     juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "That WAV file could not be loaded as an impulse response.");
                     return;
                 }
+                factoryIrSelector.setSelectedId (1, juce::dontSendNotification);
                 cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
                 cabinetIrEnabledButton.setToggleState (true, juce::sendNotification);
             });
@@ -1435,6 +1456,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // All instrument and voicing dropdowns live together on the Settings page.
     const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
     const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
+    factoryIrSelector.setVisible (currentPage == 3);
+    place (factoryIrSelector, 78, 650, 310, 34);
     importCabinetIrButton.setVisible (currentPage == 3);
     cabinetIrEnabledButton.setVisible (currentPage == 3);
     cabinetIrNameLabel.setVisible (currentPage == 3);

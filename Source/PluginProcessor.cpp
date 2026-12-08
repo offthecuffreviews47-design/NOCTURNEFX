@@ -233,7 +233,9 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
 
     chorus.prepare (spec);
     cabinetConvolution.prepare (spec);
-    if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
+    if (cabinetIrPath.startsWith ("factory:"))
+        loadFactoryCabinetImpulseResponse (cabinetIrPath.substring (8).getIntValue());
+    else if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
         loadCabinetImpulseResponse (juce::File (cabinetIrPath));
     if (namModelPath.isNotEmpty() && juce::File (namModelPath).existsAsFile())
         loadNamModel (juce::File (namModelPath));
@@ -1115,8 +1117,56 @@ bool NOCTURNEFXAudioProcessor::loadCabinetImpulseResponse (const juce::File& fil
     return true;
 }
 
+bool NOCTURNEFXAudioProcessor::loadFactoryCabinetImpulseResponse (int index)
+{
+    struct FactoryIR
+    {
+        const char* resource;
+        const char* displayName;
+    };
+    static const std::array<FactoryIR, 5> factoryIRs {{
+        { "NOCTURNE_Vintage_4x12_wav", "Vintage 4x12" },
+        { "NOCTURNE_Modern_4x12_wav", "Modern 4x12" },
+        { "NOCTURNE_Doom_4x12_wav", "Doom 4x12" },
+        { "NOCTURNE_OpenBack_2x12_wav", "Open Back 2x12" },
+        { "NOCTURNE_FuzzWall_wav", "Fuzz Wall" }
+    }};
+    if (! juce::isPositiveAndBelow (index, (int) factoryIRs.size()))
+        return false;
+
+    int dataSize = 0;
+    const auto* data = BinaryData::getNamedResource (factoryIRs[(size_t) index].resource, dataSize);
+    if (data == nullptr || dataSize <= 0)
+        return false;
+
+    juce::WavAudioFormat wavFormat;
+    std::unique_ptr<juce::AudioFormatReader> reader (
+        wavFormat.createReaderFor (new juce::MemoryInputStream (data, (size_t) dataSize, false), true));
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels < 1 || reader->numChannels > 2)
+        return false;
+
+    const int length = (int) juce::jmin<int64> (reader->lengthInSamples, 131072);
+    juce::AudioBuffer<float> impulse ((int) reader->numChannels, length);
+    if (! reader->read (&impulse, 0, length, 0, true, true))
+        return false;
+
+    const double irSampleRate = reader->sampleRate;
+    cabinetConvolution.loadImpulseResponse (std::move (impulse), irSampleRate,
+        reader->numChannels == 1 ? juce::dsp::Convolution::Stereo::no : juce::dsp::Convolution::Stereo::yes,
+        juce::dsp::Convolution::Trim::yes, 131072, juce::dsp::Convolution::Normalise::yes);
+    cabinetIrPath = "factory:" + juce::String (index);
+    parameters.state.setProperty ("cabinetIrPath", cabinetIrPath, nullptr);
+    return true;
+}
+
 juce::String NOCTURNEFXAudioProcessor::getCabinetImpulseResponseName() const
 {
+    if (cabinetIrPath.startsWith ("factory:"))
+    {
+        const int index = cabinetIrPath.substring (8).getIntValue();
+        const std::array<juce::String, 5> names { "Vintage 4x12", "Modern 4x12", "Doom 4x12", "Open Back 2x12", "Fuzz Wall" };
+        return juce::isPositiveAndBelow (index, (int) names.size()) ? names[(size_t) index] : "Factory IR";
+    }
     return cabinetIrPath.isNotEmpty() ? juce::File (cabinetIrPath).getFileName() : "No user IR loaded";
 }
 
@@ -1138,7 +1188,9 @@ void NOCTURNEFXAudioProcessor::restoreAuxiliaryAssetsFromState()
 {
     cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
     namModelPath = parameters.state.getProperty ("namModelPath").toString();
-    if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
+    if (cabinetIrPath.startsWith ("factory:"))
+        loadFactoryCabinetImpulseResponse (cabinetIrPath.substring (8).getIntValue());
+    else if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
         loadCabinetImpulseResponse (juce::File (cabinetIrPath));
     if (namModelPath.isNotEmpty() && juce::File (namModelPath).existsAsFile())
         loadNamModel (juce::File (namModelPath));

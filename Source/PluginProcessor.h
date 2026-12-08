@@ -34,6 +34,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool loadCabinetImpulseResponse (const juce::File& file);
+    bool loadFactoryCabinetImpulseResponse (int index);
     juce::String getCabinetImpulseResponseName() const;
     bool loadNamModel (const juce::File& file);
     juce::String getNamModelName() const;
