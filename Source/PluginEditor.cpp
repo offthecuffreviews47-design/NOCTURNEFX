@@ -47,6 +47,8 @@ NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& st
     knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
     dropDownImage = juce::ImageFileFormat::loadFrom (BinaryData::dropdown_PNG, BinaryData::dropdown_PNGSize);
     pageButtonImage = juce::ImageFileFormat::loadFrom (BinaryData::Buttons_PNG, BinaryData::Buttons_PNGSize);
+    settingsImage = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
+    savePresetImage = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
         switchArtwork = juce::Drawable::createFromSVG (*svg);
     setColour (juce::Slider::textBoxTextColourId, bright);
@@ -60,6 +62,16 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
                                                  const juce::Colour&, bool highlighted, bool down)
 {
     auto r = button.getLocalBounds().toFloat().reduced (1.0f);
+    if (button.getProperties().contains ("settingsArtworkButton") && settingsImage.isValid())
+    {
+        g.drawImage (settingsImage, r, juce::RectanglePlacement::centred);
+        return;
+    }
+    if (button.getProperties().contains ("savePresetArtworkButton") && savePresetImage.isValid())
+    {
+        g.drawImage (savePresetImage, r, juce::RectanglePlacement::centred);
+        return;
+    }
     if (button.getProperties().contains ("pageArtworkButton") && pageButtonImage.isValid())
     {
         // Keep the page-navigation artwork behind the label and fit it to each button.
@@ -115,6 +127,9 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
 void NocturneLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,
                                                bool highlighted, bool down)
 {
+    if (button.getProperties().contains ("settingsArtworkButton")
+        || button.getProperties().contains ("savePresetArtworkButton"))
+        return;
     if (button.getProperties().contains ("pageArtworkButton"))
     {
         const bool active = button.getToggleState();
@@ -303,6 +318,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     startTimerHz (30);
     mainBackgroundImage = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg,
                                                                        BinaryData::Background_jpegSize);
+    crescentLogoImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize);
+    nocturneWordmarkImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -339,9 +356,15 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             }
         }
     };
+    savePresetButton.getProperties().set ("savePresetArtworkButton", true);
+    savePresetButton.setTooltip ("Save preset");
+    settingsPageButton.setTooltip ("Settings");
     savePresetButton.onClick = [this] { saveUserPreset(); };
+    settingsPageButton.getProperties().set ("settingsArtworkButton", true);
+    settingsPageButton.onClick = [this] { setPage (3); };
     addAndMakeVisible (presetSelector);
     addAndMakeVisible (savePresetButton);
+    addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
     voicePageButton.getProperties().set ("pageArtworkButton", true);
     tonePageButton.getProperties().set ("pageArtworkButton", true);
@@ -540,38 +563,65 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawEllipse (x - 3.2f, y - 3.2f, 6.4f, 6.4f, 0.6f);
     };
 
-    // Top control fascia: a single continuous piece of dark machined alloy.
-    juce::Rectangle<float> header (18.0f, 16.0f, w - 36.0f, 112.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.9f));
-    g.fillRoundedRectangle (header.translated (0.0f, 6.0f), 10.0f);
-    juce::ColourGradient headerMetal (juce::Colour::fromRGB (65, 54, 78), 20.0f, 16.0f,
-                                      juce::Colour::fromRGB (13, 17, 27), w - 20.0f, 128.0f, false);
-    g.setGradientFill (headerMetal);
-    g.fillRoundedRectangle (header, 10.0f);
-    g.setColour (juce::Colour::fromRGB (4, 5, 9));
-    g.drawRoundedRectangle (header, 10.0f, 2.0f);
-    g.setColour (silver.withAlpha (0.25f));
-    g.drawRoundedRectangle (header.reduced (3.0f), 8.0f, 0.8f);
-    g.setColour (lavender.withAlpha (0.58f));
-    g.fillRoundedRectangle (30.0f, 121.0f, w - 60.0f, 1.2f, 0.6f);
-    g.setColour (juce::Colours::white.withAlpha (0.045f));
-    g.drawLine (34.0f, 20.0f, w - 34.0f, 20.0f, 1.0f);
-    drawScrew (31.0f, 31.0f); drawScrew (w - 31.0f, 31.0f);
-    drawScrew (31.0f, 113.0f); drawScrew (w - 31.0f, 113.0f);
+    // Minimal brand-led masthead: no enclosing fascia or top control box.
+    if (crescentLogoImage.isValid())
+        g.drawImageWithin (crescentLogoImage, 24, 12, 118, 118,
+                           juce::RectanglePlacement::centred);
+    if (nocturneWordmarkImage.isValid())
+        g.drawImageWithin (nocturneWordmarkImage, 300, 3, 680, 76,
+                           juce::RectanglePlacement::centred);
+    g.setColour (lavender.withAlpha (0.30f));
+    g.drawLine (330.0f, 80.0f, 950.0f, 80.0f, 0.8f);
 
-    // Full custom vector wordmark: thorn-wrapped crescent and dimensional NOCTURNE FX lettering.
-    if (wordmarkArtwork != nullptr)
-        wordmarkArtwork->drawWithin (g, juce::Rectangle<float> (30.0f, 19.0f, 638.0f, 98.0f),
-                                     juce::RectanglePlacement::centred, 1.0f);
+    if (currentPage == 3)
+    {
+        const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
+        g.setColour (juce::Colour::fromRGB (3, 5, 10));
+        g.drawRoundedRectangle (page, 10.0f, 2.0f);
+        if (panelTextureArtwork != nullptr)
+            panelTextureArtwork->drawWithin (g, page.reduced (3.0f),
+                                              juce::RectanglePlacement::stretchToFit, 0.16f);
+        g.setColour (lavender.withAlpha (0.9f));
+        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+        g.drawText ("SETTINGS", 58, 174, 520, 34, juce::Justification::left);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("INSTRUMENT VOICING  /  RESONANCE  /  CABINET  /  PRESET MANAGEMENT",
+                    60, 211, 760, 16, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.22f));
+        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
 
-    // Preset controls are integrated into the fascia rather than floating over the panel.
-    g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold)));
-    g.drawText ("PATCH LIBRARY", 690, 34, 190, 12, juce::Justification::left);
-    g.drawText ("MASTER", 1088, 34, 150, 12, juce::Justification::left);
-    g.setColour (violet.withAlpha (0.25f));
-    g.drawLine (675.0f, 30.0f, 675.0f, 111.0f, 1.0f);
-    g.drawLine (1048.0f, 30.0f, 1048.0f, 111.0f, 1.0f);
+        const std::array<juce::String, 6> settingNames {
+            "PREAMP VOICE", "BASS VI", "RESONATOR", "SPACE TAIL", "CABINET", "MODULATION LINK"
+        };
+        for (int i = 0; i < 6; ++i)
+        {
+            const int col = i % 3;
+            const int row = i / 3;
+            const float x = 58.0f + (float) col * 397.0f;
+            const float y = 278.0f + (float) row * 188.0f;
+            juce::Rectangle<float> card (x, y, 350.0f, 142.0f);
+            juce::ColourGradient cardShade (juce::Colour::fromRGB (37, 29, 51), x, y,
+                                            juce::Colour::fromRGB (9, 13, 23), x + 350.0f, y + 142.0f, false);
+            g.setGradientFill (cardShade);
+            g.fillRoundedRectangle (card, 7.0f);
+            g.setColour (lavender.withAlpha (0.45f));
+            g.drawRoundedRectangle (card, 7.0f, 1.0f);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 12.0f, juce::Font::bold)));
+            g.drawText (settingNames[(size_t) i], (int) x + 18, (int) y + 18, 300, 20,
+                        juce::Justification::left);
+            g.setColour (violet.withAlpha (0.18f));
+            g.drawLine (x + 18.0f, y + 47.0f, x + 332.0f, y + 47.0f, 0.8f);
+        }
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 11.0f, juce::Font::bold)));
+        g.drawText ("PRESET LIBRARY", 58, 680, 210, 20, juce::Justification::left);
+        g.drawText ("MASTER OUTPUT", 490, 680, 210, 20, juce::Justification::left);
+        return;
+    }
 
     if (currentPage == 1)
     {
@@ -1050,13 +1100,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     pingPongButton.setVisible (currentPage == 0);
     place (pingPongButton, bayX[3] + bayW[3] - 99, panelTop + 17 + 27 + 8, 86, 27);
 
-    // Effect-specific sound engines remain on the Effects page.
-    const std::array<int, 6> selectorX { 22, 229, 436, 643, 850, 1057 };
-    const std::array<int, 6> selectorW { 194, 194, 194, 194, 194, 194 };
+    // All instrument and voicing dropdowns live together on the Settings page.
+    const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
+    const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
     for (int i = 0; i < 6; ++i)
     {
-        modeSelectors[(size_t) i]->setVisible (currentPage == 0);
-        place (*modeSelectors[(size_t) i], selectorX[(size_t) i], 118, selectorW[(size_t) i], 32);
+        modeSelectors[(size_t) i]->setVisible (currentPage == 3);
+        place (*modeSelectors[(size_t) i], selectorX[(size_t) i], selectorY[(size_t) i], 310, 38);
     }
     freezeButton.setVisible (currentPage == 1);
     voiceBypassButton.setVisible (currentPage == 1);
@@ -1064,10 +1114,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (voiceBypassButton, 1008, 174, 148, 30);
     place (freezeButton, 1050, 214, 112, 29);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
-    // Uniform dimensions preserve the supplied button artwork across all page tabs.
-    place (effectsPageButton, 676, 86, 150, 31);
-    place (voicePageButton, 838, 86, 150, 31);
-    place (tonePageButton, 1000, 86, 150, 31);
+    // Navigation sits directly beneath the enlarged central wordmark.
+    place (effectsPageButton, 356, 88, 150, 32);
+    place (voicePageButton, 522, 88, 170, 32);
+    place (tonePageButton, 708, 88, 150, 32);
+    place (settingsPageButton, 1000, 28, 76, 76);
+    place (savePresetButton, 1110, 28, 76, 76);
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
@@ -1106,14 +1158,13 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     for (int i = 0; i < 15; ++i)
     {
-        const bool visible = (currentPage == 0 || i == 14) && i > 1;
+        const bool visible = (i == 14) ? currentPage == 3 : (currentPage == 0 && i > 1);
         labels[(size_t) i]->setVisible (visible);
         sliders[(size_t) i]->setVisible (visible);
     }
-    place (*labels[14], 1095, 39, 74, 15);
-    place (*sliders[14], 1090, 53, 166, 61);
-    place (presetSelector, 690, 50, 180, 35);
-    place (savePresetButton, 884, 52, 122, 31);
+    place (*labels[14], 490, 708, 150, 18);
+    place (*sliders[14], 490, 735, 310, 72);
+    place (presetSelector, 78, 708, 310, 38);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
@@ -1163,7 +1214,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
-    currentPage = juce::jlimit (0, 2, page);
+    currentPage = juce::jlimit (0, 3, page);
     resized();
     repaint();
 }

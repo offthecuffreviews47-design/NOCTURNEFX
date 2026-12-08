@@ -22,7 +22,7 @@ public:
                             const juce::Drawable*, const juce::Colour*) override;
 private:
     juce::AudioProcessorValueTreeState& parameterState;
-    juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage;
+    juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage, settingsImage, savePresetImage;
     std::unique_ptr<juce::Drawable> switchArtwork;
 };
 
@@ -43,7 +43,7 @@ public:
 private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
-    juce::Image mainBackgroundImage;
+    juce::Image mainBackgroundImage, crescentLogoImage, nocturneWordmarkImage;
     std::unique_ptr<juce::Drawable> backgroundArtwork;
     std::unique_ptr<juce::Drawable> sigilArtwork;
     std::unique_ptr<juce::Drawable> wordmarkArtwork;
@@ -61,7 +61,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> compressorAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
-    juce::TextButton savePresetButton { "SAVE PRESET" };
+    juce::TextButton savePresetButton;
+    juce::TextButton settingsPageButton { "" };
     juce::TextButton effectsPageButton { "EFFECTS" };
     juce::TextButton voicePageButton { "MODULAR VOICE" };
     juce::TextButton tonePageButton { "TONE" };

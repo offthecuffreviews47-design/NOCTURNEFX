@@ -46,6 +46,10 @@ juce_add_binary_data(NOCTURNEFXArtwork
         Assets/Knob-Off.PNG
         Assets/drop-down.PNG
         Assets/Buttons.PNG
+        Assets/Logo1.PNG
+        Assets/Logo2.PNG
+        Assets/Settings.PNG
+        Assets/SavePreset.PNG
 )
 
 target_sources(NOCTURNEFX PRIVATE
