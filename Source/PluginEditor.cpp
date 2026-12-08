@@ -1617,7 +1617,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // Centre the Heavy controls within their respective section cards.
     // The Fuzz Engine's four controls share one balanced, centred row.
     // Cabinet / Doom has three controls across the top and Heavy Blend centred below.
-    const std::array<int, 11> heavyX { 142, 324, 503, 593, 887, 963, 1043, 1123, 1043, 683, 773 };
+    const std::array<int, 11> heavyX { 142, 324, 503, 593, 899, 995, 1091, 1187, 1043, 683, 773 };
     for (int i = 0; i < 11; ++i)
     {
         const bool heavyBlend = (i == 8);
