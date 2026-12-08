@@ -225,6 +225,10 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     currentSampleRate = sampleRate;
     currentMaxBlockSize = juce::jmax (1, samplesPerBlock);
     namModelBuffer.setSize (2, currentMaxBlockSize, false, false, true);
+    heavyBlackstarLowState = { 0.0f, 0.0f };
+    heavyBlackstarMidLowState = { 0.0f, 0.0f };
+    heavyBlackstarMidHighState = { 0.0f, 0.0f };
+    heavyBlackstarTopState = { 0.0f, 0.0f };
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -405,9 +409,13 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const int ampCharacter = juce::jlimit (0, 6, juce::roundToInt (heavyAmpCharacter->load() * 6.0f));
         const float ampGain = 1.0f + heavyAmpDrive->load() * (ampCharacter == 6 ? 5.0f : 4.0f);
         const float ampNormaliser = juce::jmax (0.001f, std::tanh (ampGain));
-        const std::array<float, 7> ampVoicingCutoffs { 3300.0f, 4700.0f, 2700.0f, 2100.0f, 3900.0f, 2850.0f, 4550.0f };
+        const std::array<float, 7> ampVoicingCutoffs { 3300.0f, 4700.0f, 2700.0f, 2100.0f, 3500.0f, 2850.0f, 4550.0f };
         const float ampToneHz = ampVoicingCutoffs[(size_t) ampCharacter] + heavyAmpTone->load() * 3600.0f;
         const float ampToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * ampToneHz / static_cast<float> (currentSampleRate));
+        const float blackstarLowCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 78.0f / static_cast<float> (currentSampleRate));
+        const float blackstarMidLowCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 620.0f / static_cast<float> (currentSampleRate));
+        const float blackstarMidHighCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 1850.0f / static_cast<float> (currentSampleRate));
+        const float blackstarTopCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 6100.0f / static_cast<float> (currentSampleRate));
         const float characterGain = ampCharacter == 0 ? 1.08f
             : (ampCharacter == 1 ? 0.94f
             : (ampCharacter == 2 ? 1.02f
@@ -446,6 +454,16 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     const float driven = std::tanh (shaped * ampGain) / ampNormaliser;
                     heavyAmpToneState[channel] += ampToneCoeff * (driven - heavyAmpToneState[channel]);
                     shaped = (driven * 0.35f + heavyAmpToneState[channel] * 0.65f) * characterGain;
+                    if (ampCharacter == 4)
+                    {
+                        heavyBlackstarLowState[channel] += blackstarLowCoeff * (shaped - heavyBlackstarLowState[channel]);
+                        const float tightSignal = shaped - heavyBlackstarLowState[channel];
+                        heavyBlackstarMidLowState[channel] += blackstarMidLowCoeff * (tightSignal - heavyBlackstarMidLowState[channel]);
+                        heavyBlackstarMidHighState[channel] += blackstarMidHighCoeff * (tightSignal - heavyBlackstarMidHighState[channel]);
+                        heavyBlackstarTopState[channel] += blackstarTopCoeff * (tightSignal - heavyBlackstarTopState[channel]);
+                        const float upperMidPresence = heavyBlackstarMidHighState[channel] - heavyBlackstarMidLowState[channel];
+                        shaped = heavyBlackstarTopState[channel] * 0.82f + upperMidPresence * 0.24f + tightSignal * 0.04f;
+                    }
                 }
                 if (fuzzOn)
                 {
@@ -1157,6 +1175,11 @@ bool NOCTURNEFXAudioProcessor::loadFactoryCabinetImpulseResponse (int index)
     cabinetIrPath = "factory:" + juce::String (index);
     parameters.state.setProperty ("cabinetIrPath", cabinetIrPath, nullptr);
     return true;
+}
+
+int NOCTURNEFXAudioProcessor::getFactoryCabinetImpulseResponseIndex() const
+{
+    return cabinetIrPath.startsWith ("factory:") ? cabinetIrPath.substring (8).getIntValue() : -1;
 }
 
 juce::String NOCTURNEFXAudioProcessor::getCabinetImpulseResponseName() const

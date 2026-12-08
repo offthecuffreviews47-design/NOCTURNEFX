@@ -432,6 +432,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                     audioProcessor.restoreAuxiliaryAssetsFromState();
                     cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
                     namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
+                    factoryIrSelector.setSelectedId (audioProcessor.getFactoryCabinetImpulseResponseIndex() >= 0
+                        ? audioProcessor.getFactoryCabinetImpulseResponseIndex() + 2 : 1, juce::dontSendNotification);
                 }
             }
         }
@@ -449,7 +451,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     factoryIrSelector.addItem ("Doom 4x12", 4);
     factoryIrSelector.addItem ("Open Back 2x12", 5);
     factoryIrSelector.addItem ("Fuzz Wall", 6);
-    factoryIrSelector.setSelectedId (1, juce::dontSendNotification);
+    factoryIrSelector.setSelectedId (audioProcessor.getFactoryCabinetImpulseResponseIndex() >= 0
+        ? audioProcessor.getFactoryCabinetImpulseResponseIndex() + 2 : 1, juce::dontSendNotification);
     factoryIrSelector.setTooltip ("Choose one of the five original NOCTURNE cabinet impulse responses. User WAV imports remain available separately.");
     factoryIrSelector.onChange = [this]
     {
@@ -539,7 +542,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             });
     };
     namModelEnabledButton.setClickingTogglesState (true);
-    namModelEnabledButton.setTooltip ("When enabled, the loaded NAM capture replaces the built-in Heavy amp stage. Heavy fuzz and cabinet controls remain available.");
+    namModelEnabledButton.setTooltip ("When enabled, the loaded NAM capture replaces the built-in Heavy amp stage. Turn on Heavy Master and AMP on the Heavy page to hear it; Heavy fuzz and cabinet controls remain available.");
     namModelEnabledAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
         (audioProcessor.parameters, "namModelEnabled", namModelEnabledButton);
     namModelEnabledButton.onClick = [this] { namModelEnabledButton.setButtonText (namModelEnabledButton.getToggleState() ? "NAM AMP ON" : "NAM AMP OFF"); };

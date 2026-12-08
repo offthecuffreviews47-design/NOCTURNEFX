@@ -35,6 +35,7 @@ public:
     void setStateInformation (const void*, int) override;
     bool loadCabinetImpulseResponse (const juce::File& file);
     bool loadFactoryCabinetImpulseResponse (int index);
+    int getFactoryCabinetImpulseResponseIndex() const;
     juce::String getCabinetImpulseResponseName() const;
     bool loadNamModel (const juce::File& file);
     juce::String getNamModelName() const;
@@ -94,6 +95,10 @@ private:
     std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
     std::array<float, 2> heavyAmpToneState { 0.0f, 0.0f };
+    std::array<float, 2> heavyBlackstarLowState { 0.0f, 0.0f };
+    std::array<float, 2> heavyBlackstarMidLowState { 0.0f, 0.0f };
+    std::array<float, 2> heavyBlackstarMidHighState { 0.0f, 0.0f };
+    std::array<float, 2> heavyBlackstarTopState { 0.0f, 0.0f };
     std::array<float, 2> heavyCabinetInputState { 0.0f, 0.0f };
     std::array<float, 2> heavyCabinetHighState { 0.0f, 0.0f };
     std::array<float, 2> heavyCabinetLowState { 0.0f, 0.0f };
