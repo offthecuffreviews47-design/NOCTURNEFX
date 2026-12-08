@@ -739,8 +739,11 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         heavySliders[(size_t) i] = std::make_unique<juce::Slider>();
         auto& slider = *heavySliders[(size_t) i];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 20);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
+        slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+        slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        slider.setColour (juce::Slider::textBoxHighlightColourId, violet);
         addAndMakeVisible (slider);
         heavyLabels[(size_t) i] = std::make_unique<juce::Label>();
         auto& label = *heavyLabels[(size_t) i];
@@ -924,11 +927,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     if (currentPage == 4)
     {
         const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
-        g.setColour (juce::Colour::fromRGB (3, 5, 10));
-        g.fillRoundedRectangle (page, 10.0f);
-        if (panelTextureArtwork != nullptr)
-            panelTextureArtwork->drawWithin (g, page.reduced (3.0f),
-                                              juce::RectanglePlacement::stretchToFit, 0.20f);
+        // Keep the Heavy page transparent like the other pages so the shared
+        // background artwork remains visible behind every control section.
+        g.setColour (juce::Colour::fromRGB (3, 5, 10).withAlpha (0.0f));
+        g.drawRoundedRectangle (page, 10.0f, 2.0f);
         g.setColour (lavender.withAlpha (0.9f));
         g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
         g.setColour (bright);
@@ -951,10 +953,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const float x = 42.0f + (float) i * 405.0f;
             juce::Rectangle<float> card (x, 270.0f, 382.0f, 500.0f);
-            juce::ColourGradient shade (juce::Colour::fromRGB (43, 28, 57), x, 270.0f,
-                                        juce::Colour::fromRGB (8, 12, 21), x + 382.0f, 770.0f, false);
-            g.setGradientFill (shade);
-            g.fillRoundedRectangle (card, 8.0f);
+            // Section bays are outline-only; never paint an opaque or tinted fill.
             g.setColour (lavender.withAlpha (0.48f));
             g.drawRoundedRectangle (card, 8.0f, 1.0f);
             g.setColour (bright);
@@ -1522,13 +1521,20 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         else
             place (*heavySelectors[(size_t) i], 469, 402, 180, 32);
     }
-    const std::array<int, 11> heavyX { 92, 252, 486, 596, 596, 892, 1002, 1112, 1140, 780, 960 };
-    const std::array<int, 11> heavyY { 438, 438, 438, 438, 625, 438, 438, 438, 625, 625, 625 };
+    // Each control is positioned from the centre of its own section.
+    // The five cabinet controls use a compact, evenly spaced row; all readouts
+    // stay inside their slider bounds and share the same vertical alignment.
+    const std::array<int, 11> heavyX { 142, 324, 492, 582, 887, 962, 1037, 1112, 1187, 672, 762 };
     for (int i = 0; i < 11; ++i)
     {
-        place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - 48, heavyY[(size_t) i], 96, 18);
-        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116,
-               heavyY[(size_t) i] == 438 ? 178 : 115);
+        constexpr int controlWidth = 72;
+        constexpr int labelWidth = 74;
+        constexpr int labelY = 438;
+        constexpr int sliderY = 456;
+        place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
+               labelY, labelWidth, 18);
+        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - controlWidth / 2,
+               sliderY, controlWidth, 178);
     }
     // Gate, fuzz shaping and overall blend occupy the lower control row.
 
