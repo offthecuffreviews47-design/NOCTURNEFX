@@ -413,7 +413,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     }
 
     // Cabinet filtering and Doom weight are lightweight one-pole filters, not convolution.
-    if (heavyCabOn || heavyDoomWeight->load() > 0.0001f || (heavyAmpOn || heavyFuzzOn))
+    if (heavyCabOn || heavyAmpOn || heavyFuzzOn)
     {
         const float tone = heavyCabOn ? heavyCabinetTone->load() : 0.62f;
         const float cutoff = 2300.0f + tone * 5200.0f;
