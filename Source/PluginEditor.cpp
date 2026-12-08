@@ -414,8 +414,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         }
     };
     savePresetButton.getProperties().set ("savePresetArtworkButton", true);
-    savePresetButton.setTooltip ("Save preset");
-    settingsPageButton.setTooltip ("Settings");
+    savePresetButton.setTooltip ("Save the current plugin settings as a user preset.");
+    settingsPageButton.setTooltip ("Open plugin settings and instrument configuration.");
     savePresetButton.onClick = [this] { saveUserPreset(); };
     settingsPageButton.getProperties().set ("settingsArtworkButton", true);
     settingsPageButton.onClick = [this] { setPage (3); };
@@ -423,8 +423,11 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (savePresetButton);
     addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
+    effectsPageButton.setTooltip ("Open the effects page: Drive, modulation, tape echo and reverb.");
     voicePageButton.getProperties().set ("pageArtworkButton", true);
+    voicePageButton.setTooltip ("Open the modular voice page for synthesis and texture controls.");
     tonePageButton.getProperties().set ("pageArtworkButton", true);
+    tonePageButton.setTooltip ("Open the tone page for compressor, tremolo, EQ and pick attack.");
     effectsPageButton.setClickingTogglesState (false);
     voicePageButton.setClickingTogglesState (false);
     effectsPageButton.onClick = [this] { setPage (0); };
@@ -495,6 +498,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     }
 
     compressorButton.setClickingTogglesState (true);
+    compressorButton.setTooltip ("Turn the compressor on or off.");
     compressorButton.setColour (juce::ToggleButton::textColourId, bright);
     compressorButton.setColour (juce::ToggleButton::tickColourId, violet);
     compressorButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
