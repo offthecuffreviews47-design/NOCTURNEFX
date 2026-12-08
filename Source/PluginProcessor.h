@@ -46,6 +46,7 @@ private:
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
+    std::unique_ptr<juce::dsp::Oversampling<float>> heavyOversampling;
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
@@ -78,6 +79,9 @@ private:
     std::array<float, 2> cabinetLowState { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighInput { 0.0f, 0.0f };
     std::array<float, 2> cabinetHighState { 0.0f, 0.0f };
+    std::array<float, 2> heavyCabinetLowState { 0.0f, 0.0f };
+    std::array<float, 2> heavyRumbleInput { 0.0f, 0.0f };
+    std::array<float, 2> heavyRumbleState { 0.0f, 0.0f };
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> inputBuffer;
     std::array<int, 2> delayWritePositions { 0, 0 };
@@ -162,6 +166,19 @@ private:
     std::atomic<float>* modulationCharacter = nullptr;
     std::atomic<float>* modulationTarget = nullptr;
     std::atomic<float>* cassetteMode = nullptr;
+    std::atomic<float>* heavyAmpDrive = nullptr;
+    std::atomic<float>* heavyAmpTone = nullptr;
+    std::atomic<float>* heavyAmpCharacter = nullptr;
+    std::atomic<float>* heavyFuzzDrive = nullptr;
+    std::atomic<float>* heavyFuzzBlend = nullptr;
+    std::atomic<float>* heavyFuzzCharacter = nullptr;
+    std::atomic<float>* heavyCabinetTone = nullptr;
+    std::atomic<float>* heavyDoomWeight = nullptr;
+    std::atomic<float>* heavyDoomDensity = nullptr;
+    std::atomic<float>* heavyGateThreshold = nullptr;
+    std::atomic<float>* heavyAmpBypass = nullptr;
+    std::atomic<float>* heavyFuzzBypass = nullptr;
+    std::atomic<float>* heavyCabinetBypass = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessor)
 };
