@@ -39,6 +39,7 @@ public:
     juce::String getCabinetImpulseResponseName() const;
     bool loadNamModel (const juce::File& file);
     juce::String getNamModelName() const;
+    juce::String getNamModelLoadError() const;
     void restoreAuxiliaryAssetsFromState();
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

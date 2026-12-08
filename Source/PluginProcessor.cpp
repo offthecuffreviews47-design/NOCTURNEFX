@@ -407,8 +407,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             return;
 
         const int ampCharacter = juce::jlimit (0, 6, juce::roundToInt (heavyAmpCharacter->load() * 6.0f));
-        const float ampGain = 1.0f + heavyAmpDrive->load() * (ampCharacter == 6 ? 5.0f : 4.0f);
-        const float ampNormaliser = juce::jmax (0.001f, std::tanh (ampGain));
+        // Expand the built-in amp voices' high-gain range without normalizing away saturation.
+        const float ampGain = 1.0f + heavyAmpDrive->load() * (ampCharacter == 6 ? 14.0f : 11.0f);
         const std::array<float, 7> ampVoicingCutoffs { 3300.0f, 4700.0f, 2700.0f, 2100.0f, 3500.0f, 2850.0f, 4550.0f };
         const float ampToneHz = ampVoicingCutoffs[(size_t) ampCharacter] + heavyAmpTone->load() * 3600.0f;
         const float ampToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * ampToneHz / static_cast<float> (currentSampleRate));
@@ -423,8 +423,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             : (ampCharacter == 4 ? 1.12f : (ampCharacter == 5 ? 1.06f : 1.16f)))));
         const int fuzzModel = juce::jlimit (0, 3, juce::roundToInt (heavyFuzzModel->load() * 3.0f));
         const float modelGain = fuzzModel == 1 ? 1.28f : (fuzzModel == 2 ? 1.48f : (fuzzModel == 3 ? 1.22f : 1.0f));
-        const float fuzzGain = (1.0f + heavyFuzzDrive->load() * 11.0f) * modelGain;
-        const float fuzzNormaliser = juce::jmax (0.001f, std::tanh (fuzzGain));
+        // Higher gain ceiling for genuinely saturated fuzz; preserve each model's voicing.
+        const float fuzzGain = (1.0f + heavyFuzzDrive->load() * 22.0f) * modelGain;
         const float fuzzBlend = heavyFuzzBlend->load();
         const float fuzzTone = heavyFuzzTone->load (std::memory_order_relaxed);
         const float fuzzTightness = heavyFuzzTightness->load (std::memory_order_relaxed);
@@ -451,7 +451,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 float shaped = useNamAmp ? namModelBuffer.getSample (ch, i) : dry;
                 if (ampOn && ! useNamAmp)
                 {
-                    const float driven = std::tanh (shaped * ampGain) / ampNormaliser;
+                    const float driven = std::tanh (shaped * ampGain);
                     heavyAmpToneState[channel] += ampToneCoeff * (driven - heavyAmpToneState[channel]);
                     shaped = (driven * 0.35f + heavyAmpToneState[channel] * 0.65f) * characterGain;
                     if (ampCharacter == 4)
@@ -477,7 +477,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     auto shapeFuzz = [&] (float sample)
                     {
                         const float driven = sample * fuzzGain;
-                        float fuzzed = std::tanh (driven) / fuzzNormaliser;
+                        float fuzzed = std::tanh (driven);
                         if (fuzzModel == 1)
                         {
                             const float roundedEdge = driven / (1.0f + std::abs (driven) * 0.72f);
@@ -486,7 +486,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                         else if (fuzzModel == 2)
                         {
                             const float asym = 0.5f * (std::tanh ((driven + 0.16f) * 1.12f) + std::tanh ((driven - 0.16f) * 1.12f));
-                            fuzzed = asym / juce::jmax (0.001f, std::tanh (fuzzGain * 1.12f));
+                            fuzzed = asym;
                         }
                         else if (fuzzModel == 3)
                         {
@@ -529,8 +529,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     const float gate = juce::jlimit (0.0f, 1.0f, (heavyGateEnvelope[channel] - gateThresholdValue) / juce::jmax (0.001f, gateThresholdValue));
                     shaped *= gate;
                 }
-                // Fixed soft ceiling prevents post-reverb/delay gain spikes from overwhelming the output.
-                shaped = std::tanh (shaped * 1.15f) * 0.82f;
+                // Keep headroom for high-gain tones; this guard only engages on unusually hot levels.
+                shaped = 3.0f * std::tanh (shaped / 3.0f);
                 data[i] = dry + (shaped - dry) * blend;
             }
         }
@@ -546,8 +546,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     if (overdriveBypass->load() < 0.5f)
     {
         const float amount = overdriveGain->load();
-        const float gain = 1.0f + amount * 22.0f;
-        const float normaliser = std::tanh (1.0f + amount * 1.8f);
+        const float gain = 1.0f + amount * 34.0f;
         const float toneHz = 1900.0f + overdriveTone->load() * 4300.0f;
         const float coeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * toneHz / static_cast<float> (currentSampleRate));
         for (int ch = 0; ch < numChannels; ++ch)
@@ -556,7 +555,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             auto* data = buffer.getWritePointer (ch);
             for (int i = 0; i < numSamples; ++i)
             {
-                const float driven = std::tanh (data[i] * gain) / juce::jmax (0.001f, normaliser);
+                const float driven = std::tanh (data[i] * gain);
                 overdriveToneState[c] += coeff * (driven - overdriveToneState[c]);
                 data[i] = overdriveToneState[c] * 0.94f;
             }
@@ -1216,6 +1215,11 @@ bool NOCTURNEFXAudioProcessor::loadNamModel (const juce::File& file)
 juce::String NOCTURNEFXAudioProcessor::getNamModelName() const
 {
     return namModelHost.getModelName();
+}
+
+juce::String NOCTURNEFXAudioProcessor::getNamModelLoadError() const
+{
+    return namModelHost.getLastError();
 }
 
 void NOCTURNEFXAudioProcessor::restoreAuxiliaryAssetsFromState()

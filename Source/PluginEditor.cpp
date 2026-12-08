@@ -534,7 +534,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 if (! audioProcessor.loadNamModel (destination))
                 {
                     juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX",
-                        "That model could not be loaded. NOCTURNEFX currently expects a valid mono-in/mono-out NAM capture.");
+                        audioProcessor.getNamModelLoadError());
                     return;
                 }
                 namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
