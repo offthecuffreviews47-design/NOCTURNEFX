@@ -74,8 +74,8 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 9> heavyAttachments;
     std::array<std::unique_ptr<juce::ToggleButton>, 3> heavyBypassButtons;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 3> heavyBypassAttachments;
-    std::array<std::unique_ptr<juce::ComboBox>, 3> heavySelectors;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 3> heavySelectorAttachments;
+    std::array<std::unique_ptr<juce::ComboBox>, 4> heavySelectors;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 4> heavySelectorAttachments;
     juce::ToggleButton heavyMasterButton { "HEAVY OFF" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> heavyMasterAttachment;
     void setPage (int page);
