@@ -760,7 +760,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         // Restore the fine hardware-style outline around each numeric readout.
-        slider.setColour (juce::Slider::textBoxOutlineColourId, lavender.withAlpha (0.62f));
+        slider.setColour (juce::Slider::textBoxOutlineColourId, violet.withAlpha (0.62f));
         slider.setColour (juce::Slider::textBoxHighlightColourId, violet);
         addAndMakeVisible (slider);
         heavyLabels[(size_t) i] = std::make_unique<juce::Label>();
