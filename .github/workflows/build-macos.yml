@@ -25,6 +25,9 @@ jobs:
       - name: Build VST3 and standalone
         run: cmake --build build --config Release --parallel 3
 
+      - name: Test NAM A1/A2 capture loading
+        run: ctest --test-dir build --output-on-failure
+
       - name: Package plugin artifacts
         run: |
           mkdir -p artifacts
