@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "NamModelHost.h"
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -34,6 +35,9 @@ public:
     void setStateInformation (const void*, int) override;
     bool loadCabinetImpulseResponse (const juce::File& file);
     juce::String getCabinetImpulseResponseName() const;
+    bool loadNamModel (const juce::File& file);
+    juce::String getNamModelName() const;
+    void restoreAuxiliaryAssetsFromState();
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
@@ -49,6 +53,10 @@ private:
     juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
     juce::dsp::Convolution cabinetConvolution;
+    NamModelHost namModelHost;
+    juce::String namModelPath;
+    int currentMaxBlockSize = 512;
+    std::atomic<float>* namModelEnabled = nullptr;
     std::atomic<float>* cabinetIrEnabled = nullptr;
     juce::String cabinetIrPath;
     juce::dsp::Reverb::Parameters reverbParameters;

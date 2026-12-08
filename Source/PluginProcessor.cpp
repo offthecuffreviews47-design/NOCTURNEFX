@@ -101,6 +101,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     heavyRouting = parameters.getRawParameterValue ("heavyRouting");
     heavyMix = parameters.getRawParameterValue ("heavyMix");
     cabinetIrEnabled = parameters.getRawParameterValue ("cabinetIrEnabled");
+    namModelEnabled = parameters.getRawParameterValue ("namModelEnabled");
     cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
 }
 
@@ -110,6 +111,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> p;
 
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cabinetIrEnabled", "User Cabinet IR", false));
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("namModelEnabled", "NAM Amp Model Enabled", false));
     p.push_back (std::make_unique<Float> ("drive", "Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
     p.push_back (std::make_unique<Float> ("tone", "Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.62f));
     p.push_back (std::make_unique<Float> ("chorusRate", "Chorus Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.001f), 0.32f));
@@ -221,6 +223,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
 void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+    currentMaxBlockSize = juce::jmax (1, samplesPerBlock);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -231,6 +234,8 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     cabinetConvolution.prepare (spec);
     if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
         loadCabinetImpulseResponse (juce::File (cabinetIrPath));
+    if (namModelPath.isNotEmpty() && juce::File (namModelPath).existsAsFile())
+        loadNamModel (juce::File (namModelPath));
     compressor.prepare (spec);
     compressor.reset();
     compressor.setAttack (10.0f);
@@ -422,15 +427,19 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float lpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * (3200.0f + heavyCabinetTone->load() * 4300.0f) / static_cast<float> (currentSampleRate));
         const float doomCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 135.0f / static_cast<float> (currentSampleRate));
 
+        const bool useNamAmp = ampOn && namModelEnabled->load (std::memory_order_relaxed) >= 0.5f
+            && namModelHost.processBlock (buffer, numChannels, numSamples);
+
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const auto channel = static_cast<size_t> (ch);
             auto* data = buffer.getWritePointer (ch);
+            const auto* namOutput = useNamAmp ? namModelHost.getOutputData (ch) : nullptr;
             for (int i = 0; i < numSamples; ++i)
             {
                 const float dry = data[i];
-                float shaped = dry;
-                if (ampOn)
+                float shaped = useNamAmp && namOutput != nullptr ? namOutput[i] : dry;
+                if (ampOn && ! useNamAmp)
                 {
                     const float driven = std::tanh (shaped * ampGain) / ampNormaliser;
                     heavyAmpToneState[channel] += ampToneCoeff * (driven - heavyAmpToneState[channel]);
@@ -1111,10 +1120,35 @@ juce::String NOCTURNEFXAudioProcessor::getCabinetImpulseResponseName() const
     return cabinetIrPath.isNotEmpty() ? juce::File (cabinetIrPath).getFileName() : "No user IR loaded";
 }
 
+bool NOCTURNEFXAudioProcessor::loadNamModel (const juce::File& file)
+{
+    if (! namModelHost.load (file, currentSampleRate, currentMaxBlockSize))
+        return false;
+    namModelPath = file.getFullPathName();
+    parameters.state.setProperty ("namModelPath", namModelPath, nullptr);
+    return true;
+}
+
+juce::String NOCTURNEFXAudioProcessor::getNamModelName() const
+{
+    return namModelHost.getModelName();
+}
+
+void NOCTURNEFXAudioProcessor::restoreAuxiliaryAssetsFromState()
+{
+    cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
+    namModelPath = parameters.state.getProperty ("namModelPath").toString();
+    if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
+        loadCabinetImpulseResponse (juce::File (cabinetIrPath));
+    if (namModelPath.isNotEmpty() && juce::File (namModelPath).existsAsFile())
+        loadNamModel (juce::File (namModelPath));
+}
+
 void NOCTURNEFXAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = parameters.copyState();
     state.setProperty ("cabinetIrPath", cabinetIrPath, nullptr);
+    state.setProperty ("namModelPath", namModelPath, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -1126,6 +1160,9 @@ void NOCTURNEFXAudioProcessor::setStateInformation (const void* data, int sizeIn
     {
         parameters.replaceState (juce::ValueTree::fromXml (*xml));
         cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
+        namModelPath = parameters.state.getProperty ("namModelPath").toString();
+        if (currentSampleRate > 0.0)
+            restoreAuxiliaryAssetsFromState();
     }
 }
 

@@ -86,6 +86,7 @@ juce_add_binary_data(NOCTURNEFXArtwork
 )
 
 target_sources(NOCTURNEFX PRIVATE
+    Source/NamModelHost.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
 )

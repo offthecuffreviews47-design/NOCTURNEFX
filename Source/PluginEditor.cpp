@@ -427,7 +427,12 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             {
                 auto xml = juce::XmlDocument::parse (files.getReference (index));
                 if (xml != nullptr)
+                {
                     audioProcessor.parameters.replaceState (juce::ValueTree::fromXml (*xml));
+                    audioProcessor.restoreAuxiliaryAssetsFromState();
+                    cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
+                    namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
+                }
             }
         }
     };
@@ -480,6 +485,49 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (importCabinetIrButton);
     addAndMakeVisible (cabinetIrEnabledButton);
     addAndMakeVisible (cabinetIrNameLabel);
+    importNamModelButton.setTooltip ("Load a Neural Amp Modeler .nam capture. The model is used as the Heavy section's amp stage when enabled.");
+    importNamModelButton.onClick = [this]
+    {
+        auto chooser = std::make_shared<juce::FileChooser> ("Choose NAM amp capture", juce::File(), "*.nam");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this, chooser] (const juce::FileChooser& result)
+            {
+                const auto selected = result.getResult();
+                if (selected == juce::File()) return;
+                auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                    .getChildFile ("NOCTURNEFX").getChildFile ("NAM");
+                if (folder.createDirectory().failed())
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "Could not create your user NAM model folder.");
+                    return;
+                }
+                auto destination = folder.getChildFile (selected.getFileName());
+                if (selected.getFullPathName() != destination.getFullPathName() && ! selected.copyFileTo (destination))
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "The NAM capture could not be copied into your user library.");
+                    return;
+                }
+                if (! audioProcessor.loadNamModel (destination))
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX",
+                        "That model could not be loaded. NOCTURNEFX currently expects a valid mono-in/mono-out NAM capture.");
+                    return;
+                }
+                namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
+                namModelEnabledButton.setToggleState (true, juce::sendNotification);
+            });
+    };
+    namModelEnabledButton.setClickingTogglesState (true);
+    namModelEnabledButton.setTooltip ("When enabled, the loaded NAM capture replaces the built-in Heavy amp stage. Heavy fuzz and cabinet controls remain available.");
+    namModelEnabledAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "namModelEnabled", namModelEnabledButton);
+    namModelEnabledButton.onClick = [this] { namModelEnabledButton.setButtonText (namModelEnabledButton.getToggleState() ? "NAM AMP ON" : "NAM AMP OFF"); };
+    namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
+    namModelNameLabel.setJustificationType (juce::Justification::centredLeft);
+    namModelNameLabel.setColour (juce::Label::textColourId, muted);
+    addAndMakeVisible (importNamModelButton);
+    addAndMakeVisible (namModelEnabledButton);
+    addAndMakeVisible (namModelNameLabel);
     addAndMakeVisible (savePresetButton);
     addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
@@ -1393,6 +1441,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (importCabinetIrButton, 78, 700, 220, 34);
     place (cabinetIrEnabledButton, 315, 700, 140, 34);
     place (cabinetIrNameLabel, 470, 700, 700, 34);
+    importNamModelButton.setVisible (currentPage == 3);
+    namModelEnabledButton.setVisible (currentPage == 3);
+    namModelNameLabel.setVisible (currentPage == 3);
+    place (importNamModelButton, 78, 750, 220, 34);
+    place (namModelEnabledButton, 315, 750, 140, 34);
+    place (namModelNameLabel, 470, 750, 700, 34);
     for (int i = 0; i < 6; ++i)
     {
         modeSelectors[(size_t) i]->setVisible (currentPage == 3);
@@ -1649,6 +1703,7 @@ void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
 
             auto state = audioProcessor.parameters.copyState();
             state.setProperty ("cabinetIrPath", audioProcessor.parameters.state.getProperty ("cabinetIrPath"), nullptr);
+            state.setProperty ("namModelPath", audioProcessor.parameters.state.getProperty ("namModelPath"), nullptr);
             std::unique_ptr<juce::XmlElement> xml (state.createXml());
             if (xml == nullptr || ! destination.replaceWithText (xml->toString()))
             {

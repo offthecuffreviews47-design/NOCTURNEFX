@@ -65,6 +65,10 @@ private:
     juce::TextButton importCabinetIrButton { "LOAD CABINET IR" };
     juce::ToggleButton cabinetIrEnabledButton { "USER IR OFF" };
     juce::Label cabinetIrNameLabel;
+    juce::TextButton importNamModelButton { "LOAD NAM MODEL" };
+    juce::ToggleButton namModelEnabledButton { "NAM AMP OFF" };
+    juce::Label namModelNameLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namModelEnabledAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cabinetIrEnabledAttachment;
     juce::TextButton savePresetButton;
     juce::TextButton settingsPageButton { "" };
