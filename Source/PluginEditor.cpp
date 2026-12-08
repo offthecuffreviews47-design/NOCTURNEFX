@@ -1399,7 +1399,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     for (int i = 0; i < 11; ++i)
     {
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - 48, heavyY[(size_t) i], 96, 18);
-        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116, 115);
+        place (*heavySliders[(size_t) i], heavyX[(size_t) i] - 58, heavyY[(size_t) i] + 18, 116,
+               heavyY[(size_t) i] == 438 ? 178 : 115);
     }
     // Gate, fuzz shaping and overall blend occupy the lower control row.
 
