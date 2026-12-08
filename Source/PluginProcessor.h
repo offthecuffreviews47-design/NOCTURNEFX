@@ -32,6 +32,8 @@ public:
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
+    bool loadCabinetImpulseResponse (const juce::File& file);
+    juce::String getCabinetImpulseResponseName() const;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
@@ -46,6 +48,9 @@ private:
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
+    juce::dsp::Convolution cabinetConvolution;
+    std::atomic<float>* cabinetIrEnabled = nullptr;
+    juce::String cabinetIrPath;
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;

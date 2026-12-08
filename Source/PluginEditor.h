@@ -62,6 +62,10 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> compressorAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pingPongAttachment;
     juce::ComboBox presetSelector;
+    juce::TextButton importCabinetIrButton { "LOAD CABINET IR" };
+    juce::ToggleButton cabinetIrEnabledButton { "USER IR OFF" };
+    juce::Label cabinetIrNameLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cabinetIrEnabledAttachment;
     juce::TextButton savePresetButton;
     juce::TextButton settingsPageButton { "" };
     juce::TextButton effectsPageButton { "EFFECTS" };

@@ -438,6 +438,48 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     settingsPageButton.getProperties().set ("settingsArtworkButton", true);
     settingsPageButton.onClick = [this] { setPage (3); };
     addAndMakeVisible (presetSelector);
+    importCabinetIrButton.setTooltip ("Import a mono or stereo WAV cabinet impulse response into your NOCTURNEFX user library.");
+    importCabinetIrButton.onClick = [this]
+    {
+        auto chooser = std::make_shared<juce::FileChooser> ("Choose cabinet impulse response", juce::File(), "*.wav");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this, chooser] (const juce::FileChooser& result)
+            {
+                const auto selected = result.getResult();
+                if (selected == juce::File()) return;
+                auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                    .getChildFile ("NOCTURNEFX").getChildFile ("IRs");
+                if (folder.createDirectory().failed())
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "Could not create your user IR folder.");
+                    return;
+                }
+                auto destination = folder.getChildFile (selected.getFileName());
+                if (selected.getFullPathName() != destination.getFullPathName() && ! selected.copyFileTo (destination))
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "The IR could not be copied into your user library.");
+                    return;
+                }
+                if (! audioProcessor.loadCabinetImpulseResponse (destination))
+                {
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "NOCTURNE FX", "That WAV file could not be loaded as an impulse response.");
+                    return;
+                }
+                cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
+                cabinetIrEnabledButton.setToggleState (true, juce::sendNotification);
+            });
+    };
+    cabinetIrEnabledButton.setClickingTogglesState (true);
+    cabinetIrEnabledButton.setTooltip ("Enable or bypass the imported cabinet impulse response.");
+    cabinetIrEnabledAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "cabinetIrEnabled", cabinetIrEnabledButton);
+    cabinetIrEnabledButton.onClick = [this] { cabinetIrEnabledButton.setButtonText (cabinetIrEnabledButton.getToggleState() ? "USER IR ON" : "USER IR OFF"); };
+    cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
+    cabinetIrNameLabel.setJustificationType (juce::Justification::centredLeft);
+    cabinetIrNameLabel.setColour (juce::Label::textColourId, muted);
+    addAndMakeVisible (importCabinetIrButton);
+    addAndMakeVisible (cabinetIrEnabledButton);
+    addAndMakeVisible (cabinetIrNameLabel);
     addAndMakeVisible (savePresetButton);
     addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
@@ -1345,6 +1387,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // All instrument and voicing dropdowns live together on the Settings page.
     const std::array<int, 6> selectorX { 78, 475, 872, 78, 475, 872 };
     const std::array<int, 6> selectorY { 342, 342, 342, 530, 530, 530 };
+    importCabinetIrButton.setVisible (currentPage == 3);
+    cabinetIrEnabledButton.setVisible (currentPage == 3);
+    cabinetIrNameLabel.setVisible (currentPage == 3);
+    place (importCabinetIrButton, 78, 700, 220, 34);
+    place (cabinetIrEnabledButton, 315, 700, 140, 34);
+    place (cabinetIrNameLabel, 470, 700, 700, 34);
     for (int i = 0; i < 6; ++i)
     {
         modeSelectors[(size_t) i]->setVisible (currentPage == 3);
@@ -1600,6 +1648,7 @@ void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
                 ? selectedFile : selectedFile.withFileExtension ("xml");
 
             auto state = audioProcessor.parameters.copyState();
+            state.setProperty ("cabinetIrPath", audioProcessor.parameters.state.getProperty ("cabinetIrPath"), nullptr);
             std::unique_ptr<juce::XmlElement> xml (state.createXml());
             if (xml == nullptr || ! destination.replaceWithText (xml->toString()))
             {
