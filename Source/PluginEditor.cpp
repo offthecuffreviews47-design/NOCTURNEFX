@@ -90,7 +90,7 @@ namespace
 
     struct SharedArtworkCache
     {
-        juce::Image knobOn, knobOff, dropdown, pageButtons, settings, savePreset;
+        juce::Image knobOn, knobOff, dropdown, pageButtons, settings, savePreset, namLoader;
         juce::Image background, crescentLogo, wordmarkLogo;
         std::shared_ptr<juce::Drawable> switchSvg, backgroundSvg, sigilSvg, wordmarkSvg, panelTextureSvg, voiceTextureSvg;
 
@@ -102,6 +102,7 @@ namespace
             pageButtons = juce::ImageFileFormat::loadFrom (BinaryData::Buttons_PNG, BinaryData::Buttons_PNGSize);
             settings = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
             savePreset = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
+            namLoader = juce::ImageFileFormat::loadFrom (BinaryData::NamLoader_PNG, BinaryData::NamLoader_PNGSize);
             background = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg, BinaryData::Background_jpegSize);
             crescentLogo = restoreCrescentLogoColour (juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize), 1.9f);
             wordmarkLogo = boostWordmarkOpacity (juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize), 2.1f);
@@ -131,6 +132,7 @@ NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& st
     pageButtonImage = artwork.pageButtons;
     settingsImage = artwork.settings;
     savePresetImage = artwork.savePreset;
+    namLoaderImage = artwork.namLoader;
     switchArtwork = artwork.switchSvg;
     setColour (juce::Slider::textBoxTextColourId, bright);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour::fromRGB (20, 22, 23));
@@ -151,6 +153,11 @@ void NocturneLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
     if (button.getProperties().contains ("savePresetArtworkButton") && savePresetImage.isValid())
     {
         g.drawImage (savePresetImage, r, juce::RectanglePlacement::centred);
+        return;
+    }
+    if (button.getProperties().contains ("namLoaderArtworkButton") && namLoaderImage.isValid())
+    {
+        g.drawImage (namLoaderImage, r, juce::RectanglePlacement::centred);
         return;
     }
     if (button.getProperties().contains ("pageArtworkButton") && pageButtonImage.isValid())
@@ -552,6 +559,16 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (importNamModelButton);
     addAndMakeVisible (namModelEnabledButton);
     addAndMakeVisible (namModelNameLabel);
+    namLoaderArtworkButton.getProperties().set ("namLoaderArtworkButton", true);
+    namLoaderArtworkButton.setTooltip ("Open the dedicated NAM profile page to load and manage your own Neural Amp Modeler captures.");
+    namLoaderArtworkButton.onClick = [this] { setPage (5); };
+    namLoaderLinkLabel.setText ("Load Your Own Profiles", juce::dontSendNotification);
+    namLoaderLinkLabel.setJustificationType (juce::Justification::centredLeft);
+    namLoaderLinkLabel.setFont (juce::Font (juce::FontOptions ("Copperplate", 13.0f, juce::Font::bold)));
+    namLoaderLinkLabel.setColour (juce::Label::textColourId, bright);
+    namLoaderLinkLabel.setTooltip ("Open the dedicated NAM profile page.");
+    addAndMakeVisible (namLoaderArtworkButton);
+    addAndMakeVisible (namLoaderLinkLabel);
     addAndMakeVisible (savePresetButton);
     addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
@@ -924,6 +941,69 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
 
+
+    if (currentPage == 5)
+    {
+        const juce::Rectangle<float> page (22.0f, 150.0f, w - 44.0f, 724.0f);
+        // The NAM profile page uses outline-only sections so the shared background
+        // remains fully visible through every panel.
+        g.setColour (lavender.withAlpha (0.72f));
+        g.drawRoundedRectangle (page, 10.0f, 1.4f);
+        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+        g.drawText ("NAM PROFILES", 58, 174, 520, 34, juce::Justification::left);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        g.drawText ("NEURAL AMP MODELER  /  IMPORT YOUR OWN CAPTURES  /  MANAGE YOUR AMP PROFILE",
+                    60, 211, 900, 16, juce::Justification::left);
+        g.setColour (violet.withAlpha (0.22f));
+        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
+
+        const std::array<juce::String, 3> titles {
+            "PROFILE LIBRARY", "AMP INTEGRATION", "PROFILE COMPATIBILITY"
+        };
+        const std::array<juce::String, 3> descriptions {
+            "LOAD AND ACTIVATE A NAM CAPTURE",
+            "YOUR CAPTURE BECOMES THE HEAVY AMP STAGE",
+            "IMPORT A .NAM FILE FROM YOUR COMPUTER"
+        };
+        const std::array<float, 3> xs { 58.0f, 455.0f, 852.0f };
+        for (int i = 0; i < 3; ++i)
+        {
+            juce::Rectangle<float> card (xs[(size_t) i], 278.0f, 370.0f, 430.0f);
+            g.setColour (lavender.withAlpha (0.42f));
+            g.drawRoundedRectangle (card, 8.0f, 1.0f);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 15.0f, juce::Font::bold)));
+            g.drawText (titles[(size_t) i], (int) xs[(size_t) i] + 22, 302, 326, 24,
+                        juce::Justification::left);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f, juce::Font::bold)));
+            g.drawText (descriptions[(size_t) i], (int) xs[(size_t) i] + 22, 332, 326, 28,
+                        juce::Justification::left);
+            g.setColour (violet.withAlpha (0.20f));
+            g.drawLine (xs[(size_t) i] + 20.0f, 372.0f, xs[(size_t) i] + 350.0f, 372.0f, 0.8f);
+        }
+
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+        g.drawText ("The loaded capture is stored in your NOCTURNEFX user library.",
+                    480, 420, 320, 54, juce::Justification::centredLeft);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
+        g.drawFittedText ("When NAM AMP is enabled, the capture replaces the built-in Heavy amp stage. The Heavy fuzz and cabinet sections remain available.",
+                          juce::Rectangle<int> (480, 482, 320, 110), juce::Justification::topLeft, 4);
+        g.setColour (bright);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+        g.drawText ("Choose a compatible .nam capture.",
+                    878, 420, 320, 30, juce::Justification::centredLeft);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
+        g.drawFittedText ("NOCTURNEFX copies imported captures into its application-data folder so the plugin can find them again.",
+                          juce::Rectangle<int> (878, 462, 320, 100), juce::Justification::topLeft, 4);
+        return;
+    }
 
     if (currentPage == 4)
     {
@@ -1467,12 +1547,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (importCabinetIrButton, 78, 700, 220, 34);
     place (cabinetIrEnabledButton, 315, 700, 140, 34);
     place (cabinetIrNameLabel, 470, 700, 700, 34);
-    importNamModelButton.setVisible (currentPage == 3);
-    namModelEnabledButton.setVisible (currentPage == 3);
-    namModelNameLabel.setVisible (currentPage == 3);
-    place (importNamModelButton, 78, 750, 220, 34);
-    place (namModelEnabledButton, 315, 750, 140, 34);
-    place (namModelNameLabel, 470, 750, 700, 34);
+    importNamModelButton.setVisible (currentPage == 5);
+    namModelEnabledButton.setVisible (currentPage == 5);
+    namModelNameLabel.setVisible (currentPage == 5);
+    place (importNamModelButton, 88, 400, 220, 42);
+    place (namModelEnabledButton, 88, 468, 160, 36);
+    place (namModelNameLabel, 88, 526, 320, 58);
     for (int i = 0; i < 6; ++i)
     {
         modeSelectors[(size_t) i]->setVisible (currentPage == 3);
@@ -1514,7 +1594,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         heavySelectors[(size_t) i]->setVisible (currentPage == 4);
         if (i == 0)
-            place (*heavySelectors[(size_t) i], 64, 360, 180, 34);
+            place (*heavySelectors[(size_t) i], 64, 405, 180, 28);
         else if (i == 1)
             place (*heavySelectors[(size_t) i], 469, 360, 180, 34);
         else if (i == 2)
@@ -1522,6 +1602,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         else
             place (*heavySelectors[(size_t) i], 469, 402, 180, 32);
     }
+    namLoaderArtworkButton.setVisible (currentPage == 4);
+    namLoaderLinkLabel.setVisible (currentPage == 4);
+    place (namLoaderArtworkButton, 64, 350, 112, 48);
+    place (namLoaderLinkLabel, 188, 356, 210, 38);
+
     // Each control is positioned from the centre of its own section.
     // The five cabinet controls use a compact, evenly spaced row; all readouts
     // stay inside their slider bounds and share the same vertical alignment.
@@ -1633,7 +1718,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
-    currentPage = juce::jlimit (0, 4, page);
+    currentPage = juce::jlimit (0, 5, page);
     resized();
     repaint();
 }

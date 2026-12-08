@@ -22,7 +22,7 @@ public:
                             const juce::Drawable*, const juce::Colour*) override;
 private:
     juce::AudioProcessorValueTreeState& parameterState;
-    juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage, settingsImage, savePresetImage;
+    juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage, settingsImage, savePresetImage, namLoaderImage;
     std::shared_ptr<juce::Drawable> switchArtwork;
 };
 
@@ -69,6 +69,8 @@ private:
     juce::TextButton importNamModelButton { "LOAD NAM MODEL" };
     juce::ToggleButton namModelEnabledButton { "NAM AMP OFF" };
     juce::Label namModelNameLabel;
+    juce::TextButton namLoaderArtworkButton { "" };
+    juce::Label namLoaderLinkLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namModelEnabledAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cabinetIrEnabledAttachment;
     juce::TextButton savePresetButton;
