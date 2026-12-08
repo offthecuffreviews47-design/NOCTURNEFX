@@ -38,19 +38,82 @@ namespace
         "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT",
         "RATE", "DEPTH", "LOW", "MID", "HIGH", "DRIVE", "TONE"
     };
+
+    juce::Image brightenLogo (juce::Image source, float alphaBoost)
+    {
+        if (! source.isValid())
+            return source;
+        auto enhanced = source.createCopy();
+        for (int y = 0; y < enhanced.getHeight(); ++y)
+            for (int x = 0; x < enhanced.getWidth(); ++x)
+            {
+                const auto pixel = enhanced.getPixelAt (x, y);
+                if (pixel.getAlpha() == 0)
+                    continue;
+                const auto channel = [] (int value, int lift)
+                {
+                    return juce::jlimit (0, 255, value + lift + value / 3);
+                };
+                enhanced.setPixelAt (x, y, juce::Colour::fromRGBA (
+                    (juce::uint8) channel (pixel.getRed(), 12),
+                    (juce::uint8) channel (pixel.getGreen(), 3),
+                    (juce::uint8) channel (pixel.getBlue(), 28),
+                    (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (pixel.getAlpha() * alphaBoost))));
+            }
+        return enhanced;
+    }
+
+    std::shared_ptr<juce::Drawable> loadCachedSvg (const char* data, int size)
+    {
+        if (auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, size)))
+            return std::shared_ptr<juce::Drawable> (juce::Drawable::createFromSVG (*xml).release());
+        return {};
+    }
+
+    struct SharedArtworkCache
+    {
+        juce::Image knobOn, knobOff, dropdown, pageButtons, settings, savePreset;
+        juce::Image background, crescentLogo, wordmarkLogo;
+        std::shared_ptr<juce::Drawable> switchSvg, backgroundSvg, sigilSvg, wordmarkSvg, panelTextureSvg, voiceTextureSvg;
+
+        SharedArtworkCache()
+        {
+            knobOn = juce::ImageFileFormat::loadFrom (BinaryData::KnobOn_PNG, BinaryData::KnobOn_PNGSize);
+            knobOff = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
+            dropdown = juce::ImageFileFormat::loadFrom (BinaryData::dropdown_PNG, BinaryData::dropdown_PNGSize);
+            pageButtons = juce::ImageFileFormat::loadFrom (BinaryData::Buttons_PNG, BinaryData::Buttons_PNGSize);
+            settings = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
+            savePreset = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
+            background = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg, BinaryData::Background_jpegSize);
+            crescentLogo = brightenLogo (juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize), 1.9f);
+            wordmarkLogo = brightenLogo (juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize), 2.1f);
+            switchSvg = loadCachedSvg (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize);
+            backgroundSvg = loadCachedSvg (BinaryData::NocturneBackground_svg, BinaryData::NocturneBackground_svgSize);
+            sigilSvg = loadCachedSvg (BinaryData::NocturneSigil_svg, BinaryData::NocturneSigil_svgSize);
+            wordmarkSvg = loadCachedSvg (BinaryData::NocturneWordmark_svg, BinaryData::NocturneWordmark_svgSize);
+            panelTextureSvg = loadCachedSvg (BinaryData::NocturnePanelTexture_svg, BinaryData::NocturnePanelTexture_svgSize);
+            voiceTextureSvg = loadCachedSvg (BinaryData::NocturneVoiceTexture_svg, BinaryData::NocturneVoiceTexture_svgSize);
+        }
+    };
+
+    SharedArtworkCache& getSharedArtwork()
+    {
+        static SharedArtworkCache cache;
+        return cache;
+    }
 }
 
 NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& state)
     : parameterState (state)
 {
-    knobOnImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOn_PNG, BinaryData::KnobOn_PNGSize);
-    knobOffImage = juce::ImageFileFormat::loadFrom (BinaryData::KnobOff_PNG, BinaryData::KnobOff_PNGSize);
-    dropDownImage = juce::ImageFileFormat::loadFrom (BinaryData::dropdown_PNG, BinaryData::dropdown_PNGSize);
-    pageButtonImage = juce::ImageFileFormat::loadFrom (BinaryData::Buttons_PNG, BinaryData::Buttons_PNGSize);
-    settingsImage = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
-    savePresetImage = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize)))
-        switchArtwork = juce::Drawable::createFromSVG (*svg);
+    auto& artwork = getSharedArtwork();
+    knobOnImage = artwork.knobOn;
+    knobOffImage = artwork.knobOff;
+    dropDownImage = artwork.dropdown;
+    pageButtonImage = artwork.pageButtons;
+    settingsImage = artwork.settings;
+    savePresetImage = artwork.savePreset;
+    switchArtwork = artwork.switchSvg;
     setColour (juce::Slider::textBoxTextColourId, bright);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour::fromRGB (20, 22, 23));
     setColour (juce::Slider::textBoxOutlineColourId, panelEdge);
@@ -315,55 +378,21 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 {
     setLookAndFeel (&nocturneLookAndFeel);
     startTimerHz (30);
-    mainBackgroundImage = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg,
-                                                                       BinaryData::Background_jpegSize);
-    crescentLogoImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize);
-    nocturneWordmarkImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize);
-
-    // Brighten the supplied transparent artwork at render time while preserving its alpha silhouette.
-    const auto enhanceLogo = [] (juce::Image source, float alphaBoost)
-    {
-        if (! source.isValid())
-            return source;
-        auto enhanced = source.createCopy();
-        for (int y = 0; y < enhanced.getHeight(); ++y)
-            for (int x = 0; x < enhanced.getWidth(); ++x)
-            {
-                const auto pixel = enhanced.getPixelAt (x, y);
-                if (pixel.getAlpha() == 0)
-                    continue;
-                const auto channel = [] (int value, int lift)
-                {
-                    return juce::jlimit (0, 255, value + lift + value / 3);
-                };
-                const auto brighter = juce::Colour::fromRGBA (
-                    (juce::uint8) channel (pixel.getRed(), 12),
-                    (juce::uint8) channel (pixel.getGreen(), 3),
-                    (juce::uint8) channel (pixel.getBlue(), 28),
-                    (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (pixel.getAlpha() * alphaBoost)));
-                enhanced.setPixelAt (x, y, brighter);
-            }
-        return enhanced;
-    };
-    crescentLogoImage = enhanceLogo (crescentLogoImage, 1.9f);
-    nocturneWordmarkImage = enhanceLogo (nocturneWordmarkImage, 2.1f);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
-                                                                      BinaryData::NocturneBackground_svgSize)))
-        backgroundArtwork = juce::Drawable::createFromSVG (*svg);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneSigil_svg,
-                                                                      BinaryData::NocturneSigil_svgSize)))
-        sigilArtwork = juce::Drawable::createFromSVG (*svg);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneWordmark_svg,
-                                                                      BinaryData::NocturneWordmark_svgSize)))
-        wordmarkArtwork = juce::Drawable::createFromSVG (*svg);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturnePanelTexture_svg, BinaryData::NocturnePanelTexture_svgSize)))
-        panelTextureArtwork = juce::Drawable::createFromSVG (*svg);
-    if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneVoiceTexture_svg, BinaryData::NocturneVoiceTexture_svgSize)))
-        voiceTextureArtwork = juce::Drawable::createFromSVG (*svg);
+    // Reuse decoded and enhanced artwork across editor instances; avoid repeated PNG/SVG parsing.
+    auto& artwork = getSharedArtwork();
+    mainBackgroundImage = artwork.background;
+    crescentLogoImage = artwork.crescentLogo;
+    nocturneWordmarkImage = artwork.wordmarkLogo;
+    backgroundArtwork = artwork.backgroundSvg;
+    sigilArtwork = artwork.sigilSvg;
+    wordmarkArtwork = artwork.wordmarkSvg;
+    panelTextureArtwork = artwork.panelTextureSvg;
+    voiceTextureArtwork = artwork.voiceTextureSvg;
     presetFolder = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
                        .getChildFile ("Library").getChildFile ("Audio").getChildFile ("Presets")
                        .getChildFile ("Nocturne");
-    presetFolder.createDirectory();
+    // Do not create or scan the user preset folder during editor startup.
+    // Saving a preset creates it on demand; the selector still lists factory presets immediately.
     refreshPresetList();
     presetSelector.onChange = [this]
     {
@@ -1276,7 +1305,8 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
     presetSelector.addSeparator();
     presetSelector.addSectionHeading ("USER PRESETS");
     juce::Array<juce::File> files;
-    presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
+    if (presetFolder.isDirectory())
+        presetFolder.findChildFiles (files, juce::File::findFiles, false, "*.xml");
     files.sort();
     for (int i = 0; i < files.size(); ++i)
         presetSelector.addItem (files.getReference (i).getFileNameWithoutExtension(), 1000 + i);

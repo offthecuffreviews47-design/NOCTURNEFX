@@ -23,7 +23,7 @@ public:
 private:
     juce::AudioProcessorValueTreeState& parameterState;
     juce::Image knobOnImage, knobOffImage, dropDownImage, pageButtonImage, settingsImage, savePresetImage;
-    std::unique_ptr<juce::Drawable> switchArtwork;
+    std::shared_ptr<juce::Drawable> switchArtwork;
 };
 
 class NOCTURNEFXAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer
@@ -44,11 +44,11 @@ private:
     NOCTURNEFXAudioProcessor& audioProcessor;
     NocturneLookAndFeel nocturneLookAndFeel;
     juce::Image mainBackgroundImage, crescentLogoImage, nocturneWordmarkImage;
-    std::unique_ptr<juce::Drawable> backgroundArtwork;
-    std::unique_ptr<juce::Drawable> sigilArtwork;
-    std::unique_ptr<juce::Drawable> wordmarkArtwork;
-    std::unique_ptr<juce::Drawable> panelTextureArtwork;
-    std::unique_ptr<juce::Drawable> voiceTextureArtwork;
+    std::shared_ptr<juce::Drawable> backgroundArtwork;
+    std::shared_ptr<juce::Drawable> sigilArtwork;
+    std::shared_ptr<juce::Drawable> wordmarkArtwork;
+    std::shared_ptr<juce::Drawable> panelTextureArtwork;
+    std::shared_ptr<juce::Drawable> voiceTextureArtwork;
 
     static constexpr int parameterCount = 39;
     std::array<std::unique_ptr<juce::Slider>, parameterCount> sliders;
