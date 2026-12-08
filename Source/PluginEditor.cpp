@@ -1146,8 +1146,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (effectsPageButton, 356, 88, 150, 32);
     place (voicePageButton, 522, 88, 170, 32);
     place (tonePageButton, 708, 88, 150, 32);
-    place (settingsPageButton, 1000, 28, 76, 76);
-    place (savePresetButton, 1110, 28, 76, 76);
+    place (settingsPageButton, 1000, 42, 76, 76);
+    place (savePresetButton, 1110, 42, 76, 76);
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
@@ -1194,7 +1194,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (true);
-    place (presetSelector, 455, 128, 370, 34);
+    place (presetSelector, 425, 124, 430, 46);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
