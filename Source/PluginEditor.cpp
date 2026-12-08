@@ -1805,6 +1805,7 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
                 const int itemId = 1000 + static_cast<int> (presetFiles.size());
                 presetFiles.push_back (file);
                 presetSelector.addItem (file.getFileNameWithoutExtension(), itemId);
+            }
         }
     }
 
