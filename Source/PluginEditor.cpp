@@ -320,6 +320,34 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                                                                        BinaryData::Background_jpegSize);
     crescentLogoImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize);
     nocturneWordmarkImage = juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize);
+
+    // Brighten the supplied transparent artwork at render time while preserving its alpha silhouette.
+    const auto enhanceLogo = [] (juce::Image source, float alphaBoost)
+    {
+        if (! source.isValid())
+            return source;
+        auto enhanced = source.createCopy();
+        for (int y = 0; y < enhanced.getHeight(); ++y)
+            for (int x = 0; x < enhanced.getWidth(); ++x)
+            {
+                const auto pixel = enhanced.getPixelAt (x, y);
+                if (pixel.getAlpha() == 0)
+                    continue;
+                const auto channel = [] (int value, int lift)
+                {
+                    return juce::jlimit (0, 255, value + lift + value / 3);
+                };
+                const auto brighter = juce::Colour::fromRGBA (
+                    (juce::uint8) channel (pixel.getRed(), 12),
+                    (juce::uint8) channel (pixel.getGreen(), 3),
+                    (juce::uint8) channel (pixel.getBlue(), 28),
+                    (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (pixel.getAlpha() * alphaBoost)));
+                enhanced.setPixelAt (x, y, brighter);
+            }
+        return enhanced;
+    };
+    crescentLogoImage = enhanceLogo (crescentLogoImage, 1.9f);
+    nocturneWordmarkImage = enhanceLogo (nocturneWordmarkImage, 2.1f);
     if (auto svg = juce::XmlDocument::parse (juce::String::fromUTF8 (BinaryData::NocturneBackground_svg,
                                                                       BinaryData::NocturneBackground_svgSize)))
         backgroundArtwork = juce::Drawable::createFromSVG (*svg);
@@ -565,10 +593,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Minimal brand-led masthead: no enclosing fascia or top control box.
     if (crescentLogoImage.isValid())
-        g.drawImageWithin (crescentLogoImage, 24, 12, 118, 118,
+        g.drawImageWithin (crescentLogoImage, 12, 0, 150, 142,
                            juce::RectanglePlacement::centred);
     if (nocturneWordmarkImage.isValid())
-        g.drawImageWithin (nocturneWordmarkImage, 300, 3, 680, 76,
+        g.drawImageWithin (nocturneWordmarkImage, 230, 0, 820, 91,
                            juce::RectanglePlacement::centred);
     g.setColour (lavender.withAlpha (0.30f));
     g.drawLine (330.0f, 80.0f, 950.0f, 80.0f, 0.8f);
@@ -1164,8 +1192,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*labels[14], 490, 708, 150, 18);
     place (*sliders[14], 490, 735, 310, 72);
-    presetSelector.setVisible (currentPage == 3);
-    place (presetSelector, 78, 708, 310, 38);
+    // Preset selection is global and sits beneath the page navigation.
+    presetSelector.setVisible (true);
+    place (presetSelector, 455, 128, 370, 34);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)
