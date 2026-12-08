@@ -174,6 +174,7 @@ private:
     std::atomic<float>* heavyFuzzDrive = nullptr;
     std::atomic<float>* heavyFuzzBlend = nullptr;
     std::atomic<float>* heavyFuzzCharacter = nullptr;
+    std::atomic<float>* heavyFuzzModel = nullptr;
     std::atomic<float>* heavyCabinetTone = nullptr;
     std::atomic<float>* heavyDoomWeight = nullptr;
     std::atomic<float>* heavyDoomDensity = nullptr;
