@@ -757,7 +757,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         auto& slider = *heavySliders[(size_t) i];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         // Heavy Blend uses a narrower readout so its smaller control remains fully contained.
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, i == 8 ? 58 : 72, i == 8 ? 18 : 20);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, i == 8 ? 48 : 72, i == 8 ? 18 : 20);
         slider.setColour (juce::Slider::textBoxTextColourId, bright);
         slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         // Restore the fine hardware-style outline around each numeric readout.
@@ -1621,11 +1621,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     for (int i = 0; i < 11; ++i)
     {
         const bool heavyBlend = (i == 8);
-        const int controlWidth = heavyBlend ? 64 : 72;
+        const int controlWidth = heavyBlend ? 56 : 72;
         const int labelWidth = heavyBlend ? 86 : 74;
         const int labelY = heavyBlend ? 620 : 438;
         const int sliderY = heavyBlend ? 638 : 456;
-        const int sliderHeight = heavyBlend ? 118 : 160;
+        const int sliderHeight = heavyBlend ? 112 : 160;
         place (*heavyLabels[(size_t) i], heavyX[(size_t) i] - labelWidth / 2,
                labelY, labelWidth, 18);
         // Keep the numeric readout inside the same control bounds as the other sections.
