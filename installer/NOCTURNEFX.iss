@@ -17,7 +17,7 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf}\NOCTURNE FX
 DefaultGroupName=NOCTURNE FX
 DisableProgramGroupPage=yes
-OutputDir=..\\artifacts
+OutputDir=..\artifacts
 OutputBaseFilename=NOCTURNE-FX-Setup-x64
 Compression=lzma2
 SolidCompression=yes
@@ -38,8 +38,8 @@ Name: "vst3"; Description: "VST3 plugin"; Types: full compact
 Name: "standalone"; Description: "Standalone application"; Types: full
 
 [Files]
-Source: "artifacts\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: vst3
-Source: "artifacts\Standalone\NOCTURNE FX.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
+Source: "..\artifacts\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: vst3
+Source: "..\artifacts\Standalone\NOCTURNE FX.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
 
 [Icons]
 Name: "{group}\NOCTURNE FX"; Filename: "{app}\NOCTURNE FX.exe"; Components: standalone
