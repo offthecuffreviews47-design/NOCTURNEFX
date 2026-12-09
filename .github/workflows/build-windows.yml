@@ -1,4 +1,4 @@
-name: Build Windows VST3 and Standalone
+name: Build Windows VST3, Standalone, and Installer
 
 on:
   workflow_dispatch:
@@ -24,41 +24,68 @@ jobs:
       - name: Test NAM capture loading
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Package Windows plugin artifacts
+      - name: Stage Windows plugin artifacts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $artifactRoot = Join-Path $PWD "artifacts"
           New-Item -ItemType Directory -Force -Path $artifactRoot | Out-Null
 
-          $vst3Bundles = Get-ChildItem -Path "build" -Directory -Filter "*.vst3" -Recurse
+          $vst3Bundles = Get-ChildItem -Path "build" -Directory -Filter "NOCTURNE FX.vst3" -Recurse
           if (-not $vst3Bundles) {
-            throw "No VST3 bundle was produced by the build."
+            throw "NOCTURNE FX.vst3 was not produced by the build."
           }
-
-          foreach ($bundle in $vst3Bundles) {
-            $destination = Join-Path $artifactRoot $bundle.Name
-            Copy-Item -Path $bundle.FullName -Destination $destination -Recurse -Force
+          if ($vst3Bundles.Count -ne 1) {
+            throw "Expected exactly one NOCTURNE FX.vst3 bundle; found $($vst3Bundles.Count)."
           }
+          Copy-Item -Path $vst3Bundles[0].FullName -Destination (Join-Path $artifactRoot "NOCTURNE FX.vst3") -Recurse -Force
 
-          $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "*.exe" -Recurse |
-            Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" -and $_.Name -notmatch "SmokeTest" }
+          $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "NOCTURNE FX.exe" -Recurse |
+            Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" }
           if (-not $standaloneExecutables) {
-            throw "No standalone application executable was produced by the build."
+            throw "NOCTURNE FX.exe standalone application was not produced by the build."
+          }
+          if ($standaloneExecutables.Count -ne 1) {
+            throw "Expected exactly one standalone executable; found $($standaloneExecutables.Count)."
           }
 
           $standaloneDir = Join-Path $artifactRoot "Standalone"
           New-Item -ItemType Directory -Force -Path $standaloneDir | Out-Null
-          foreach ($executable in $standaloneExecutables) {
-            Copy-Item -Path $executable.FullName -Destination (Join-Path $standaloneDir $executable.Name) -Force
-          }
+          Copy-Item -Path $standaloneExecutables[0].FullName -Destination (Join-Path $standaloneDir "NOCTURNE FX.exe") -Force
 
-          Write-Host "Packaged artifacts:"
+          Write-Host "Staged files:"
           Get-ChildItem -Path $artifactRoot -Recurse | Select-Object FullName
 
-      - name: Upload Windows build artifacts
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $compiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler not found at $compiler" }
+          & $compiler "installer\NOCTURNEFX.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed to create the installer." }
+          $installer = "artifacts\NOCTURNE-FX-Setup-x64.exe"
+          if (-not (Test-Path $installer)) { throw "Installer output was not created." }
+          Get-Item $installer | Format-List FullName,Length
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOCTURNE-FX-Windows-x64-Installer
+          path: artifacts/NOCTURNE-FX-Setup-x64.exe
+          if-no-files-found: error
+
+      - name: Upload Windows plugin files
         uses: actions/upload-artifact@v4
         with:
           name: NOCTURNE-FX-Windows-x64-VST3-Standalone
-          path: artifacts/
+          path: |
+            artifacts/NOCTURNE FX.vst3/
+            artifacts/Standalone/
           if-no-files-found: error
