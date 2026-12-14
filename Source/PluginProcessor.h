@@ -49,11 +49,10 @@ public:
     std::array<std::atomic<float>, 2> inputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 64> voiceWaveform {};
-#if defined(__x86_64__) && JUCE_MAC
+    // Shared tuner state is available to every platform's editor. The current
+    // pitch-analysis implementation remains platform-gated in PluginProcessor.cpp.
     std::atomic<float> tunerFrequencyHz { 0.0f };
-    // Run pitch detection only while the tuner UI is open.
     std::atomic<bool> tunerAnalysisEnabled { false };
-#endif
     std::atomic<float> compressorGainReductionDb { 0.0f };
 
 private:
