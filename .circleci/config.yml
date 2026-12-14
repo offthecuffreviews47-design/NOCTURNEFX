@@ -71,7 +71,135 @@ jobs:
           path: artifacts
           destination: NOCTURNE-FX-macOS-Intel
 
+  build-apple-silicon-macos:
+    macos:
+      xcode: "15.4.0"
+    resource_class: m4pro.medium
+    environment:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+    steps:
+      - checkout
+
+      - run:
+          name: Check native Apple Silicon build tools
+          command: |
+            set -euo pipefail
+            test "$(uname -m)" = "arm64"
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+            if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
+              brew install cmake ninja
+            fi
+            cmake --version
+            ninja --version
+
+      - run:
+          name: Configure native Apple Silicon Release build
+          command: |
+            cmake -S . -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES=arm64 \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+              -DBUILD_TESTING=OFF
+
+      - run:
+          name: Build VST3, AU, and Standalone for Apple Silicon
+          command: cmake --build build --config Release --parallel 3
+
+      - run:
+          name: Verify and package Apple Silicon artifacts
+          command: |
+            set -euo pipefail
+            mkdir -p artifacts
+
+            VST3_BUNDLE="$(find build -type d -name '*.vst3' -print -quit)"
+            AU_BUNDLE="$(find build -type d -name '*.component' -print -quit)"
+            APP_BUNDLE="$(find build -type d -name '*.app' -print -quit)"
+
+            test -n "$VST3_BUNDLE" || { echo "VST3 bundle was not found"; exit 1; }
+            test -n "$AU_BUNDLE" || { echo "AU component was not found"; exit 1; }
+            test -n "$APP_BUNDLE" || { echo "Standalone app was not found"; exit 1; }
+
+            ditto "$VST3_BUNDLE" "artifacts/$(basename "$VST3_BUNDLE")"
+            ditto "$AU_BUNDLE" "artifacts/$(basename "$AU_BUNDLE")"
+            ditto "$APP_BUNDLE" "artifacts/$(basename "$APP_BUNDLE")"
+
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$VST3_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Apple-Silicon-VST3.zip"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$AU_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Apple-Silicon-AU.zip"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$APP_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Apple-Silicon-Standalone.zip"
+
+            echo "Packaged outputs:"
+            ls -lah artifacts
+
+      - store_artifacts:
+          path: artifacts
+          destination: NOCTURNE-FX-macOS-Apple-Silicon
+
+  build-windows-x64:
+    machine:
+      image: "windows-server-2022-gui:current"
+      shell: "powershell.exe -ExecutionPolicy Bypass"
+    resource_class: windows.medium
+    steps:
+      - checkout
+
+      - run:
+          name: Check Windows build tools
+          command: |
+            $ErrorActionPreference = "Stop"
+            Write-Host "Windows architecture: $env:PROCESSOR_ARCHITECTURE"
+            cmake --version
+            git --version
+            if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+              throw "CMake is not installed on this CircleCI Windows image."
+            }
+
+      - run:
+          name: Configure Windows x64 Release build
+          command: |
+            $ErrorActionPreference = "Stop"
+            cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=OFF
+            if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed." }
+
+      - run:
+          name: Build Windows VST3 and Standalone
+          command: |
+            $ErrorActionPreference = "Stop"
+            cmake --build build --config Release --parallel 3
+            if ($LASTEXITCODE -ne 0) { throw "Windows compilation failed." }
+
+      - run:
+          name: Package Windows x64 artifacts
+          command: |
+            $ErrorActionPreference = "Stop"
+            New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+
+            $vst3 = Get-ChildItem -Path build -Directory -Filter "*.vst3" -Recurse | Select-Object -First 1
+            $standalone = Get-ChildItem -Path build -File -Filter "*.exe" -Recurse |
+              Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" } |
+              Select-Object -First 1
+
+            if ($null -eq $vst3) { throw "Windows VST3 bundle was not found." }
+            if ($null -eq $standalone) { throw "Windows Standalone executable was not found." }
+
+            Compress-Archive -Path $vst3.FullName -DestinationPath "artifacts/NOCTURNE-FX-Windows-x64-VST3.zip" -Force
+            Compress-Archive -Path $standalone.FullName -DestinationPath "artifacts/NOCTURNE-FX-Windows-x64-Standalone.zip" -Force
+
+            Get-ChildItem artifacts | Format-Table Name, Length
+
+      - store_artifacts:
+          path: artifacts
+          destination: NOCTURNE-FX-Windows-x64
+
 workflows:
-  nocturne-fx-intel:
+  nocturne-fx-platform-builds:
     jobs:
       - build-intel-macos
+      - build-apple-silicon-macos
+      - build-windows-x64
