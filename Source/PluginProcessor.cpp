@@ -112,10 +112,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
 
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cabinetIrEnabled", "User Cabinet IR", false));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("namModelEnabled", "NAM Amp Model Enabled", false));
-#if defined(__x86_64__) && JUCE_MAC
-    // Intel macOS-only pitch transpose control; appended to preserve every existing host parameter ID.
-    p.push_back (std::make_unique<Float> ("transposeSemitones", "Transpose", juce::NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f));
-#endif
     p.push_back (std::make_unique<Float> ("drive", "Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
     p.push_back (std::make_unique<Float> ("tone", "Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.62f));
     p.push_back (std::make_unique<Float> ("chorusRate", "Chorus Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.001f), 0.32f));
@@ -221,6 +217,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     // Appended to preserve all existing Heavy parameter IDs and automation.
     p.push_back (std::make_unique<Float> ("heavyFuzzTone", "Heavy Fuzz Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.42f));
     p.push_back (std::make_unique<Float> ("heavyFuzzTightness", "Heavy Fuzz Tightness", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
+#if defined(__x86_64__) && JUCE_MAC
+    // Intel macOS-only pitch transpose control; appended to preserve every existing host parameter ID.
+    p.push_back (std::make_unique<Float> ("transposeSemitones", "Transpose", juce::NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f));
+#endif
+
     return { p.begin(), p.end() };
 }
 
