@@ -468,8 +468,16 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         }
     };
 #if JucePlugin_Build_Standalone
-    exitStandaloneButton.setTooltip ("Close the NOCTURNE FX standalone application.");
-    exitStandaloneButton.onClick = [] { juce::JUCEApplicationBase::quit(); };
+    exitStandaloneButton.setTooltip ("Close the NOCTURNE FX window.");
+    exitStandaloneButton.onClick = [this]
+    {
+        // Never send an application-wide quit request from a hosted plugin:
+        // the host owns the process and that would close the entire DAW.
+        if (juce::JUCEApplicationBase::isStandaloneApp())
+            juce::JUCEApplicationBase::quit();
+        else if (auto* topLevel = getTopLevelComponent())
+            topLevel->setVisible (false);
+    };
     addAndMakeVisible (exitStandaloneButton);
 #endif
     savePresetButton.getProperties().set ("savePresetArtworkButton", true);
