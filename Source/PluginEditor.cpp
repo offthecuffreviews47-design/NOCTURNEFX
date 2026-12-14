@@ -1814,7 +1814,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         repaint (juce::Rectangle<int> (juce::roundToInt (475.0f * getWidth() / 1280.0f),
                                        juce::roundToInt (342.0f * getHeight() / 900.0f),
                                        juce::roundToInt (310.0f * getWidth() / 1280.0f),
-                                       juce::roundToInt (150.0f * getHeight() / 900.0f));
+                                       juce::roundToInt (150.0f * getHeight() / 900.0f)));
 #endif
     // Display the latest input and output signal levels directly, with no
     // attack/release smoothing or peak-hold behavior.
