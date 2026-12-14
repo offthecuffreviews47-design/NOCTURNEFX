@@ -150,15 +150,32 @@ jobs:
       - checkout
 
       - run:
-          name: Check Windows build tools
+          name: Install and check Windows build tools
           command: |
             $ErrorActionPreference = "Stop"
             Write-Host "Windows architecture: $env:PROCESSOR_ARCHITECTURE"
+
+            # The CircleCI Windows image includes Chocolatey, but CMake is
+            # not guaranteed to be preinstalled. Install it when missing.
+            if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+              if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
+                throw "Chocolatey is unavailable; cannot install CMake."
+              }
+              choco install cmake --yes --no-progress
+              if ($LASTEXITCODE -ne 0) { throw "CMake installation failed." }
+            }
+
+            $cmakePath = "C:\Program Files\CMake\bin"
+            if ((Test-Path $cmakePath) -and ($env:Path -notlike "*$cmakePath*")) {
+              $env:Path = "$cmakePath;$env:Path"
+            }
+
+            if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+              throw "CMake installation completed but cmake.exe is still not on PATH."
+            }
+
             cmake --version
             git --version
-            if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
-              throw "CMake is not installed on this CircleCI Windows image."
-            }
 
       - run:
           name: Configure Windows x64 Release build
