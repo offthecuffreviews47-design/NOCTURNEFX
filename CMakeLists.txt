@@ -58,13 +58,19 @@ if(BUILD_TESTING)
         COMMAND NAMCaptureSmokeTest "${CMAKE_CURRENT_SOURCE_DIR}/Assets/HT100 - OD1 - GAIN 1.nam")
 endif()
 
+if(APPLE)
+    set(NOCTURNE_PLUGIN_FORMATS VST3 AU Standalone)
+else()
+    set(NOCTURNE_PLUGIN_FORMATS VST3 Standalone)
+endif()
+
 juce_add_plugin(NOCTURNEFX
     COMPANY_NAME "NOCTURNE FX"
     BUNDLE_ID "com.offthecuffreviews.nocturnefx"
     PLUGIN_MANUFACTURER_CODE OTCF
     PLUGIN_CODE NTFX
     PRODUCT_NAME "NOCTURNE FX"
-    FORMATS VST3 Standalone AU
+    FORMATS ${NOCTURNE_PLUGIN_FORMATS}
     # The VST3 manifest helper is a host executable. CircleCI builds the plugin
     # for Intel x86_64 on Apple Silicon, so disable JUCE's cross-architecture
     # helper invocation; moduleinfo.json is optional for VST3 hosts.
