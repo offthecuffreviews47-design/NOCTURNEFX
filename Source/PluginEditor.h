@@ -91,6 +91,8 @@ private:
     juce::TextButton voicePageButton { "MODULATION" };
     juce::TextButton tonePageButton { "TONE" };
     juce::TextButton heavyPageButton { "HEAVY" };
+    juce::TextButton tunerButton { "OPEN TUNER" };
+    bool tunerOpen = false;
     int currentPage = 0; // 0 = Effects, 1 = Modular Voice, 2 = Tone, 3 = Settings, 4 = Heavy
     std::array<std::unique_ptr<juce::Slider>, 11> heavySliders;
     std::array<std::unique_ptr<juce::Label>, 11> heavyLabels;
