@@ -1432,7 +1432,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 #if defined(__x86_64__) && JUCE_MAC
     if (currentPage == 3)
     {
-        const float sy = 1.0f;
         const juce::Rectangle<float> tunerArea (475.0f, 342.0f, 310.0f, 150.0f);
         g.setColour (juce::Colour::fromRGB (9, 10, 18).withAlpha (0.78f));
         g.fillRoundedRectangle (tunerArea, 8.0f);
@@ -1440,7 +1439,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawRoundedRectangle (tunerArea, 8.0f, 1.2f);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 10.0f, juce::Font::bold)));
-        g.drawText ("CHROMATIC GUITAR TUNER", tunerArea.withHeight (22.0f * sy), juce::Justification::centred);
+        g.drawText ("CHROMATIC GUITAR TUNER", tunerArea.withHeight (22.0f), juce::Justification::centred);
         const float hz = audioProcessor.tunerFrequencyHz.load (std::memory_order_relaxed);
         if (hz > 0.0f)
         {
@@ -1450,17 +1449,17 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             const int noteIndex = (noteNumber % 12 + 12) % 12;
             static const std::array<const char*, 12> noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
             const float centreX = tunerArea.getCentreX();
-            const float needleY = tunerArea.getY() + 96.0f * sy;
+            const float needleY = tunerArea.getY() + 96.0f;
             const float needleX = centreX + juce::jlimit (-50.0f, 50.0f, cents) * (tunerArea.getWidth() * 0.0085f);
             g.setColour (bright);
             g.setFont (juce::Font (juce::FontOptions ("Copperplate", 31.0f, juce::Font::bold)));
-            g.drawText (noteNames[static_cast<size_t> (noteIndex)], tunerArea.withY (tunerArea.getY() + 28.0f * sy).withHeight (42.0f * sy), juce::Justification::centred);
+            g.drawText (noteNames[static_cast<size_t> (noteIndex)], tunerArea.withY (tunerArea.getY() + 28.0f).withHeight (42.0f), juce::Justification::centred);
             g.setColour (muted);
             g.setFont (juce::Font (juce::FontOptions (11.0f)));
             g.drawText (juce::String (hz, 1) + " Hz   " + (cents >= 0.0f ? "+" : "") + juce::String (cents, 1) + " cents",
-                        tunerArea.withY (tunerArea.getY() + 112.0f * sy).withHeight (20.0f * sy), juce::Justification::centred);
+                        tunerArea.withY (tunerArea.getY() + 112.0f).withHeight (20.0f), juce::Justification::centred);
             g.setColour (juce::Colour::fromRGB (174, 112, 255));
-            g.drawLine (needleX, needleY - 12.0f * sy, needleX, needleY + 5.0f * sy, 2.2f);
+            g.drawLine (needleX, needleY - 12.0f, needleX, needleY + 5.0f, 2.2f);
             g.setColour (bright.withAlpha (0.55f));
             g.drawLine (centreX - tunerArea.getWidth() * 0.42f, needleY,
                         centreX + tunerArea.getWidth() * 0.42f, needleY, 1.0f);
@@ -1469,7 +1468,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         {
             g.setColour (muted);
             g.setFont (juce::Font (juce::FontOptions (12.0f)));
-            g.drawText ("PLAY A NOTE", tunerArea.withY (tunerArea.getY() + 62.0f * sy).withHeight (30.0f * sy),
+            g.drawText ("PLAY A NOTE", tunerArea.withY (tunerArea.getY() + 62.0f).withHeight (30.0f),
                         juce::Justification::centred);
         }
     }
