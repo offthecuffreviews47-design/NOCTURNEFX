@@ -112,6 +112,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
 
     p.push_back (std::make_unique<juce::AudioParameterBool> ("cabinetIrEnabled", "User Cabinet IR", false));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("namModelEnabled", "NAM Amp Model Enabled", false));
+#if defined(__x86_64__) && JUCE_MAC
+    // Intel macOS-only pitch transpose control; appended to preserve every existing host parameter ID.
+    p.push_back (std::make_unique<Float> ("transposeSemitones", "Transpose", juce::NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f));
+#endif
     p.push_back (std::make_unique<Float> ("drive", "Drive", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
     p.push_back (std::make_unique<Float> ("tone", "Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.62f));
     p.push_back (std::make_unique<Float> ("chorusRate", "Chorus Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.001f), 0.32f));
@@ -272,6 +276,17 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     flangerPhase = 0.0;
     const auto pitchCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
     for (auto& line : pitchLines) line.assign (pitchCapacity, 0.0f);
+#if defined(__x86_64__) && JUCE_MAC
+    const auto transposeCapacity = static_cast<size_t> (sampleRate * 0.16) + 8;
+    for (auto& line : transposeLines) line.assign (transposeCapacity, 0.0f);
+    transposeWritePositions = { 0, 0 };
+    transposePhases = { 0.0, 0.0 };
+    tunerHistory.assign (2048, 0.0f);
+    tunerHistoryWrite = 0;
+    tunerHistoryCount = 0;
+    tunerAnalysisCountdown = 0;
+    tunerFrequencyHz.store (0.0f, std::memory_order_relaxed);
+#endif
     const auto subCapacity = static_cast<size_t> (sampleRate * 0.12) + 4;
     for (auto& line : subLines) line.assign (subCapacity, 0.0f);
     const auto cassetteCapacity = static_cast<size_t> (sampleRate * 0.012) + 4;
@@ -377,6 +392,60 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             voiceWaveform[static_cast<size_t> (point)].store (
                 juce::jlimit (-1.0f, 1.0f, sample), std::memory_order_relaxed);
         }
+
+#if defined(__x86_64__) && JUCE_MAC
+    // Maintain a rolling input window and estimate the fundamental with normalized autocorrelation.
+    // Analysis runs periodically on the audio thread; the editor only reads the atomic result.
+    if (inputChannels > 0 && ! tunerHistory.empty())
+    {
+        const auto* tunerInput = buffer.getReadPointer (0);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            tunerHistory[static_cast<size_t> (tunerHistoryWrite)] = tunerInput[i];
+            tunerHistoryWrite = (tunerHistoryWrite + 1) % static_cast<int> (tunerHistory.size());
+            tunerHistoryCount = juce::jmin (tunerHistoryCount + 1, static_cast<int> (tunerHistory.size()));
+            ++tunerAnalysisCountdown;
+        }
+        if (tunerHistoryCount >= 1024 && tunerAnalysisCountdown >= 2048)
+        {
+            tunerAnalysisCountdown = 0;
+            constexpr int window = 1024;
+            double energy = 0.0;
+            for (int n = 0; n < window; ++n)
+            {
+                const int index = (tunerHistoryWrite - window + n + static_cast<int> (tunerHistory.size())) % static_cast<int> (tunerHistory.size());
+                const float v = tunerHistory[static_cast<size_t> (index)];
+                energy += static_cast<double> (v) * v;
+            }
+            if (energy / window < 0.000025)
+                tunerFrequencyHz.store (0.0f, std::memory_order_relaxed);
+            else
+            {
+                int bestLag = 0;
+                double bestCorrelation = 0.0;
+                const int minLag = juce::jmax (2, static_cast<int> (currentSampleRate / 1000.0));
+                const int maxLag = juce::jmin (600, static_cast<int> (currentSampleRate / 65.0));
+                for (int lag = minLag; lag <= maxLag; ++lag)
+                {
+                    double cross = 0.0, leftEnergy = 0.0, rightEnergy = 0.0;
+                    for (int n = 0; n < window - lag; n += 2)
+                    {
+                        const int ia = (tunerHistoryWrite - window + n + static_cast<int> (tunerHistory.size())) % static_cast<int> (tunerHistory.size());
+                        const int ib = (ia + lag) % static_cast<int> (tunerHistory.size());
+                        const double a = tunerHistory[static_cast<size_t> (ia)];
+                        const double b = tunerHistory[static_cast<size_t> (ib)];
+                        cross += a * b; leftEnergy += a * a; rightEnergy += b * b;
+                    }
+                    const double norm = cross / std::sqrt (juce::jmax (1.0e-18, leftEnergy * rightEnergy));
+                    if (norm > bestCorrelation) { bestCorrelation = norm; bestLag = lag; }
+                }
+                const float frequency = bestLag > 0 && bestCorrelation > 0.55
+                    ? static_cast<float> (currentSampleRate / bestLag) : 0.0f;
+                tunerFrequencyHz.store (frequency, std::memory_order_relaxed);
+            }
+        }
+    }
+#endif
 
     const float outputGain = juce::Decibels::decibelsToGain (output->load());
     const float transientMix = transientAmount->load();
@@ -772,6 +841,50 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 dst[i] += attack * transientMix * 0.75f;
         }
     }
+#if defined(__x86_64__) && JUCE_MAC
+    // Monophonic-style, dual-read-head delay pitch shifter. The two Hann-windowed
+    // heads overlap to avoid discontinuities while providing real semitone transposition.
+    if (auto* transposeParameter = parameters.getRawParameterValue ("transposeSemitones"))
+    {
+        const float semitones = transposeParameter->load (std::memory_order_relaxed);
+        if (std::abs (semitones) >= 0.5f && ! transposeLines[0].empty())
+        {
+            const float ratio = std::pow (2.0f, semitones / 12.0f);
+            const int capacity = static_cast<int> (transposeLines[0].size());
+            const float range = static_cast<float> (currentSampleRate * 0.075);
+            const double increment = std::abs (1.0 - ratio) / range;
+            for (int i = 0; i < numSamples; ++i)
+                for (int ch = 0; ch < numChannels; ++ch)
+                {
+                    const auto c = static_cast<size_t> (ch);
+                    auto& line = transposeLines[c];
+                    int& write = transposeWritePositions[c];
+                    const float in = buffer.getReadPointer (ch)[i];
+                    line[static_cast<size_t> (write)] = in;
+                    const double phaseA = transposePhases[c];
+                    const double phaseB = std::fmod (phaseA + 0.5, 1.0);
+                    auto readHead = [&] (double phase)
+                    {
+                        const float travel = static_cast<float> (phase) * range;
+                        const float delay = 8.0f + (ratio > 1.0f ? range - travel : travel);
+                        float pos = static_cast<float> (write) - delay;
+                        while (pos < 0.0f) pos += static_cast<float> (capacity);
+                        const int a = static_cast<int> (pos) % capacity;
+                        const int b = (a + 1) % capacity;
+                        const float frac = pos - std::floor (pos);
+                        return line[static_cast<size_t> (a)] * (1.0f - frac) + line[static_cast<size_t> (b)] * frac;
+                    };
+                    const float wa = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (phaseA));
+                    const float shifted = readHead (phaseA) * wa + readHead (phaseB) * (1.0f - wa);
+                    buffer.getWritePointer (ch)[i] = shifted;
+                    transposePhases[c] += increment;
+                    if (transposePhases[c] >= 1.0) transposePhases[c] -= 1.0;
+                    write = (write + 1) % capacity;
+                }
+        }
+    }
+#endif
+
     const int bassEnabled = juce::roundToInt (bassMode->load());
     if (bassEnabled > 0)
     {

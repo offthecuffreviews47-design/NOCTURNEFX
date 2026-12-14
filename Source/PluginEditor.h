@@ -125,6 +125,11 @@ private:
     std::array<float, 2> displayedInputLevel { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputLevel { 0.0f, 0.0f };
     std::array<float, 64> displayedVoiceWaveform {};
+#if defined(__x86_64__) && JUCE_MAC
+    juce::Slider transposeSlider;
+    juce::Label transposeLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> transposeAttachment;
+#endif
     int visualizerFrame = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)

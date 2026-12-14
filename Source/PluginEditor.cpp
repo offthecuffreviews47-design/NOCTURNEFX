@@ -857,11 +857,73 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     setResizable (true, true);
     setResizeLimits (900, 650, 1600, 1125);
     setSize (1067, 750);
+#if defined(__x86_64__) && JUCE_MAC
+    transposeSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    transposeSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 20);
+    transposeSlider.setNumDecimalPlacesToDisplay (0);
+    transposeSlider.setTooltip ("True guitar pitch transpose from -12 to +12 semitones. Zero leaves the signal unchanged.");
+    addAndMakeVisible (transposeSlider);
+    transposeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+        (audioProcessor.parameters, "transposeSemitones", transposeSlider);
+    transposeLabel.setText ("TRANSPOSE  /  ±12 ST", juce::dontSendNotification);
+    transposeLabel.setJustificationType (juce::Justification::centred);
+    transposeLabel.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+    transposeLabel.setColour (juce::Label::textColourId, muted);
+    addAndMakeVisible (transposeLabel);
+#endif
     setPage (0);
 }
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
+#if defined(__x86_64__) && JUCE_MAC
+    if (currentPage == 3)
+    {
+        const float sx = static_cast<float> (getWidth()) / 1280.0f;
+        const float sy = static_cast<float> (getHeight()) / 900.0f;
+        const juce::Rectangle<float> tunerArea (78.0f * sx, 342.0f * sy, 310.0f * sx, 150.0f * sy);
+        auto* unused = static_cast<void*> (nullptr);
+        juce::ignoreUnused (unused);
+        g.setColour (juce::Colour::fromRGB (9, 10, 18).withAlpha (0.78f));
+        g.fillRoundedRectangle (tunerArea, 8.0f);
+        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.65f));
+        g.drawRoundedRectangle (tunerArea, 8.0f, 1.2f);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 10.0f, juce::Font::bold)));
+        g.drawText ("CHROMATIC GUITAR TUNER", tunerArea.withHeight (22.0f * sy), juce::Justification::centred);
+        const float hz = audioProcessor.tunerFrequencyHz.load (std::memory_order_relaxed);
+        if (hz > 0.0f)
+        {
+            const float midi = 69.0f + 12.0f * std::log2 (hz / 440.0f);
+            const int noteNumber = juce::roundToInt (midi);
+            const float cents = (midi - noteNumber) * 100.0f;
+            const int noteIndex = (noteNumber % 12 + 12) % 12;
+            static const std::array<const char*, 12> noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            const float centreX = tunerArea.getCentreX();
+            const float needleY = tunerArea.getY() + 96.0f * sy;
+            const float needleX = centreX + juce::jlimit (-50.0f, 50.0f, cents) * (tunerArea.getWidth() * 0.0085f);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 31.0f, juce::Font::bold)));
+            g.drawText (noteNames[static_cast<size_t> (noteIndex)], tunerArea.withY (tunerArea.getY() + 28.0f * sy).withHeight (42.0f * sy), juce::Justification::centred);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions (11.0f)));
+            g.drawText (juce::String (hz, 1) + " Hz   " + (cents >= 0.0f ? "+" : "") + juce::String (cents, 1) + " cents",
+                        tunerArea.withY (tunerArea.getY() + 112.0f * sy).withHeight (20.0f * sy), juce::Justification::centred);
+            g.setColour (juce::Colour::fromRGB (174, 112, 255));
+            g.drawLine (needleX, needleY - 12.0f * sy, needleX, needleY + 5.0f * sy, 2.2f);
+            g.setColour (bright.withAlpha (0.55f));
+            g.drawLine (centreX - tunerArea.getWidth() * 0.42f, needleY,
+                        centreX + tunerArea.getWidth() * 0.42f, needleY, 1.0f);
+        }
+        else
+        {
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions (12.0f)));
+            g.drawText ("PLAY A NOTE", tunerArea.withY (tunerArea.getY() + 62.0f * sy).withHeight (30.0f * sy),
+                        juce::Justification::centred);
+        }
+    }
+#endif
     const float actualW = static_cast<float> (getWidth());
     const float actualH = static_cast<float> (getHeight());
     g.fillAll (juce::Colour::fromRGB (5, 6, 11));
@@ -1604,9 +1666,21 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (namModelNameLabel, 88, 526, 320, 58);
     for (int i = 0; i < 6; ++i)
     {
+#if defined(__x86_64__) && JUCE_MAC
+        const bool replacedControl = (i == 1 || i == 3);
+        modeSelectors[(size_t) i]->setVisible (currentPage == 3 && ! replacedControl);
+#else
         modeSelectors[(size_t) i]->setVisible (currentPage == 3);
+#endif
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], selectorY[(size_t) i], 310, 38);
     }
+#if defined(__x86_64__) && JUCE_MAC
+    // Tuner occupies the former Bass VI slot; transpose occupies the former Space Tail slot.
+    transposeLabel.setVisible (currentPage == 3);
+    transposeSlider.setVisible (currentPage == 3);
+    place (transposeLabel, selectorX[3], selectorY[3] - 2, 310, 20);
+    place (transposeSlider, selectorX[3] + 98, selectorY[3] + 20, 114, 132);
+#endif
     freezeButton.setVisible (currentPage == 1);
     voiceBypassButton.setVisible (currentPage == 1);
     cassetteButton.setVisible (currentPage == 0);
@@ -1737,6 +1811,13 @@ void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::St
 
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
+#if defined(__x86_64__) && JUCE_MAC
+    if (currentPage == 3)
+        repaint (juce::Rectangle<int> (juce::roundToInt (78.0f * getWidth() / 1280.0f),
+                                       juce::roundToInt (342.0f * getHeight() / 900.0f),
+                                       juce::roundToInt (310.0f * getWidth() / 1280.0f),
+                                       juce::roundToInt (150.0f * getHeight() / 900.0f));
+#endif
     // Display the latest input and output signal levels directly, with no
     // attack/release smoothing or peak-hold behavior.
     for (int ch = 0; ch < 2; ++ch)

@@ -49,6 +49,9 @@ public:
     std::array<std::atomic<float>, 2> inputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 64> voiceWaveform {};
+#if defined(__x86_64__) && JUCE_MAC
+    std::atomic<float> tunerFrequencyHz { 0.0f };
+#endif
     std::atomic<float> compressorGainReductionDb { 0.0f };
 
 private:
@@ -72,6 +75,15 @@ private:
     double tremoloPhase = 0.0;
     std::array<float, 2> eqLowState { 0.0f, 0.0f }, eqMidLowState { 0.0f, 0.0f }, eqMidHighState { 0.0f, 0.0f }, overdriveToneState { 0.0f, 0.0f };
     std::array<std::vector<float>, 2> pitchLines;
+#if defined(__x86_64__) && JUCE_MAC
+    std::array<std::vector<float>, 2> transposeLines;
+    std::array<int, 2> transposeWritePositions { 0, 0 };
+    std::array<double, 2> transposePhases { 0.0, 0.0 };
+    std::vector<float> tunerHistory;
+    int tunerHistoryWrite = 0;
+    int tunerHistoryCount = 0;
+    int tunerAnalysisCountdown = 0;
+#endif
     std::array<std::vector<float>, 2> subLines;
     std::array<std::vector<float>, 2> combLines;
     std::array<int, 2> subWrite { 0, 0 };
