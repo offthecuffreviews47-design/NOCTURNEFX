@@ -51,6 +51,8 @@ public:
     std::array<std::atomic<float>, 64> voiceWaveform {};
 #if defined(__x86_64__) && JUCE_MAC
     std::atomic<float> tunerFrequencyHz { 0.0f };
+    // Run pitch detection only while the tuner UI is open.
+    std::atomic<bool> tunerAnalysisEnabled { false };
 #endif
     std::atomic<float> compressorGainReductionDb { 0.0f };
 
