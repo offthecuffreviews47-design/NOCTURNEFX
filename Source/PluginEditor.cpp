@@ -1432,9 +1432,8 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 #if defined(__x86_64__) && JUCE_MAC
     if (currentPage == 3)
     {
-        const float sx = static_cast<float> (getWidth()) / 1280.0f;
-        const float sy = static_cast<float> (getHeight()) / 900.0f;
-        const juce::Rectangle<float> tunerArea (78.0f * sx, 342.0f * sy, 310.0f * sx, 150.0f * sy);
+        const float sy = 1.0f;
+        const juce::Rectangle<float> tunerArea (475.0f, 342.0f, 310.0f, 150.0f);
         g.setColour (juce::Colour::fromRGB (9, 10, 18).withAlpha (0.78f));
         g.fillRoundedRectangle (tunerArea, 8.0f);
         g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.65f));
@@ -1813,7 +1812,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
 #if defined(__x86_64__) && JUCE_MAC
     if (currentPage == 3)
-        repaint (juce::Rectangle<int> (juce::roundToInt (78.0f * getWidth() / 1280.0f),
+        repaint (juce::Rectangle<int> (juce::roundToInt (475.0f * getWidth() / 1280.0f),
                                        juce::roundToInt (342.0f * getHeight() / 900.0f),
                                        juce::roundToInt (310.0f * getWidth() / 1280.0f),
                                        juce::roundToInt (150.0f * getHeight() / 900.0f));
