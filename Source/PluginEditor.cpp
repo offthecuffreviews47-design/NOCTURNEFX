@@ -876,54 +876,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
 
 void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 {
-#if defined(__x86_64__) && JUCE_MAC
-    if (currentPage == 3)
-    {
-        const float sx = static_cast<float> (getWidth()) / 1280.0f;
-        const float sy = static_cast<float> (getHeight()) / 900.0f;
-        const juce::Rectangle<float> tunerArea (78.0f * sx, 342.0f * sy, 310.0f * sx, 150.0f * sy);
-        auto* unused = static_cast<void*> (nullptr);
-        juce::ignoreUnused (unused);
-        g.setColour (juce::Colour::fromRGB (9, 10, 18).withAlpha (0.78f));
-        g.fillRoundedRectangle (tunerArea, 8.0f);
-        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.65f));
-        g.drawRoundedRectangle (tunerArea, 8.0f, 1.2f);
-        g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 10.0f, juce::Font::bold)));
-        g.drawText ("CHROMATIC GUITAR TUNER", tunerArea.withHeight (22.0f * sy), juce::Justification::centred);
-        const float hz = audioProcessor.tunerFrequencyHz.load (std::memory_order_relaxed);
-        if (hz > 0.0f)
-        {
-            const float midi = 69.0f + 12.0f * std::log2 (hz / 440.0f);
-            const int noteNumber = juce::roundToInt (midi);
-            const float cents = (midi - noteNumber) * 100.0f;
-            const int noteIndex = (noteNumber % 12 + 12) % 12;
-            static const std::array<const char*, 12> noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-            const float centreX = tunerArea.getCentreX();
-            const float needleY = tunerArea.getY() + 96.0f * sy;
-            const float needleX = centreX + juce::jlimit (-50.0f, 50.0f, cents) * (tunerArea.getWidth() * 0.0085f);
-            g.setColour (bright);
-            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 31.0f, juce::Font::bold)));
-            g.drawText (noteNames[static_cast<size_t> (noteIndex)], tunerArea.withY (tunerArea.getY() + 28.0f * sy).withHeight (42.0f * sy), juce::Justification::centred);
-            g.setColour (muted);
-            g.setFont (juce::Font (juce::FontOptions (11.0f)));
-            g.drawText (juce::String (hz, 1) + " Hz   " + (cents >= 0.0f ? "+" : "") + juce::String (cents, 1) + " cents",
-                        tunerArea.withY (tunerArea.getY() + 112.0f * sy).withHeight (20.0f * sy), juce::Justification::centred);
-            g.setColour (juce::Colour::fromRGB (174, 112, 255));
-            g.drawLine (needleX, needleY - 12.0f * sy, needleX, needleY + 5.0f * sy, 2.2f);
-            g.setColour (bright.withAlpha (0.55f));
-            g.drawLine (centreX - tunerArea.getWidth() * 0.42f, needleY,
-                        centreX + tunerArea.getWidth() * 0.42f, needleY, 1.0f);
-        }
-        else
-        {
-            g.setColour (muted);
-            g.setFont (juce::Font (juce::FontOptions (12.0f)));
-            g.drawText ("PLAY A NOTE", tunerArea.withY (tunerArea.getY() + 62.0f * sy).withHeight (30.0f * sy),
-                        juce::Justification::centred);
-        }
-    }
-#endif
+
     const float actualW = static_cast<float> (getWidth());
     const float actualH = static_cast<float> (getHeight());
     g.fillAll (juce::Colour::fromRGB (5, 6, 11));
@@ -1476,6 +1429,53 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::Font (juce::FontOptions ("Arial", 7.0f, juce::Font::bold)));
     g.drawText ("NOCTURNE FX  •  ANALOG-INSPIRED PROCESSING",
                 30, 882, 500, 10, juce::Justification::left);
+#if defined(__x86_64__) && JUCE_MAC
+    if (currentPage == 3)
+    {
+        const float sx = static_cast<float> (getWidth()) / 1280.0f;
+        const float sy = static_cast<float> (getHeight()) / 900.0f;
+        const juce::Rectangle<float> tunerArea (78.0f * sx, 342.0f * sy, 310.0f * sx, 150.0f * sy);
+        g.setColour (juce::Colour::fromRGB (9, 10, 18).withAlpha (0.78f));
+        g.fillRoundedRectangle (tunerArea, 8.0f);
+        g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.65f));
+        g.drawRoundedRectangle (tunerArea, 8.0f, 1.2f);
+        g.setColour (muted);
+        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 10.0f, juce::Font::bold)));
+        g.drawText ("CHROMATIC GUITAR TUNER", tunerArea.withHeight (22.0f * sy), juce::Justification::centred);
+        const float hz = audioProcessor.tunerFrequencyHz.load (std::memory_order_relaxed);
+        if (hz > 0.0f)
+        {
+            const float midi = 69.0f + 12.0f * std::log2 (hz / 440.0f);
+            const int noteNumber = juce::roundToInt (midi);
+            const float cents = (midi - noteNumber) * 100.0f;
+            const int noteIndex = (noteNumber % 12 + 12) % 12;
+            static const std::array<const char*, 12> noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            const float centreX = tunerArea.getCentreX();
+            const float needleY = tunerArea.getY() + 96.0f * sy;
+            const float needleX = centreX + juce::jlimit (-50.0f, 50.0f, cents) * (tunerArea.getWidth() * 0.0085f);
+            g.setColour (bright);
+            g.setFont (juce::Font (juce::FontOptions ("Copperplate", 31.0f, juce::Font::bold)));
+            g.drawText (noteNames[static_cast<size_t> (noteIndex)], tunerArea.withY (tunerArea.getY() + 28.0f * sy).withHeight (42.0f * sy), juce::Justification::centred);
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions (11.0f)));
+            g.drawText (juce::String (hz, 1) + " Hz   " + (cents >= 0.0f ? "+" : "") + juce::String (cents, 1) + " cents",
+                        tunerArea.withY (tunerArea.getY() + 112.0f * sy).withHeight (20.0f * sy), juce::Justification::centred);
+            g.setColour (juce::Colour::fromRGB (174, 112, 255));
+            g.drawLine (needleX, needleY - 12.0f * sy, needleX, needleY + 5.0f * sy, 2.2f);
+            g.setColour (bright.withAlpha (0.55f));
+            g.drawLine (centreX - tunerArea.getWidth() * 0.42f, needleY,
+                        centreX + tunerArea.getWidth() * 0.42f, needleY, 1.0f);
+        }
+        else
+        {
+            g.setColour (muted);
+            g.setFont (juce::Font (juce::FontOptions (12.0f)));
+            g.drawText ("PLAY A NOTE", tunerArea.withY (tunerArea.getY() + 62.0f * sy).withHeight (30.0f * sy),
+                        juce::Justification::centred);
+        }
+    }
+#endif
+
 }
 
 #if JucePlugin_Build_Standalone
