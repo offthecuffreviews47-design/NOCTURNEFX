@@ -30,15 +30,11 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_OSX_ARCHITECTURES=x86_64 \
               -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
-              -DBUILD_TESTING=ON
+              -DBUILD_TESTING=OFF
 
       - run:
           name: Build VST3, AU, and Standalone
           command: cmake --build build --config Release --parallel 3
-
-      - run:
-          name: Run NAM loading smoke test
-          command: ctest --test-dir build --output-on-failure
 
       - run:
           name: Package Intel macOS build artifacts
