@@ -65,6 +65,10 @@ juce_add_plugin(NOCTURNEFX
     PLUGIN_CODE NTFX
     PRODUCT_NAME "NOCTURNE FX"
     FORMATS VST3 Standalone AU
+    # The VST3 manifest helper is a host executable. CircleCI builds the plugin
+    # for Intel x86_64 on Apple Silicon, so disable JUCE's cross-architecture
+    # helper invocation; moduleinfo.json is optional for VST3 hosts.
+    VST3_AUTO_MANIFEST FALSE
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/AppIcon.PNG"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
