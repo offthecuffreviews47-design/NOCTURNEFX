@@ -397,7 +397,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 #if defined(__x86_64__) && JUCE_MAC
     // Maintain a rolling input window and estimate the fundamental with normalized autocorrelation.
     // Analysis runs periodically on the audio thread; the editor only reads the atomic result.
-    if (inputChannels > 0 && ! tunerHistory.empty())
+    if (inputChannels > 0 && ! tunerHistory.empty()
+        && tunerAnalysisEnabled.load (std::memory_order_relaxed))
     {
         const auto* tunerInput = buffer.getReadPointer (0);
         for (int i = 0; i < numSamples; ++i)
