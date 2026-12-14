@@ -362,6 +362,11 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     const float cx = static_cast<float> (x) + static_cast<float> (width) * 0.5f;
     const float cy = static_cast<float> (y) + size * 0.5f + 5.0f;
     const float radius = size * 0.5f;
+    // Keep the indicator arc inside the slider's horizontal paint bounds.
+    // The older radius + 4 px track plus a 7 px glow was clipped on the
+    // narrow 56/68 px controls used by the Effects page.
+    const float arcRadius = juce::jmax (1.0f, juce::jmin (radius + 4.0f,
+                                                          static_cast<float> (width) * 0.5f - 4.0f));
     const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
 
     bool bypassed = false;
@@ -383,11 +388,11 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     }
 
     juce::Path track;
-    track.addCentredArc (cx, cy, radius + 4.0f, radius + 4.0f, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+    track.addCentredArc (cx, cy, arcRadius, arcRadius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
     g.setColour (juce::Colour::fromRGB (62, 56, 76));
     g.strokePath (track, juce::PathStrokeType (2.4f));
     juce::Path active;
-    active.addCentredArc (cx, cy, radius + 4.0f, radius + 4.0f, 0.0f, rotaryStartAngle, angle, true);
+    active.addCentredArc (cx, cy, arcRadius, arcRadius, 0.0f, rotaryStartAngle, angle, true);
     g.setColour (juce::Colour::fromRGB (174, 112, 255).withAlpha (0.25f));
     g.strokePath (active, juce::PathStrokeType (7.0f));
     g.setColour (juce::Colour::fromRGB (207, 160, 255));
@@ -396,6 +401,9 @@ void NocturneLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
 NOCTURNEFXAudioProcessorEditor::~NOCTURNEFXAudioProcessorEditor()
 {
     stopTimer();
+#if defined(__x86_64__) && JUCE_MAC
+    audioProcessor.tunerAnalysisEnabled.store (false, std::memory_order_relaxed);
+#endif
     setLookAndFeel (nullptr);
 }
 
@@ -611,7 +619,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (tonePageButton);
     addAndMakeVisible (heavyPageButton);
 #if defined(__x86_64__) && JUCE_MAC
-    tunerButton.onClick = [this] { tunerOpen = ! tunerOpen; tunerButton.setButtonText (tunerOpen ? "CLOSE TUNER" : "OPEN TUNER"); resized(); repaint(); };
+    tunerButton.onClick = [this] { tunerOpen = ! tunerOpen; audioProcessor.tunerAnalysisEnabled.store (tunerOpen, std::memory_order_relaxed); tunerButton.setButtonText (tunerOpen ? "CLOSE TUNER" : "OPEN TUNER"); resized(); repaint(); };
     tunerButton.setTooltip ("Open the chromatic guitar tuner.");
     addAndMakeVisible (tunerButton);
 #endif
@@ -1871,7 +1879,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
     currentPage = juce::jlimit (0, 5, page);
-    if (currentPage != 3) { tunerOpen = false; tunerButton.setButtonText ("OPEN TUNER"); }
+    if (currentPage != 3) { tunerOpen = false; tunerButton.setButtonText ("OPEN TUNER"); audioProcessor.tunerAnalysisEnabled.store (false, std::memory_order_relaxed); }
     resized();
     repaint();
 }
