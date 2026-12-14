@@ -872,11 +872,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (transposeSlider);
     transposeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
         (audioProcessor.parameters, "transposeSemitones", transposeSlider);
-    transposeLabel.setText ("TRANSPOSE  /  ±12 ST", juce::dontSendNotification);
-    transposeLabel.setJustificationType (juce::Justification::centred);
-    transposeLabel.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-    transposeLabel.setColour (juce::Label::textColourId, muted);
-    addAndMakeVisible (transposeLabel);
+    transposeLabel.setText ("", juce::dontSendNotification);
+    transposeLabel.setVisible (false);
 #endif
     setPage (0);
 }
@@ -1692,10 +1689,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
 #if defined(__x86_64__) && JUCE_MAC
     // Tuner occupies the former Bass VI slot; transpose occupies the former Space Tail slot.
-    transposeLabel.setVisible (currentPage == 3 && ! tunerOpen);
+    transposeLabel.setVisible (false);
     transposeSlider.setVisible (currentPage == 3 && ! tunerOpen);
-    place (transposeLabel, selectorX[3], selectorY[3] - 2, 310, 20);
-    place (transposeSlider, selectorX[3] + 108, selectorY[3] + 12, 94, 76);
+    // Centre the smaller knob in the lower portion of its Settings card.
+    // No extra TRANSPOSE / semitone caption: the card title already identifies it.
+    place (transposeSlider, selectorX[3] + 128, selectorY[3] - 10, 94, 84);
     tunerButton.setVisible (currentPage == 3);
     place (tunerButton, selectorX[1] + 65, selectorY[1] - 3, 180, 42);
     if (tunerOpen) place (tunerButton, 1010, 286, 160, 34);
