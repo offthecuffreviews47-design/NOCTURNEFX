@@ -1,0 +1,80 @@
+version: 2.1
+
+jobs:
+  build-intel-macos:
+    macos:
+      xcode: "15.4.0"
+    resource_class: m4pro.medium
+    environment:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+    steps:
+      - checkout
+
+      - run:
+          name: Check build tools and runner
+          command: |
+            set -euo pipefail
+            echo "Runner architecture: $(uname -m)"
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+            if ! command -v cmake >/dev/null 2>&1; then
+              brew install cmake
+            fi
+            cmake --version
+
+      - run:
+          name: Configure Intel macOS Release build
+          command: |
+            cmake -S . -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+              -DBUILD_TESTING=ON
+
+      - run:
+          name: Build VST3, AU, and Standalone
+          command: cmake --build build --config Release --parallel 3
+
+      - run:
+          name: Run NAM loading smoke test
+          command: ctest --test-dir build --output-on-failure
+
+      - run:
+          name: Package Intel macOS build artifacts
+          command: |
+            set -euo pipefail
+            mkdir -p artifacts
+
+            VST3_BUNDLE="$(find build -type d -name '*.vst3' -print -quit)"
+            AU_BUNDLE="$(find build -type d -name '*.component' -print -quit)"
+            APP_BUNDLE="$(find build -type d -name '*.app' -print -quit)"
+
+            test -n "$VST3_BUNDLE" || { echo "VST3 bundle was not found"; exit 1; }
+            test -n "$AU_BUNDLE" || { echo "AU component was not found"; exit 1; }
+            test -n "$APP_BUNDLE" || { echo "Standalone app was not found"; exit 1; }
+
+            ditto "$VST3_BUNDLE" "artifacts/$(basename "$VST3_BUNDLE")"
+            ditto "$AU_BUNDLE" "artifacts/$(basename "$AU_BUNDLE")"
+            ditto "$APP_BUNDLE" "artifacts/$(basename "$APP_BUNDLE")"
+
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$VST3_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Intel-VST3.zip"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$AU_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Intel-AU.zip"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "artifacts/$(basename "$APP_BUNDLE")" \
+              "artifacts/NOCTURNE-FX-Intel-Standalone.zip"
+
+            echo "Packaged outputs:"
+            ls -lah artifacts
+
+      - store_artifacts:
+          path: artifacts
+          destination: NOCTURNE-FX-macOS-Intel
+
+workflows:
+  nocturne-fx-intel:
+    jobs:
+      - build-intel-macos
