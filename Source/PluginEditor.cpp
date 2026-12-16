@@ -2129,6 +2129,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     freezeButton.setVisible (false);
     voiceBypassButton.setVisible (false);
+    modulationGlobalBypassButton.setVisible (currentPage == 1);
+    place (modulationGlobalBypassButton, 1008, 202, 168, 32);
 #if defined(__x86_64__) && JUCE_MAC
     voicePresetSelector.setVisible (false);
     voiceModeSelector.setVisible (false);
