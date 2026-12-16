@@ -1013,8 +1013,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
-    // Six independent post-input modulation modules. Each has its own enable, depth and rate.
+    // The master switch bypasses all six modulation processors together.
+    if (modulationGlobalBypass->load (std::memory_order_relaxed) < 0.5f)
     {
+        // Six independent post-input modulation modules. Each has its own enable, depth and rate.
         const auto enabled = [&] (size_t i) { return modulationModuleEnabled[i]->load (std::memory_order_relaxed) >= 0.5f; };
         const auto amount = [&] (size_t i) { return modulationModuleAmount[i]->load (std::memory_order_relaxed); };
         const auto rate = [&] (size_t i) { return modulationModuleRate[i]->load (std::memory_order_relaxed); };
