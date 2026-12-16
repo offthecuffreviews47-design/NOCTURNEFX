@@ -116,9 +116,9 @@ private:
     juce::ToggleButton modulationGlobalBypassButton { "VOICE OFF" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> modulationGlobalBypassAttachment;
     std::array<juce::ToggleButton, 6> modulationModuleButtons;
-    std::array<std::array<std::unique_ptr<juce::Slider>, 2>, 6> modulationModuleSliders;
-    std::array<std::array<std::unique_ptr<juce::Label>, 2>, 6> modulationModuleLabels;
-    std::array<std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 2>, 6> modulationModuleAttachments;
+    std::array<std::array<std::unique_ptr<juce::Slider>, 3>, 6> modulationModuleSliders;
+    std::array<std::array<std::unique_ptr<juce::Label>, 3>, 6> modulationModuleLabels;
+    std::array<std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 3>, 6> modulationModuleAttachments;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 6> modulationModuleButtonAttachments;
 #if defined(__x86_64__) && JUCE_MAC
     juce::ComboBox voiceModeSelector;
