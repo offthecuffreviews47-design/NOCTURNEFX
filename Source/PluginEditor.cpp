@@ -2229,20 +2229,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     labels[23]->setVisible (currentPage == 2);
     sliders[23]->setVisible (currentPage == 2);
-    // Voice and secondary texture controls remain on their own page.
-    const std::array<int, 11> voiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
-    for (int i = 0; i < static_cast<int> (voiceControlIndices.size()); ++i)
+    // The legacy VOX LAB / secondary texture knobs were replaced by the six
+    // independent modulation modules. Keep their old controls hidden so they
+    // cannot render underneath the new Depth / Rate controls.
+    const std::array<int, 11> retiredVoiceControlIndices { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 };
+    for (const int index : retiredVoiceControlIndices)
     {
-        const int index = voiceControlIndices[(size_t) i];
-        const int row = i < 5 ? 0 : 1;
-        const int col = i < 5 ? i : i - 5;
-        const int centre = 48 + col * 197 + 98;
-        const int labelY = row == 0 ? 515 : 690;
-        const int sliderY = row == 0 ? 530 : 705;
-        labels[(size_t) index]->setVisible (currentPage == 1);
-        sliders[(size_t) index]->setVisible (currentPage == 1);
-        place (*labels[(size_t) index], centre - 72, labelY, 144, 18);
-        place (*sliders[(size_t) index], centre - 68, sliderY, 136, 150);
+        labels[(size_t) index]->setVisible (false);
+        sliders[(size_t) index]->setVisible (false);
     }
     for (int i = 0; i < 15; ++i)
     {
