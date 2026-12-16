@@ -411,7 +411,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     : AudioProcessorEditor (&p), audioProcessor (p), nocturneLookAndFeel (p.parameters), tooltipWindow (this, 500)
 {
     setLookAndFeel (&nocturneLookAndFeel);
-    startTimerHz (30);
+    startTimerHz (24);
     // Reuse decoded and enhanced artwork across editor instances; avoid repeated PNG/SVG parsing.
     auto& artwork = getSharedArtwork();
     mainBackgroundImage = artwork.background;
@@ -657,7 +657,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         label.setText (parameterNames[static_cast<size_t> (i)], juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
         label.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-        label.setColour (juce::Label::textColourId, muted);
+        const auto labelColour = i < 14 ? juce::Colour::fromRGB (190, 184, 202) : muted;
+        label.setColour (juce::Label::textColourId, labelColour);
         addAndMakeVisible (label);
 
         attachments[static_cast<size_t> (i)] =
@@ -1528,7 +1529,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
 #endif
 
         // A narrow luminous sweep and tiny hardware indicator lamps.
-        const float scanX = waveLeft + (float) (visualizerFrame % 240) / 240.0f * waveWidth;
+        const float scanX = waveLeft + (float) (visualizerFrame % 192) / 192.0f * waveWidth;
         g.setColour (lavender.withAlpha (0.08f));
         g.fillRect (scanX - 8.0f, top, 16.0f, bottom - top);
         g.setColour (lavender.withAlpha (0.52f));
@@ -1657,9 +1658,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
 
-        juce::ColourGradient body (juce::Colour::fromRGB (49, 46, 62).withAlpha (0.0f), x, y,
-                                   juce::Colour::fromRGB (12, 16, 26).withAlpha (0.0f), x + pw, y + ph, false);
+        juce::ColourGradient body (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.18f), x, y,
+                                   juce::Colour::fromRGB (7, 10, 19).withAlpha (0.32f), x + pw, y + ph, false);
         g.setGradientFill (body);
+        g.fillRoundedRectangle (bay, 8.0f);
         g.setColour (juce::Colour::fromRGB (3, 5, 10));
         g.drawRoundedRectangle (bay, 8.0f, 2.0f);
         g.setColour (silver.withAlpha (0.18f));
@@ -1675,14 +1677,19 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (x + 15.0f, y + 68.0f, 1.0f, ph - 88.0f, 0.5f);
         g.fillRoundedRectangle (x + pw - 16.0f, y + 68.0f, 1.0f, ph - 88.0f, 0.5f);
 
-        g.setColour (bright);
+        const auto titleArea = juce::Rectangle<int> ((int) x + 24, (int) y + 20,
+            i == 0 ? 130 : (i == 2 ? 82 : (int) pw - 48), 23);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 17.0f, juce::Font::bold)));
-        g.drawText (names[(size_t) i], (int) x + 24, (int) y + 20, i == 0 ? 130 : (i == 2 ? 82 : (int) pw - 48), 23,
-                    juce::Justification::left);
-        g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-        g.drawText (descriptors[(size_t) i], (int) x + 25, (int) y + 43, (int) pw - 48, 13,
-                    juce::Justification::left);
+        g.setColour (juce::Colours::black.withAlpha (0.58f));
+        g.drawText (names[(size_t) i], titleArea.translated (1, 1), juce::Justification::left);
+        g.setColour (bright);
+        g.drawText (names[(size_t) i], titleArea, juce::Justification::left);
+        const auto descriptorArea = juce::Rectangle<int> ((int) x + 25, (int) y + 43, (int) pw - 48, 14);
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f, juce::Font::bold)));
+        g.setColour (juce::Colours::black.withAlpha (0.52f));
+        g.drawText (descriptors[(size_t) i], descriptorArea.translated (1, 1), juce::Justification::left);
+        g.setColour (juce::Colour::fromRGB (185, 179, 196));
+        g.drawText (descriptors[(size_t) i], descriptorArea, juce::Justification::left);
 
         g.setColour (accent.withAlpha (0.0f));
         juce::Path trace;
@@ -1994,7 +2001,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (settingsPageButton, 1000, 66, 76, 76);
     place (savePresetButton, 1110, 66, 76, 76);
 #if JucePlugin_Build_Standalone
-    place (exitStandaloneButton, 1190, 88, 72, 32);
+    place (exitStandaloneButton, 1202, 88, 60, 32);
 #endif
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
     voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);

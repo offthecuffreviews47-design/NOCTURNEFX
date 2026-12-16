@@ -870,6 +870,10 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             { 700.0f, 1200.0f, 2600.0f }, { 500.0f, 1900.0f, 2800.0f },
             { 300.0f, 2400.0f, 3200.0f }
         };
+        // Refresh the resonant filter at control rate to avoid trigonometric
+        // coefficient work on every sample while preserving smooth vowel sweeps.
+        std::array<float, 3> formantB0 {}, formantB2 {}, formantA1 {}, formantA2 {};
+        const float voiceOutputTrim = synthOutputGain->load();
 #endif
         for (int i = 0; i < numSamples; ++i)
         {
@@ -899,9 +903,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 if (voiceStutterPhase >= 1.0) voiceStutterPhase -= 1.0;
                 stutterTarget = std::sin (static_cast<float> (voiceStutterPhase * twoPi)) >= 0.0f ? 1.0f : 0.0f;
             }
-            std::array<float, 3> formantFreqs {};
-            std::array<float, 3> formantB0 {}, formantB2 {}, formantA1 {}, formantA2 {};
-            if (voiceMode == 2)
+            if (voiceMode == 2 && (i & 15) == 0)
             {
                 const float formantPosition = juce::jlimit (0.0f, 4.0f, shape * 4.0f + lfo * depth * 2.0f);
                 const int vowelA = juce::jlimit (0, 3, static_cast<int> (formantPosition));
@@ -909,11 +911,11 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 const float vowelFraction = formantPosition - static_cast<float> (vowelA);
                 for (int band = 0; band < 3; ++band)
                 {
-                    formantFreqs[static_cast<size_t> (band)] = juce::jlimit (90.0f,
+                    const float formantFrequency = juce::jlimit (90.0f,
                         static_cast<float> (currentSampleRate * 0.42),
                         (vowelFormants[vowelA][band] * (1.0f - vowelFraction)
                          + vowelFormants[vowelB][band] * vowelFraction) * formantShift);
-                    const float omega = twoPi * formantFreqs[static_cast<size_t> (band)] / static_cast<float> (currentSampleRate);
+                    const float omega = twoPi * formantFrequency / static_cast<float> (currentSampleRate);
                     const float alpha = std::sin (omega) / 8.0f; // Q = 4, broad vocal formants.
                     const float inverseA0 = 1.0f / (1.0f + alpha);
                     formantB0[static_cast<size_t> (band)] = alpha * inverseA0;
@@ -973,7 +975,6 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     const float gateGain = 1.0f - depth * (1.0f - voiceGateEnvelope[static_cast<size_t> (ch)]);
                     wet = voiceHoldSamples[static_cast<size_t> (ch)] * gateGain;
                 }
-                const float voiceOutputTrim = synthOutputGain->load();
                 data[i] = (input * (1.0f - voiceMix) + wet * voiceMix) * voiceOutputTrim;
 #else
                 const float voice = oscillator * amplitude * voiceMix * 0.35f;
