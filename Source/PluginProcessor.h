@@ -73,6 +73,7 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
+    std::atomic<float>* modulationGlobalBypass = nullptr;
     std::array<std::atomic<float>*, 6> modulationModuleEnabled {};
     std::array<std::atomic<float>*, 6> modulationModuleAmount {};
     std::array<std::atomic<float>*, 6> modulationModuleRate {};
