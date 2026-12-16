@@ -1164,9 +1164,9 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         addAndMakeVisible (modulationModuleButtons[i]);
         modulationModuleButtonAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
             (audioProcessor.parameters, moduleNames[i] + "Enabled", modulationModuleButtons[i]);
-        const std::array<juce::String, 2> suffixes { "Amount", "Rate" };
-        const std::array<juce::String, 2> captions { "DEPTH", "RATE" };
-        for (size_t j = 0; j < 2; ++j)
+        const std::array<juce::String, 3> suffixes { "Amount", "Rate", "Mix" };
+        const std::array<juce::String, 3> captions { "DEPTH", "RATE", "MIX" };
+        for (size_t j = 0; j < 3; ++j)
         {
             modulationModuleSliders[i][j] = std::make_unique<juce::Slider>();
             auto& slider = *modulationModuleSliders[i][j];
@@ -2137,22 +2137,32 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         const int x = 38 + module * 201;
         modulationModuleButtons[(size_t) module].setVisible (currentPage == 1);
-        // One dedicated vertical module strip per effect, with its own bypass at the top.
+        // Each card has its own bypass, paired Depth/Rate knobs and a larger Mix knob.
         place (modulationModuleButtons[(size_t) module], x + 8, 535, 174, 32);
-        for (int control = 0; control < 2; ++control)
+
+        for (int control = 0; control < 3; ++control)
         {
             auto& labelPtr = modulationModuleLabels[(size_t) module][(size_t) control];
             auto& sliderPtr = modulationModuleSliders[(size_t) module][(size_t) control];
             if (labelPtr == nullptr || sliderPtr == nullptr)
                 continue;
+
             auto& label = *labelPtr;
             auto& slider = *sliderPtr;
             label.setVisible (currentPage == 1);
             slider.setVisible (currentPage == 1);
-            const int labelY = control == 0 ? 579 : 724;
-            const int sliderY = control == 0 ? 592 : 737;
-            place (label, x + 38, labelY, 114, 16);
-            place (slider, x + 32, sliderY, 126, 112);
+
+            if (control == 0 || control == 1)
+            {
+                const int knobX = x + (control == 0 ? 8 : 96);
+                place (label, knobX, 578, 84, 16);
+                place (slider, knobX, 592, 84, 104);
+            }
+            else
+            {
+                place (label, x + 35, 704, 120, 16);
+                place (slider, x + 25, 719, 140, 136);
+            }
         }
     }
 
