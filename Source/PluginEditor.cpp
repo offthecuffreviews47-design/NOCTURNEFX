@@ -1649,34 +1649,29 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (housing.getX() + 9.0f, housing.getCentreY() - 5.0f, 10.0f, 10.0f);
         g.setColour (juce::Colour::fromRGB (205, 115, 255).withAlpha (0.95f));
         g.fillEllipse (housing.getX() + 12.0f, housing.getCentreY() - 2.0f, 4.0f, 4.0f);
-        for (const auto& controlBay : { juce::Rectangle<float> (38.0f, 500.0f, w - 76.0f, 174.0f),
-                                        juce::Rectangle<float> (38.0f, 686.0f, w - 76.0f, 174.0f) })
+        // Six individual framed bays align directly with their module controls.
+        for (int module = 0; module < 6; ++module)
         {
-            juce::ColourGradient controlShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.17f),
+            const juce::Rectangle<float> controlBay (38.0f + module * 201.0f, 500.0f, 190.0f, 365.0f);
+            juce::ColourGradient controlShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.22f),
                                                 controlBay.getX(), controlBay.getY(),
-                                                juce::Colour::fromRGB (7, 10, 19).withAlpha (0.30f),
+                                                juce::Colour::fromRGB (7, 10, 19).withAlpha (0.38f),
                                                 controlBay.getRight(), controlBay.getBottom(), false);
             g.setGradientFill (controlShade);
             g.fillRoundedRectangle (controlBay, 7.0f);
-            g.setColour (lavender.withAlpha (0.24f));
-            g.drawRoundedRectangle (controlBay, 7.0f, 0.8f);
+            g.setColour (lavender.withAlpha (0.30f));
+            g.drawRoundedRectangle (controlBay, 7.0f, 0.9f);
+            g.setColour (violet.withAlpha (0.24f));
+            g.drawLine (controlBay.getX() + 12.0f, 574.0f, controlBay.getRight() - 12.0f, 574.0f, 0.8f);
+            g.drawLine (controlBay.getX() + 12.0f, 716.0f, controlBay.getRight() - 12.0f, 716.0f, 0.8f);
         }
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
 #if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("VOICE LAB  /  DRY INPUT + PROCESSED", 52, 264, 340, 12, juce::Justification::left);
+        g.drawText ("MODULATION  /  INPUT + PROCESSED", 52, 264, 340, 12, juce::Justification::left);
 #else
-        g.drawText ("LIVE INPUT  /  OSCILLOSCOPE", 52, 264, 250, 12, juce::Justification::left);
+        g.drawText ("LIVE INPUT  /  MODULATION OUTPUT", 52, 264, 300, 12, juce::Justification::left);
 #endif
-#if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("VOICE ENGINE CONTROLS", 48, 515, 300, 14, juce::Justification::left);
-        g.drawText ("SOURCE TEXTURE / RESONATOR", 48, 690, 360, 14, juce::Justification::left);
-#else
-        g.drawText ("SYNTHESIS PARAMETERS", 48, 515, 300, 14, juce::Justification::left);
-        g.drawText ("PERFORMANCE / TEXTURE", 48, 690, 300, 14, juce::Justification::left);
-#endif
-        g.setColour (violet.withAlpha (0.24f));
-        g.drawLine (48.0f, 682.0f, w - 48.0f, 682.0f, 1.0f);
         return;
     }
 
