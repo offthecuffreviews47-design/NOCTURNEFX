@@ -251,6 +251,14 @@ juce::Font NocturneLookAndFeel::getComboBoxFont (juce::ComboBox&)
     return juce::Font (juce::FontOptions ("Copperplate", 11.5f, juce::Font::bold));
 }
 
+void NocturneLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
+{
+    // Keep the current value centered in the artwork while reserving equal
+    // space at both ends for the outer frame and dropdown arrow.
+    label.setBounds (24, 1, juce::jmax (1, box.getWidth() - 48), juce::jmax (1, box.getHeight() - 2));
+    label.setJustificationType (juce::Justification::centred);
+}
+
 void NocturneLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
                                           int buttonX, int buttonY, int buttonW, int buttonH,
                                           juce::ComboBox& box)
@@ -486,6 +494,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     savePresetButton.onClick = [this] { saveUserPreset(); };
     settingsPageButton.getProperties().set ("settingsArtworkButton", true);
     settingsPageButton.onClick = [this] { setPage (3); };
+    presetSelector.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (presetSelector);
         factoryIrSelector.addItem ("NO FACTORY IR", 1);
     factoryIrSelector.addItem ("Vintage 4x12", 2);
@@ -507,6 +516,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         else if (selected == 1)
             cabinetIrEnabledButton.setToggleState (false, juce::sendNotification);
     };
+    factoryIrSelector.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (factoryIrSelector);
     importCabinetIrButton.setTooltip ("Import a mono or stereo WAV cabinet impulse response into your NOCTURNEFX user library.");
     importCabinetIrButton.onClick = [this]
@@ -729,6 +739,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         modeSelectors[static_cast<size_t> (i)] = std::make_unique<juce::ComboBox>();
         auto& selector = *modeSelectors[static_cast<size_t> (i)];
         selector.addItemList (selectorItems[static_cast<size_t> (i)], 1);
+        selector.setJustificationType (juce::Justification::centred);
         selector.setSelectedItemIndex (0, juce::dontSendNotification);
         addAndMakeVisible (selector);
         modeAttachments[static_cast<size_t> (i)] = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
@@ -736,6 +747,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     }
 
     reverbTypeSelector.addItemList (juce::StringArray { "Room", "Chamber", "Plate", "Hall", "Cathedral", "Dark Hall", "Spring", "Ambience" }, 1);
+    reverbTypeSelector.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (reverbTypeSelector);
     reverbTypeLabel.setText ("REVERB TYPE", juce::dontSendNotification);
     reverbTypeLabel.setJustificationType (juce::Justification::centredLeft);
@@ -748,6 +760,8 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     // Dedicated macro modulation controls live in the Chorus bay.
     modulationCharacterSelector.addItemList (juce::StringArray { "Smooth", "Vintage", "Unstable", "Warped", "Random" }, 1);
     modulationTargetSelector.addItemList (juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 1);
+    modulationCharacterSelector.setJustificationType (juce::Justification::centred);
+    modulationTargetSelector.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (modulationCharacterSelector);
     addAndMakeVisible (modulationTargetSelector);
     modulationCharacterLabel.setText ("CHARACTER", juce::dontSendNotification);
@@ -775,6 +789,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (voiceBypassButton);
 #if defined(__x86_64__) && JUCE_MAC
     voicePresetSelector.addItemList (juce::StringArray { "CUSTOM", "SUB DRONE", "BROKEN PA", "GHOST CHOIR", "TAPE GATE" }, 1);
+    voicePresetSelector.setJustificationType (juce::Justification::centred);
     voicePresetSelector.setTooltip ("Load a starting sound for the selected voice engine.");
     addAndMakeVisible (voicePresetSelector);
     voicePresetSelector.onChange = [this]
@@ -812,6 +827,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     };
 
     voiceModeSelector.addItemList (juce::StringArray { "SUB VOICE", "RING MOD", "VOWEL FORMANT", "LO-FI STUTTER" }, 1);
+    voiceModeSelector.setJustificationType (juce::Justification::centred);
     voiceModeSelector.setTooltip ("Select a synth or vocal transformation. The five main knobs change roles with the selected engine.");
     addAndMakeVisible (voiceModeSelector);
     voiceModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
@@ -957,6 +973,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         voiceTextureModeSelectors[static_cast<size_t> (i)] = std::make_unique<juce::ComboBox>();
         auto& selector = *voiceTextureModeSelectors[static_cast<size_t> (i)];
         selector.addItemList (voiceModeItems[static_cast<size_t> (i)], 1);
+        selector.setJustificationType (juce::Justification::centred);
         selector.setTooltip ("Quick access to the matching voice texture mode. The Settings page selector stays in place too.");
         addAndMakeVisible (selector);
         voiceTextureModeAttachments[static_cast<size_t> (i)] =
@@ -1072,6 +1089,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     {
         heavySelectors[(size_t) i] = std::make_unique<juce::ComboBox>();
         heavySelectors[(size_t) i]->addItemList (heavySelectorItems[(size_t) i], 1);
+        heavySelectors[(size_t) i]->setJustificationType (juce::Justification::centred);
         if (i == 3)
             heavySelectors[(size_t) i]->setTooltip ("Choose the Heavy fuzz voicing: Classic or pedal-inspired Cloven Hoof, Jupiter, and Eons-style textures.");
         addAndMakeVisible (*heavySelectors[(size_t) i]);
@@ -1185,8 +1203,9 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
             const float x = 58.0f + (float) col * 397.0f;
             const float y = 278.0f + (float) row * 188.0f;
             juce::Rectangle<float> card (x, y, 350.0f, 142.0f);
-            juce::ColourGradient cardShade (juce::Colour::fromRGB (37, 29, 51), x, y,
-                                            juce::Colour::fromRGB (9, 13, 23), x + 350.0f, y + 142.0f, false);
+            juce::ColourGradient cardShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.20f), x, y,
+                                            juce::Colour::fromRGB (7, 10, 19).withAlpha (0.34f),
+                                            x + 350.0f, y + 142.0f, false);
             g.setGradientFill (cardShade);
             g.fillRoundedRectangle (card, 7.0f);
             g.setColour (lavender.withAlpha (0.45f));
@@ -1347,7 +1366,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const float x = 42.0f + (float) i * 405.0f;
             juce::Rectangle<float> card (x, 270.0f, 382.0f, 500.0f);
-            // Section bays are outline-only; never paint an opaque or tinted fill.
+            juce::ColourGradient cardShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.20f), x, 270.0f,
+                                            juce::Colour::fromRGB (7, 10, 19).withAlpha (0.36f), x + 382.0f, 770.0f, false);
+            g.setGradientFill (cardShade);
+            g.fillRoundedRectangle (card, 8.0f);
             g.setColour (lavender.withAlpha (0.48f));
             g.drawRoundedRectangle (card, 8.0f, 1.0f);
             g.setColour (bright);
@@ -1552,6 +1574,18 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (housing.getX() + 9.0f, housing.getCentreY() - 5.0f, 10.0f, 10.0f);
         g.setColour (juce::Colour::fromRGB (205, 115, 255).withAlpha (0.95f));
         g.fillEllipse (housing.getX() + 12.0f, housing.getCentreY() - 2.0f, 4.0f, 4.0f);
+        for (const auto& controlBay : { juce::Rectangle<float> (38.0f, 500.0f, w - 76.0f, 174.0f),
+                                        juce::Rectangle<float> (38.0f, 686.0f, w - 76.0f, 174.0f) })
+        {
+            juce::ColourGradient controlShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.17f),
+                                                controlBay.getX(), controlBay.getY(),
+                                                juce::Colour::fromRGB (7, 10, 19).withAlpha (0.30f),
+                                                controlBay.getRight(), controlBay.getBottom(), false);
+            g.setGradientFill (controlShade);
+            g.fillRoundedRectangle (controlBay, 7.0f);
+            g.setColour (lavender.withAlpha (0.24f));
+            g.drawRoundedRectangle (controlBay, 7.0f, 0.8f);
+        }
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
 #if defined(__x86_64__) && JUCE_MAC
@@ -1608,9 +1642,10 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const float x = xs[(size_t) i];
             juce::Rectangle<float> card (x, 270.0f, 352.0f, 520.0f);
-            juce::ColourGradient cardMetal (juce::Colour::fromRGB (43, 39, 58).withAlpha (0.0f), x, 270.0f,
-                                            juce::Colour::fromRGB (12, 16, 27).withAlpha (0.0f), x + 352.0f, 790.0f, false);
+            juce::ColourGradient cardMetal (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.19f), x, 270.0f,
+                                            juce::Colour::fromRGB (7, 10, 19).withAlpha (0.34f), x + 352.0f, 790.0f, false);
             g.setGradientFill (cardMetal);
+            g.fillRoundedRectangle (card, 8.0f);
             g.setColour (colours[(size_t) i].withAlpha (0.38f));
             g.drawRoundedRectangle (card, 8.0f, 1.0f);
             g.fillRoundedRectangle (x + 16.0f, 286.0f, 3.0f, 44.0f, 1.5f);
@@ -2102,7 +2137,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     place (*sliders[14], 490, 735, 310, 72);
     // Preset selection is global and sits beneath the page navigation.
     presetSelector.setVisible (currentPage == 0);
-    place (presetSelector, 450, 116, 380, 42);
+    place (presetSelector, 460, 116, 360, 42);
 }
 
 void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::String& bypassID)

@@ -16,6 +16,7 @@ public:
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool, bool) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool, bool) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
+    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
     void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
     void drawPopupMenuBackground (juce::Graphics&, int, int) override;
     void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>&, bool, bool, bool,
