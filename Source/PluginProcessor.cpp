@@ -811,11 +811,11 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     // Snapshot the signal at the Voice Lab input so the modulation-page scope
     // compares the same signal before and after this engine.
 #if defined(__x86_64__) && JUCE_MAC
-    constexpr int voiceWaveformPoints = 64;
+    constexpr int voiceInputWaveformPoints = 64;
     if (numSamples > 0 && numChannels > 0)
-        for (int point = 0; point < voiceWaveformPoints; ++point)
+        for (int point = 0; point < voiceInputWaveformPoints; ++point)
         {
-            const int sampleIndex = point * (numSamples - 1) / (voiceWaveformPoints - 1);
+            const int sampleIndex = point * (numSamples - 1) / (voiceInputWaveformPoints - 1);
             float sample = 0.0f;
             for (int ch = 0; ch < numChannels; ++ch)
                 sample += buffer.getReadPointer (ch)[sampleIndex];
@@ -973,8 +973,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     const float gateGain = 1.0f - depth * (1.0f - voiceGateEnvelope[static_cast<size_t> (ch)]);
                     wet = voiceHoldSamples[static_cast<size_t> (ch)] * gateGain;
                 }
-                const float outputGain = synthOutputGain->load();
-                data[i] = (input * (1.0f - voiceMix) + wet * voiceMix) * outputGain;
+                const float voiceOutputTrim = synthOutputGain->load();
+                data[i] = (input * (1.0f - voiceMix) + wet * voiceMix) * voiceOutputTrim;
 #else
                 const float voice = oscillator * amplitude * voiceMix * 0.35f;
                 buffer.getWritePointer (ch)[i] += voice;
@@ -989,11 +989,11 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 #if defined(__x86_64__) && JUCE_MAC
     // Capture the modulation output before downstream effects so the page
     // visualizer compares the incoming signal with this engine's actual result.
-    constexpr int voiceWaveformPoints = 64;
+    constexpr int processedWaveformPoints = 64;
     if (numSamples > 0 && numChannels > 0)
-        for (int point = 0; point < voiceWaveformPoints; ++point)
+        for (int point = 0; point < processedWaveformPoints; ++point)
         {
-            const int sampleIndex = point * (numSamples - 1) / (voiceWaveformPoints - 1);
+            const int sampleIndex = point * (numSamples - 1) / (processedWaveformPoints - 1);
             float sample = 0.0f;
             for (int ch = 0; ch < numChannels; ++ch)
                 sample += buffer.getReadPointer (ch)[sampleIndex];

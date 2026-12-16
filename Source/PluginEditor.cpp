@@ -787,7 +787,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
             { 2, 220.0f, 0.94f, 0.55f, 0.52f, 0.74f, 1.0f },
             { 3, 145.0f, 0.48f, 3.6f, 0.88f, 0.92f, 0.92f }
         };
-        const auto& p = presets[juce::jlimit (0, 3, preset - 1)];
+        const auto& presetData = presets[juce::jlimit (0, 3, preset - 1)];
         auto setParameter = [this] (const char* id, float rawValue)
         {
             if (auto* parameter = audioProcessor.parameters.getParameter (id))
@@ -797,14 +797,14 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 parameter->endChangeGesture();
             }
         };
-        setParameter ("synthMode", static_cast<float> (p.mode));
-        setParameter ("synthTune", p.tune);
-        setParameter ("synthShape", p.shape);
-        setParameter ("synthRate", p.rate);
-        setParameter ("synthDepth", p.depth);
-        setParameter ("synthMix", p.mix);
-        setParameter ("synthOutputGain", p.output);
-        voiceModeSelector.setSelectedItemIndex (p.mode, juce::dontSendNotification);
+        setParameter ("synthMode", static_cast<float> (presetData.mode));
+        setParameter ("synthTune", presetData.tune);
+        setParameter ("synthShape", presetData.shape);
+        setParameter ("synthRate", presetData.rate);
+        setParameter ("synthDepth", presetData.depth);
+        setParameter ("synthMix", presetData.mix);
+        setParameter ("synthOutputGain", presetData.output);
+        voiceModeSelector.setSelectedItemIndex (presetData.mode, juce::dontSendNotification);
         if (voiceModeSelector.onChange) voiceModeSelector.onChange();
         voicePresetSelector.setSelectedId (preset + 1, juce::dontSendNotification);
         refreshKnobArtworkForBypass ("voiceBypass");
@@ -831,7 +831,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         {
             const int control = 15 + i;
             labels[static_cast<size_t> (control)]->setText (names[static_cast<size_t> (mode)][static_cast<size_t> (i)], juce::dontSendNotification);
-            sliders[static_cast<size_t> (control)]->textFromValueFunction = [mode, i] (double value)
+            sliders[static_cast<size_t> (control)]->textFromValueFunction = [mode, i] (double value) -> juce::String
             {
                 const float v = static_cast<float> (value);
                 if (i == 0)
@@ -866,7 +866,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                     return juce::String (amount, mode == 3 ? 0 : 1) + (mode == 3 ? "%" : (mode == 2 ? " vowel" : " st"));
                 }
                 return juce::String (v * 100.0f, 0) + "%";
-            });
+            };
             sliders[static_cast<size_t> (control)]->valueFromTextFunction = [mode, i] (const juce::String& text) -> double
             {
                 const auto upper = text.trim().toUpperCase();
