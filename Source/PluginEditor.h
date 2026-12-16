@@ -154,6 +154,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> transposeAttachment;
 #endif
     int visualizerFrame = 0;
+    bool layoutReady = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
