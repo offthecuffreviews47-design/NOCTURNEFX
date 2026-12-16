@@ -1139,6 +1139,20 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     transposeLabel.setText ("", juce::dontSendNotification);
     transposeLabel.setVisible (false);
 #endif
+    modulationGlobalBypassButton.setClickingTogglesState (true);
+    modulationGlobalBypassButton.setTooltip ("Master bypass for all six modulation modules. Starts bypassed.");
+    modulationGlobalBypassButton.setColour (juce::ToggleButton::textColourId, bright);
+    modulationGlobalBypassButton.setColour (juce::ToggleButton::tickColourId, violet);
+    modulationGlobalBypassButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
+    addAndMakeVisible (modulationGlobalBypassButton);
+    modulationGlobalBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "modulationGlobalBypass", modulationGlobalBypassButton);
+    modulationGlobalBypassButton.onClick = [this]
+    {
+        modulationGlobalBypassButton.setButtonText (modulationGlobalBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
+    };
+    modulationGlobalBypassButton.setButtonText (modulationGlobalBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
+
     // New Modulation page: six independently bypassable processors with depth/rate controls.
     const std::array<juce::String, 6> moduleNames { "stereo", "analog", "rhythm", "filter", "organic", "drift" };
     const std::array<juce::String, 6> moduleTitles { "STEREO", "ANALOG", "RHYTHM", "FILTER", "ORGANIC", "DRIFT" };
