@@ -108,6 +108,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     namModelEnabled = parameters.getRawParameterValue ("namModelEnabled");
     cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
     const std::array<juce::String, 6> moduleNames { "stereo", "analog", "rhythm", "filter", "organic", "drift" };
+    modulationGlobalBypass = parameters.getRawParameterValue ("modulationGlobalBypass");
     for (size_t i = 0; i < moduleNames.size(); ++i)
     {
         modulationModuleEnabled[i] = parameters.getRawParameterValue (moduleNames[i] + "Enabled");
