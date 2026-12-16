@@ -113,6 +113,8 @@ private:
     juce::ToggleButton freezeButton { "FREEZE" };
     juce::ToggleButton cassetteButton { "CASSETTE" };
     juce::ToggleButton voiceBypassButton { "VOICE OFF" };
+    juce::ToggleButton modulationGlobalBypassButton { "VOICE OFF" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> modulationGlobalBypassAttachment;
     std::array<juce::ToggleButton, 6> modulationModuleButtons;
     std::array<std::array<std::unique_ptr<juce::Slider>, 2>, 6> modulationModuleSliders;
     std::array<std::array<std::unique_ptr<juce::Label>, 2>, 6> modulationModuleLabels;
