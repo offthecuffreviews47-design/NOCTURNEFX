@@ -253,7 +253,13 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     compressor.setAttack (10.0f);
     compressor.setRelease (120.0f);
     chorus.setCentreDelay (18.0f);
+#if defined(__x86_64__) && JUCE_MAC
+    // Keep the Intel macOS chorus clean; regenerative feedback belongs to the
+    // flanger and delay stages, where it is an intentional user control.
+    chorus.setFeedback (0.0f);
+#else
     chorus.setFeedback (0.12f);
+#endif
     chorus.setRate (*chorusRate);
     chorus.setDepth (*chorusDepth);
     chorus.setMix (*chorusMix);
@@ -271,6 +277,9 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : delayLines)
         line.assign (delayCapacity, 0.0f);
     delayWritePositions = { 0, 0 };
+#if defined(__x86_64__) && JUCE_MAC
+    delayToneState = { 0.0f, 0.0f };
+#endif
     const auto flangerCapacity = static_cast<size_t> (sampleRate * 0.012) + 8;
     for (auto& line : flangerLines) line.assign (flangerCapacity, 0.0f);
     flangerWritePositions = { 0, 0 };
@@ -340,6 +349,9 @@ void NOCTURNEFXAudioProcessor::releaseResources()
     reverb.reset();
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
+#if defined(__x86_64__) && JUCE_MAC
+    delayToneState = { 0.0f, 0.0f };
+#endif
     for (auto& line : flangerLines)
         std::fill (line.begin(), line.end(), 0.0f);
     flangerWritePositions = { 0, 0 };
@@ -949,6 +961,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float flutterDepth = *tapeFlutter * characterWow * static_cast<float> (currentSampleRate * 0.002) + (modToDelay ? modAmount * characterDepth * static_cast<float> (currentSampleRate * 0.00035) : 0.0f);
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
+#if defined(__x86_64__) && JUCE_MAC
+    // Intel macOS: tape and analog repeats lose top end on every pass.
+    const float repeatCutoff = delayMode == 0 ? 20000.0f
+        : (delayMode == 1 ? 8500.0f - saturation * 1800.0f
+                          : 5800.0f - saturation * 2200.0f);
+    const float repeatToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi
+                                                   * repeatCutoff / static_cast<float> (currentSampleRate));
+#endif
 
     if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
@@ -987,10 +1007,19 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const int sourceChannel = (pingPong && numChannels == 2) ? 1 - ch : ch;
             const float delayed = delayedSamples[static_cast<size_t> (ch)];
             const float feedbackSource = delayedSamples[static_cast<size_t> (sourceChannel)];
+#if defined(__x86_64__) && JUCE_MAC
+            auto& toneState = delayToneState[static_cast<size_t> (ch)];
+            toneState += repeatToneCoeff * (feedbackSource - toneState);
+#endif
             const float tapeLevel = 1.0f + saturation * 3.0f;
             const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.35f : 1.8f);
+#if defined(__x86_64__) && JUCE_MAC
+            const float saturatedRepeat = delayMode == 0 ? feedbackSource
+                : std::tanh (toneState * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
+#else
             const float saturatedRepeat = delayMode == 0 ? feedbackSource
                 : std::tanh (feedbackSource * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
+#endif
             auto& line = delayLines[static_cast<size_t> (ch)];
             int& writePos = delayWritePositions[static_cast<size_t> (ch)];
             line[static_cast<size_t> (writePos)] =
@@ -1037,8 +1066,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         reverbParameters.freezeMode = freezeEnabled->load() > 0.5f ? 1.0f : 0.0f;
         const float reverbMotion = modToReverb && ! modulationBuffer.empty()
             ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount * (modCharacter == 3 ? 0.24f : 0.12f) : 0.0f;
+#if defined(__x86_64__) && JUCE_MAC
+        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
+            (*reverbDamping * 0.55f + profileDamping[static_cast<size_t> (reverbProfile)] * 0.45f)
+            - modLink * blockDrive * 0.35f - reverbMotion);
+#else
         reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
             *reverbDamping - modLink * blockDrive * 0.35f - reverbMotion);
+#endif
         reverb.setParameters (reverbParameters);
         juce::dsp::AudioBlock<float> reverbBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);

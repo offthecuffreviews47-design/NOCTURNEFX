@@ -70,6 +70,9 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
+#if defined(__x86_64__) && JUCE_MAC
+    std::array<float, 2> delayToneState { 0.0f, 0.0f };
+#endif
     std::array<std::vector<float>, 2> flangerLines;
     std::array<int, 2> flangerWritePositions { 0, 0 };
     double flangerPhase = 0.0;
