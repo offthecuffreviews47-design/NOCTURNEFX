@@ -257,6 +257,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
         p.push_back (std::make_unique<Float> (moduleNames[i] + "Rate", moduleLabels[i] + " Rate", juce::NormalisableRange<float> (0.05f, 10.0f, 0.001f), 0.8f));
     }
 
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("modulationGlobalBypass", "Modulation Global Bypass", true));
+
     return { p.begin(), p.end() };
 }
 
