@@ -77,8 +77,9 @@ private:
     std::array<std::atomic<float>*, 6> modulationModuleEnabled {};
     std::array<std::atomic<float>*, 6> modulationModuleAmount {};
     std::array<std::atomic<float>*, 6> modulationModuleRate {};
-    std::array<std::vector<float>, 2> modulationModuleDelayLines;
-    std::array<int, 2> modulationModuleDelayWrite {};
+    std::array<std::atomic<float>*, 6> modulationModuleMix {};
+    std::array<std::array<std::vector<float>, 2>, 6> modulationModuleDelayLines;
+    std::array<std::array<int, 2>, 6> modulationModuleDelayWrite {};
     std::array<float, 2> modulationModuleFilterState {};
     std::array<float, 6> modulationModuleRandom {};
     std::array<double, 6> modulationModulePhase {};
