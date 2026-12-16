@@ -103,7 +103,7 @@ namespace
             settings = juce::ImageFileFormat::loadFrom (BinaryData::Settings_PNG, BinaryData::Settings_PNGSize);
             savePreset = juce::ImageFileFormat::loadFrom (BinaryData::SavePreset_PNG, BinaryData::SavePreset_PNGSize);
             namLoader = juce::ImageFileFormat::loadFrom (BinaryData::NamLoader_PNG, BinaryData::NamLoader_PNGSize);
-            background = juce::ImageFileFormat::loadFrom (BinaryData::Background_jpeg, BinaryData::Background_jpegSize);
+            background = juce::ImageFileFormat::loadFrom (BinaryData::NEWBG_JPG, BinaryData::NEWBG_JPGSize);
             crescentLogo = restoreCrescentLogoColour (juce::ImageFileFormat::loadFrom (BinaryData::Logo1_PNG, BinaryData::Logo1_PNGSize), 1.9f);
             wordmarkLogo = boostWordmarkOpacity (juce::ImageFileFormat::loadFrom (BinaryData::Logo2_PNG, BinaryData::Logo2_PNGSize), 2.1f);
             switchSvg = loadCachedSvg (BinaryData::NocturneSwitch_svg, BinaryData::NocturneSwitch_svgSize);

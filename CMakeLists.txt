@@ -88,7 +88,7 @@ juce_generate_juce_header(NOCTURNEFX)
 
 juce_add_binary_data(NOCTURNEFXArtwork
     SOURCES
-        Assets/Background.jpeg
+        Assets/NEWBG.JPG
         Assets/NocturneBackground.svg
         Assets/NocturneSigil.svg
         Assets/NocturneWordmark.svg
