@@ -73,6 +73,15 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
+    std::array<std::atomic<float>*, 6> modulationModuleEnabled {};
+    std::array<std::atomic<float>*, 6> modulationModuleAmount {};
+    std::array<std::atomic<float>*, 6> modulationModuleRate {};
+    std::array<std::vector<float>, 2> modulationModuleDelayLines;
+    std::array<int, 2> modulationModuleDelayWrite {};
+    std::array<float, 2> modulationModuleFilterState {};
+    std::array<float, 6> modulationModuleRandom {};
+    std::array<double, 6> modulationModulePhase {};
+    std::uint32_t modulationModuleRandomSeed = 0x91e10da5u;
 #if defined(__x86_64__) && JUCE_MAC
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     float smoothedDelayTimeSamples = 0.0f;
