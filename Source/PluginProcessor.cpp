@@ -107,6 +107,15 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     cabinetIrEnabled = parameters.getRawParameterValue ("cabinetIrEnabled");
     namModelEnabled = parameters.getRawParameterValue ("namModelEnabled");
     cabinetIrPath = parameters.state.getProperty ("cabinetIrPath").toString();
+    const std::array<juce::String, 6> moduleNames { "stereo", "analog", "rhythm", "filter", "organic", "drift" };
+    modulationGlobalBypass = parameters.getRawParameterValue ("modulationGlobalBypass");
+    for (size_t i = 0; i < moduleNames.size(); ++i)
+    {
+        modulationModuleEnabled[i] = parameters.getRawParameterValue (moduleNames[i] + "Enabled");
+        modulationModuleAmount[i] = parameters.getRawParameterValue (moduleNames[i] + "Amount");
+        modulationModuleRate[i] = parameters.getRawParameterValue (moduleNames[i] + "Rate");
+        modulationModuleMix[i] = parameters.getRawParameterValue (moduleNames[i] + "Mix");
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::createParameterLayout()
@@ -239,6 +248,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("synthOutputGain", "Voice Output", juce::NormalisableRange<float> (0.0f, 2.0f, 0.001f), 1.0f));
 #endif
 
+    // New Modulation-page modules are appended to preserve all existing host parameter IDs.
+    const std::array<juce::String, 6> moduleNames { "stereo", "analog", "rhythm", "filter", "organic", "drift" };
+    const std::array<juce::String, 6> moduleLabels { "Stereo Motion", "Analog Instability", "Rhythmic Gate", "Moving Filter", "Organic Motion", "Pitch Drift" };
+    for (size_t i = 0; i < moduleNames.size(); ++i)
+    {
+        p.push_back (std::make_unique<juce::AudioParameterBool> (moduleNames[i] + "Enabled", moduleLabels[i] + " Enabled", false));
+        p.push_back (std::make_unique<Float> (moduleNames[i] + "Amount", moduleLabels[i] + " Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
+        p.push_back (std::make_unique<Float> (moduleNames[i] + "Rate", moduleLabels[i] + " Rate", juce::NormalisableRange<float> (0.05f, 10.0f, 0.001f), 0.8f));
+    }
+
+    // Append all six Mix parameters after the original module parameters so their
+    // existing host automation ordering remains unchanged.
+    for (size_t i = 0; i < moduleNames.size(); ++i)
+        p.push_back (std::make_unique<Float> (moduleNames[i] + "Mix", moduleLabels[i] + " Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
+
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("modulationGlobalBypass", "Modulation Global Bypass", true));
+
     return { p.begin(), p.end() };
 }
 
@@ -246,6 +272,15 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
 {
     currentSampleRate = sampleRate;
     currentMaxBlockSize = juce::jmax (1, samplesPerBlock);
+    const auto modulationDelayCapacity = static_cast<size_t> (sampleRate * 0.05) + 8;
+    for (auto& moduleLines : modulationModuleDelayLines)
+        for (auto& line : moduleLines)
+            line.assign (modulationDelayCapacity, 0.0f);
+    for (auto& moduleWrites : modulationModuleDelayWrite)
+        moduleWrites = { 0, 0 };
+    modulationModuleFilterState = { 0.0f, 0.0f };
+    modulationModulePhase = {};
+    modulationModuleRandom = {};
     namModelBuffer.setSize (2, currentMaxBlockSize, false, false, true);
     heavyBlackstarLowState = { 0.0f, 0.0f };
     heavyBlackstarMidLowState = { 0.0f, 0.0f };
@@ -826,7 +861,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 #endif
 
     // Voice Lab: dedicated synth/vocal transformations, separate from amp effects.
-    const float voiceMix = synthMix->load();
+    const float voiceMix = 0.0f; // Legacy voice generator retired; modulation now processes the incoming audio.
     if (voiceBypass->load() < 0.5f && voiceMix > 0.0001f)
     {
 #if defined(__x86_64__) && JUCE_MAC
@@ -983,6 +1018,128 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 phase += phaseIncrement;
                 if (phase >= juce::MathConstants<double>::twoPi)
                     phase -= juce::MathConstants<double>::twoPi;
+            }
+        }
+    }
+
+    // The master switch bypasses all six modulation processors together.
+    if (modulationGlobalBypass->load (std::memory_order_relaxed) < 0.5f)
+    {
+        // Each module has independent enable, depth, rate and wet/dry mix controls.
+        const auto enabled = [&] (size_t i) { return modulationModuleEnabled[i]->load (std::memory_order_relaxed) >= 0.5f; };
+        const auto amount = [&] (size_t i) { return modulationModuleAmount[i]->load (std::memory_order_relaxed); };
+        const auto rate = [&] (size_t i) { return modulationModuleRate[i]->load (std::memory_order_relaxed); };
+        const auto mix = [&] (size_t i) { return juce::jlimit (0.0f, 1.0f, modulationModuleMix[i]->load (std::memory_order_relaxed)); };
+        const float sr = static_cast<float> (currentSampleRate);
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float stereoLfo = static_cast<float> (std::sin (modulationModulePhase[0]));
+            const float analogLfo = static_cast<float> (std::sin (modulationModulePhase[1]));
+            const float rhythmLfo = static_cast<float> (std::sin (modulationModulePhase[2]));
+            const float filterLfo = static_cast<float> (std::sin (modulationModulePhase[3]));
+            const float driftLfo = static_cast<float> (std::sin (modulationModulePhase[5]));
+            const float organic = modulationModuleRandom[4];
+            const double organicPhaseBefore = modulationModulePhase[4];
+
+            for (size_t m = 0; m < 6; ++m)
+            {
+                const float hz = juce::jlimit (0.03f, 12.0f, rate (m));
+                modulationModulePhase[m] += juce::MathConstants<double>::twoPi * hz / currentSampleRate;
+                if (modulationModulePhase[m] >= juce::MathConstants<double>::twoPi)
+                    modulationModulePhase[m] -= juce::MathConstants<double>::twoPi;
+            }
+
+            // Organic selects a new random destination once per LFO cycle.
+            if (enabled (4) && modulationModulePhase[4] < organicPhaseBefore)
+            {
+                modulationModuleRandomSeed ^= modulationModuleRandomSeed << 13;
+                modulationModuleRandomSeed ^= modulationModuleRandomSeed >> 17;
+                modulationModuleRandomSeed ^= modulationModuleRandomSeed << 5;
+                modulationModuleRandom[4] = (static_cast<float> (modulationModuleRandomSeed & 0xffffu) / 32767.5f) - 1.0f;
+            }
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* data = buffer.getWritePointer (ch);
+                const size_t c = static_cast<size_t> (ch);
+                float x = data[i];
+
+                // Stereo: depth controls the pan excursion; Mix controls its wet level.
+                if (enabled (0) && numChannels > 1)
+                {
+                    const float pan = stereoLfo * amount (0) * 0.85f;
+                    const float stereoWet = x * (ch == 0 ? (1.0f - pan) : (1.0f + pan));
+                    x += (stereoWet - x) * mix (0);
+                }
+
+                // Analog: independently modulated short-delay colour and saturation.
+                if (enabled (1))
+                {
+                    auto& line = modulationModuleDelayLines[1][c];
+                    const int capacity = static_cast<int> (line.size());
+                    const int write = modulationModuleDelayWrite[1][c];
+                    line[static_cast<size_t> (write)] = x;
+                    const float delayMs = 8.0f + analogLfo * amount (1) * 5.0f;
+                    const float delaySamples = juce::jlimit (1.0f, static_cast<float> (capacity - 3), delayMs * sr * 0.001f);
+                    const float readPosition = static_cast<float> (write) - delaySamples;
+                    const float readFloor = std::floor (readPosition);
+                    const int readA = (static_cast<int> (readFloor) + capacity) % capacity;
+                    const int readB = (readA + 1) % capacity;
+                    const float fraction = readPosition - readFloor;
+                    const float delayed = line[static_cast<size_t> (readA)] * (1.0f - fraction)
+                                        + line[static_cast<size_t> (readB)] * fraction;
+                    modulationModuleDelayWrite[1][c] = (write + 1) % capacity;
+                    const float analogWet = std::tanh (delayed * (1.0f + amount (1) * 0.18f));
+                    x += (analogWet - x) * mix (1);
+                }
+
+                // Rhythm: a tempo-free amplitude pulse with adjustable depth and blend.
+                if (enabled (2))
+                {
+                    const float gain = 1.0f - amount (2) * 0.92f * (0.5f + 0.5f * rhythmLfo);
+                    const float rhythmWet = x * gain;
+                    x += (rhythmWet - x) * mix (2);
+                }
+
+                // Filter: moving low-pass tone, with Depth setting sweep intensity.
+                if (enabled (3))
+                {
+                    const float cutoff = 350.0f + (1.0f + filterLfo) * 0.5f * (1800.0f + amount (3) * 9000.0f);
+                    const float coeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * cutoff / sr);
+                    modulationModuleFilterState[c] += coeff * (x - modulationModuleFilterState[c]);
+                    const float filterWet = modulationModuleFilterState[c];
+                    x += (filterWet - x) * (amount (3) * mix (3));
+                }
+
+                // Organic: slow random amplitude drift.
+                if (enabled (4))
+                {
+                    const float organicWet = x * (1.0f + organic * amount (4) * 0.22f);
+                    x += (organicWet - x) * mix (4);
+                }
+
+                // Drift: a separate, slowly moving delay line; never shares Analog's mix.
+                if (enabled (5))
+                {
+                    auto& line = modulationModuleDelayLines[5][c];
+                    const int capacity = static_cast<int> (line.size());
+                    const int write = modulationModuleDelayWrite[5][c];
+                    line[static_cast<size_t> (write)] = x;
+                    const float delayMs = 18.0f + driftLfo * amount (5) * 7.0f;
+                    const float delaySamples = juce::jlimit (1.0f, static_cast<float> (capacity - 3), delayMs * sr * 0.001f);
+                    const float readPosition = static_cast<float> (write) - delaySamples;
+                    const float readFloor = std::floor (readPosition);
+                    const int readA = (static_cast<int> (readFloor) + capacity) % capacity;
+                    const int readB = (readA + 1) % capacity;
+                    const float fraction = readPosition - readFloor;
+                    const float delayed = line[static_cast<size_t> (readA)] * (1.0f - fraction)
+                                        + line[static_cast<size_t> (readB)] * fraction;
+                    modulationModuleDelayWrite[5][c] = (write + 1) % capacity;
+                    x += (delayed - x) * mix (5);
+                }
+
+                data[i] = x;
             }
         }
     }

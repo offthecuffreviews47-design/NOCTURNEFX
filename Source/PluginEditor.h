@@ -113,6 +113,13 @@ private:
     juce::ToggleButton freezeButton { "FREEZE" };
     juce::ToggleButton cassetteButton { "CASSETTE" };
     juce::ToggleButton voiceBypassButton { "VOICE OFF" };
+    juce::ToggleButton modulationGlobalBypassButton { "VOICE OFF" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> modulationGlobalBypassAttachment;
+    std::array<juce::ToggleButton, 6> modulationModuleButtons;
+    std::array<std::array<std::unique_ptr<juce::Slider>, 3>, 6> modulationModuleSliders;
+    std::array<std::array<std::unique_ptr<juce::Label>, 3>, 6> modulationModuleLabels;
+    std::array<std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 3>, 6> modulationModuleAttachments;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 6> modulationModuleButtonAttachments;
 #if defined(__x86_64__) && JUCE_MAC
     juce::ComboBox voiceModeSelector;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> voiceModeAttachment;
@@ -149,6 +156,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> transposeAttachment;
 #endif
     int visualizerFrame = 0;
+    bool layoutReady = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NOCTURNEFXAudioProcessorEditor)
 };
