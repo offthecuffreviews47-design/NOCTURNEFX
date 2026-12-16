@@ -120,6 +120,32 @@ namespace
         static SharedArtworkCache cache;
         return cache;
     }
+
+    void applyFactoryPresetBaseline (juce::AudioProcessorValueTreeState& parameters)
+    {
+        // Built-in presets recall a complete, predictable effects setup instead
+        // of inheriting hidden switch and modulation states from the last preset.
+        static constexpr std::array<std::pair<const char*, float>, 34> values {{
+            { "preampBypass", 1.0f }, { "flangerBypass", 1.0f }, { "tremoloBypass", 1.0f },
+            { "eqBypass", 1.0f }, { "compressorBypass", 1.0f }, { "overdriveBypass", 1.0f },
+            { "voiceBypass", 1.0f }, { "synthMix", 0.0f },
+            { "bassMode", 0.0f }, { "bassMix", 0.0f }, { "bassDrive", 0.0f },
+            { "combMode", 0.0f }, { "combMix", 0.0f },
+            { "heavyEnabled", 0.0f }, { "heavyAmpBypass", 1.0f },
+            { "heavyFuzzBypass", 1.0f }, { "heavyCabinetBypass", 1.0f },
+            { "freezeEnabled", 0.0f }, { "cassetteMode", 0.0f }, { "tapePingPong", 0.0f },
+            { "cabinetIrEnabled", 0.0f }, { "namModelEnabled", 0.0f },
+            { "modulationLink", 0.0f }, { "modulationAmount", 0.25f },
+            { "modulationSpeed", 0.5f }, { "modulationCharacter", 0.0f },
+            { "modulationTarget", 4.0f }, { "delayCharacter", 2.0f },
+            { "spaceCharacter", 0.0f }, { "reverbType", 3.0f },
+            { "cabinetMode", 0.0f }, { "spaceTailMode", 0.0f },
+            { "preampVoice", 1.0f }, { "duckMode", 0.0f }
+        }};
+        for (const auto& setting : values)
+            if (auto* parameter = parameters.getParameter (setting.first))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (setting.second));
+    }
 }
 
 NocturneLookAndFeel::NocturneLookAndFeel (juce::AudioProcessorValueTreeState& state)
@@ -2173,6 +2199,29 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
                                        juce::roundToInt (620.0f * getWidth() / 1280.0f),
                                        juce::roundToInt (300.0f * getHeight() / 900.0f)));
 #endif
+    static constexpr std::array<const char*, 8> bypassParameterIDs {
+        "preampBypass", "chorusBypass", "flangerBypass", "delayBypass", "spaceBypass",
+        "tremoloBypass", "eqBypass", "overdriveBypass"
+    };
+    for (size_t i = 0; i < bypassButtons.size(); ++i)
+    {
+        auto& button = *bypassButtons[i];
+        const auto* parameter = audioProcessor.parameters.getRawParameterValue (bypassParameterIDs[i]);
+        const bool isBypassed = parameter != nullptr && parameter->load() > 0.5f;
+        const auto label = isBypassed ? "BYPASS" : "ACTIVE";
+        if (button.getToggleState() != isBypassed)
+        {
+            button.setToggleState (isBypassed, juce::dontSendNotification);
+            refreshKnobArtworkForBypass (bypassParameterIDs[i]);
+        }
+        if (button.getButtonText() != label)
+            button.setButtonText (label);
+    }
+    const bool compressorBypassed =
+        audioProcessor.parameters.getRawParameterValue ("compressorBypass")->load() > 0.5f;
+    if (compressorButton.getToggleState() != compressorBypassed)
+        compressorButton.setToggleState (compressorBypassed, juce::dontSendNotification);
+    compressorButton.setButtonText (compressorBypassed ? "COMP OFF" : "COMP ON");
     // Display the latest input and output signal levels directly, with no
     // attack/release smoothing or peak-hold behavior.
     for (int ch = 0; ch < 2; ++ch)
@@ -2299,13 +2348,7 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
 
 void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
 {
-    // Factory guitar presets must not inherit the Heavy section from a preset
-    // selected immediately beforehand.
-    for (const auto& setting : std::array<std::pair<const char*, float>, 4> {{
-             { "heavyEnabled", 0.0f }, { "heavyAmpBypass", 1.0f },
-             { "heavyFuzzBypass", 1.0f }, { "heavyCabinetBypass", 1.0f } }})
-        if (auto* parameter = audioProcessor.parameters.getParameter (setting.first))
-            parameter->setValueNotifyingHost (setting.second);
+    applyFactoryPresetBaseline (audioProcessor.parameters);
 
     if (index == 8)
     {
@@ -2379,6 +2422,7 @@ void NOCTURNEFXAudioProcessorEditor::loadBassPreset (int index)
     if (! juce::isPositiveAndBelow (index, static_cast<int> (presets.size())))
         return;
 
+    applyFactoryPresetBaseline (audioProcessor.parameters);
     const auto& p = presets[static_cast<size_t> (index)];
     auto setFloat = [this] (const char* id, float value)
     {
