@@ -256,8 +256,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
         p.push_back (std::make_unique<juce::AudioParameterBool> (moduleNames[i] + "Enabled", moduleLabels[i] + " Enabled", false));
         p.push_back (std::make_unique<Float> (moduleNames[i] + "Amount", moduleLabels[i] + " Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
         p.push_back (std::make_unique<Float> (moduleNames[i] + "Rate", moduleLabels[i] + " Rate", juce::NormalisableRange<float> (0.05f, 10.0f, 0.001f), 0.8f));
-        p.push_back (std::make_unique<Float> (moduleNames[i] + "Mix", moduleLabels[i] + " Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
     }
+
+    // Append all six Mix parameters after the original module parameters so their
+    // existing host automation ordering remains unchanged.
+    for (size_t i = 0; i < moduleNames.size(); ++i)
+        p.push_back (std::make_unique<Float> (moduleNames[i] + "Mix", moduleLabels[i] + " Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
 
     p.push_back (std::make_unique<juce::AudioParameterBool> ("modulationGlobalBypass", "Modulation Global Bypass", true));
 
