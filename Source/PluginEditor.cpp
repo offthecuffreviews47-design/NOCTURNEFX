@@ -773,6 +773,43 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     voiceBypassButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
     addAndMakeVisible (voiceBypassButton);
 #if defined(__x86_64__) && JUCE_MAC
+    voicePresetSelector.addItemList (juce::StringArray { "CUSTOM", "SUB DRONE", "BROKEN PA", "GHOST CHOIR", "TAPE GATE" }, 1);
+    voicePresetSelector.setTooltip ("Load a starting sound for the selected voice engine.");
+    addAndMakeVisible (voicePresetSelector);
+    voicePresetSelector.onChange = [this]
+    {
+        const int preset = voicePresetSelector.getSelectedItemIndex();
+        if (preset <= 0) return;
+        struct VoicePreset { int mode; float tune, shape, rate, depth, mix, output; };
+        static constexpr VoicePreset presets[] {
+            { 0, 120.0f, 0.08f, 0.16f, 0.18f, 0.68f, 1.0f },
+            { 1, 220.0f, 0.72f, 2.8f, 0.68f, 0.82f, 0.78f },
+            { 2, 220.0f, 0.94f, 0.55f, 0.52f, 0.74f, 1.0f },
+            { 3, 145.0f, 0.48f, 3.6f, 0.88f, 0.92f, 0.92f }
+        };
+        const auto& p = presets[juce::jlimit (0, 3, preset - 1)];
+        auto setParameter = [this] (const char* id, float rawValue)
+        {
+            if (auto* parameter = audioProcessor.parameters.getParameter (id))
+            {
+                parameter->beginChangeGesture();
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (rawValue));
+                parameter->endChangeGesture();
+            }
+        };
+        setParameter ("synthMode", static_cast<float> (p.mode));
+        setParameter ("synthTune", p.tune);
+        setParameter ("synthShape", p.shape);
+        setParameter ("synthRate", p.rate);
+        setParameter ("synthDepth", p.depth);
+        setParameter ("synthMix", p.mix);
+        setParameter ("synthOutputGain", p.output);
+        voiceModeSelector.setSelectedItemIndex (p.mode, juce::dontSendNotification);
+        if (voiceModeSelector.onChange) voiceModeSelector.onChange();
+        voicePresetSelector.setSelectedId (preset + 1, juce::dontSendNotification);
+        refreshKnobArtworkForBypass ("voiceBypass");
+    };
+
     voiceModeSelector.addItemList (juce::StringArray { "SUB VOICE", "RING MOD", "VOWEL FORMANT", "LO-FI STUTTER" }, 1);
     voiceModeSelector.setTooltip ("Select a synth or vocal transformation. The five main knobs change roles with the selected engine.");
     addAndMakeVisible (voiceModeSelector);
@@ -781,17 +818,133 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     voiceModeSelector.onChange = [this]
     {
         const int mode = juce::jlimit (0, 3, voiceModeSelector.getSelectedItemIndex());
+        displayedVoiceMode = mode;
+        if (voicePresetSelector.getSelectedId() != 1)
+            voicePresetSelector.setSelectedId (1, juce::dontSendNotification);
         const std::array<std::array<juce::String, 5>, 4> names {{
-            {{ "TUNE", "SHAPE", "RATE", "DEPTH", "MIX" }},
-            {{ "CARRIER", "WAVE", "RATE", "DEPTH", "MIX" }},
-            {{ "TUNE", "VOWEL", "SWEEP", "DEPTH", "MIX" }},
-            {{ "SAMPLE RATE", "BITS", "STUTTER", "DEPTH", "MIX" }}
+            {{ "SUB ROOT", "WAVEFORM", "VIB RATE", "VIB DEPTH", "MIX" }},
+            {{ "CARRIER", "WAVEFORM", "RING RATE", "SIDE BAND", "MIX" }},
+            {{ "FORMANT SHIFT", "VOWEL", "SWEEP RATE", "SWEEP DEPTH", "MIX" }},
+            {{ "SAMPLE RATE", "BIT DEPTH", "STUTTER RATE", "GATE DEPTH", "MIX" }}
         }};
         for (int i = 0; i < 5; ++i)
-            labels[static_cast<size_t> (15 + i)]->setText (
-                names[static_cast<size_t> (mode)][static_cast<size_t> (i)], juce::dontSendNotification);
+        {
+            const int control = 15 + i;
+            labels[static_cast<size_t> (control)]->setText (names[static_cast<size_t> (mode)][static_cast<size_t> (i)], juce::dontSendNotification);
+            sliders[static_cast<size_t> (control)]->textFromValueFunction = [mode, i] (double value)
+            {
+                const float v = static_cast<float> (value);
+                if (i == 0)
+                {
+                    const float n = juce::jlimit (0.0f, 1.0f, (v - 40.0f) / 400.0f);
+                    if (mode == 0) return juce::String (juce::jmap (n, 30.0f, 120.0f), 1) + " Hz";
+                    if (mode == 1) return juce::String (20.0f * std::pow (100.0f, n), 1) + " Hz";
+                    if (mode == 2) return juce::String (juce::jmap (n, 0.70f, 1.45f), 2) + " x";
+                    return juce::String (300.0f * std::pow (73.5f, n), 0) + " Hz";
+                }
+                if (i == 1)
+                {
+                    if (mode == 2)
+                    {
+                        const juce::StringArray vowels { "A", "E", "I", "O", "U" };
+                        return vowels[juce::jlimit (0, 4, juce::roundToInt (v * 4.0f))];
+                    }
+                    if (mode == 3) return juce::String (juce::roundToInt (juce::jmap (v, 3.0f, 12.0f))) + " bit";
+                    return v < 0.5f ? "SINE" : "SAW";
+                }
+                if (i == 2)
+                {
+                    const float n = juce::jlimit (0.0f, 1.0f, (v - 0.1f) / 7.9f);
+                    const float hz = mode == 0 ? juce::jmap (n, 0.03f, 4.0f)
+                        : (mode == 1 ? juce::jmap (n, 0.1f, 20.0f)
+                        : (mode == 2 ? juce::jmap (n, 0.05f, 8.0f) : juce::jmap (n, 1.0f, 16.0f)));
+                    return juce::String (hz, 2) + " Hz";
+                }
+                if (i == 3)
+                {
+                    const float amount = mode == 0 ? v * 12.0f : (mode == 1 ? v * 48.0f : (mode == 2 ? v * 2.0f : v * 100.0f));
+                    return juce::String (amount, mode == 3 ? 0 : 1) + (mode == 3 ? "%" : (mode == 2 ? " vowel" : " st"));
+                }
+                return juce::String (v * 100.0f, 0) + "%";
+            });
+            sliders[static_cast<size_t> (control)]->valueFromTextFunction = [mode, i] (const juce::String& text) -> double
+            {
+                const auto upper = text.trim().toUpperCase();
+                const float number = upper.retainCharacters ("0123456789.-").getFloatValue();
+                if (i == 0)
+                {
+                    const float n = mode == 0 ? (number - 30.0f) / 90.0f
+                        : (mode == 1 ? std::log (juce::jmax (20.0f, number) / 20.0f) / std::log (100.0f)
+                        : (mode == 2 ? (number - 0.70f) / 0.75f
+                                     : std::log (juce::jmax (300.0f, number) / 300.0f) / std::log (73.5f)));
+                    return 40.0f + juce::jlimit (0.0f, 1.0f, n) * 400.0f;
+                }
+                if (i == 1)
+                {
+                    if (mode == 2)
+                    {
+                        if (upper == "E") return 0.25;
+                        if (upper == "I") return 0.50;
+                        if (upper == "O") return 0.75;
+                        if (upper == "U") return 1.0;
+                        if (upper == "A") return 0.0;
+                    }
+                    if (mode == 3) return juce::jlimit (3.0f, 12.0f, number) / 9.0f - 1.0f / 3.0f;
+                    if (upper.contains ("SAW")) return 1.0;
+                    if (upper.contains ("SINE")) return 0.0;
+                    return juce::jlimit (0.0f, 1.0f, number);
+                }
+                if (i == 2)
+                {
+                    const float n = mode == 0 ? (number - 0.03f) / 3.97f
+                        : (mode == 1 ? (number - 0.1f) / 19.9f
+                        : (mode == 2 ? (number - 0.05f) / 7.95f : (number - 1.0f) / 15.0f));
+                    return 0.1f + juce::jlimit (0.0f, 1.0f, n) * 7.9f;
+                }
+                if (i == 3)
+                    return juce::jlimit (0.0f, 1.0f, number / (mode == 0 ? 12.0f : (mode == 1 ? 48.0f : (mode == 2 ? 2.0f : 100.0f))));
+                return juce::jlimit (0.0f, 1.0f, number / 100.0f);
+            };
+            sliders[static_cast<size_t> (control)]->updateText();
+            sliders[static_cast<size_t> (control)]->repaint();
+        }
     };
     voiceModeSelector.onChange();
+    voiceOutputLabel.setText ("OUTPUT LEVEL", juce::dontSendNotification);
+    voiceOutputLabel.setJustificationType (juce::Justification::centred);
+    voiceOutputLabel.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+    voiceOutputLabel.setColour (juce::Label::textColourId, muted);
+    addAndMakeVisible (voiceOutputLabel);
+    voiceOutputSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    voiceOutputSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 68, 20);
+    voiceOutputSlider.setColour (juce::Slider::textBoxTextColourId, bright);
+    voiceOutputSlider.setNumDecimalPlacesToDisplay (1);
+    voiceOutputSlider.textFromValueFunction = [] (double value)
+    {
+        return value <= 0.001 ? juce::String ("-INF dB")
+                              : juce::String (juce::Decibels::gainToDecibels (static_cast<float> (value)), 1) + " dB";
+    };
+    voiceOutputSlider.valueFromTextFunction = [] (const juce::String& text) -> double
+    {
+        const auto upper = text.trim().toUpperCase();
+        if (upper.contains ("INF")) return 0.0;
+        const float decibels = upper.retainCharacters ("0123456789.-").getFloatValue();
+        return juce::Decibels::decibelsToGain (decibels);
+    };
+    addAndMakeVisible (voiceOutputSlider);
+    voiceOutputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+        (audioProcessor.parameters, "synthOutputGain", voiceOutputSlider);
+    for (int i = 15; i <= 19; ++i)
+        sliders[static_cast<size_t> (i)]->onValueChange = [this]
+        {
+            if (voicePresetSelector.getSelectedId() != 1)
+                voicePresetSelector.setSelectedId (1, juce::dontSendNotification);
+        };
+    voiceOutputSlider.onValueChange = [this]
+    {
+        if (voicePresetSelector.getSelectedId() != 1)
+            voicePresetSelector.setSelectedId (1, juce::dontSendNotification);
+    };
     const std::array<juce::String, 3> voiceModeIDs { "bassMode", "combMode", "spaceTailMode" };
     const std::array<juce::StringArray, 3> voiceModeItems {
         juce::StringArray { "BASS VI OFF", "OCTAVE DOWN" },
@@ -1305,21 +1458,31 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
                         x, waveCentre + (tick % 5 == 0 ? 5.0f : 2.0f), 0.7f);
         }
 
-        // Three traces are all derived from the live input snapshot: raw, smoothed and detail.
+        // Compare the incoming dry signal with the actual modulation output.
         juce::Path mainWave, smoothWave, detailWave;
         float energy = 0.0f;
         for (int i = 0; i < 64; ++i)
         {
-            const float raw = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
+            const float dry = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
+#if defined(__x86_64__) && JUCE_MAC
+            const float processed = juce::jlimit (-1.0f, 1.0f, displayedProcessedVoiceWaveform[(size_t) i]);
+            const float difference = juce::jlimit (-1.0f, 1.0f, processed - dry);
+            energy += std::abs (dry);
+            const float x = waveLeft + waveWidth * (float) i / 63.0f;
+            const float yMain = waveCentre - dry * waveHeight;
+            const float ySmooth = waveCentre - processed * waveHeight;
+            const float yDetail = waveCentre - difference * waveHeight * 0.70f;
+#else
             const float prev = displayedVoiceWaveform[(size_t) juce::jmax (0, i - 1)];
             const float next = displayedVoiceWaveform[(size_t) juce::jmin (63, i + 1)];
-            const float smooth = (prev + raw * 2.0f + next) * 0.25f;
-            const float detail = raw - smooth;
-            energy += std::abs (raw);
+            const float smooth = (prev + dry * 2.0f + next) * 0.25f;
+            const float detail = dry - smooth;
+            energy += std::abs (dry);
             const float x = waveLeft + waveWidth * (float) i / 63.0f;
-            const float yMain = waveCentre - raw * waveHeight;
+            const float yMain = waveCentre - dry * waveHeight;
             const float ySmooth = waveCentre - smooth * waveHeight * 0.78f;
             const float yDetail = waveCentre - (smooth + detail * 2.2f) * waveHeight * 0.66f;
+#endif
             if (i == 0)
             {
                 mainWave.startNewSubPath (x, yMain);
@@ -1341,10 +1504,28 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.strokePath (mainWave, juce::PathStrokeType (7.0f));
         g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (glowAlpha));
         g.strokePath (mainWave, juce::PathStrokeType (2.7f));
+#if defined(__x86_64__) && JUCE_MAC
+        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.88f));
+#else
         g.setColour (juce::Colour::fromRGB (218, 133, 255).withAlpha (0.78f));
+#endif
         g.strokePath (smoothWave, juce::PathStrokeType (1.4f));
+#if defined(__x86_64__) && JUCE_MAC
+        g.setColour (juce::Colour::fromRGB (180, 92, 255).withAlpha (0.58f));
+        g.strokePath (detailWave, juce::PathStrokeType (0.9f));
+        g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold)));
+        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (0.9f));
+        g.drawText ("DRY", juce::Rectangle<int> (juce::roundToInt (display.getRight() - 102.0f),
+                                                    juce::roundToInt (display.getY() + 7.0f), 34, 12),
+                    juce::Justification::right);
+        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.95f));
+        g.drawText ("VOICE OUT", juce::Rectangle<int> (juce::roundToInt (display.getRight() - 64.0f),
+                                                          juce::roundToInt (display.getY() + 7.0f), 56, 12),
+                    juce::Justification::right);
+#else
         g.setColour (juce::Colour::fromRGB (180, 92, 255).withAlpha (0.72f));
         g.strokePath (detailWave, juce::PathStrokeType (1.0f));
+#endif
 
         // A narrow luminous sweep and tiny hardware indicator lamps.
         const float scanX = waveLeft + (float) (visualizerFrame % 240) / 240.0f * waveWidth;
@@ -1372,7 +1553,11 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (housing.getX() + 12.0f, housing.getCentreY() - 2.0f, 4.0f, 4.0f);
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+#if defined(__x86_64__) && JUCE_MAC
+        g.drawText ("VOICE LAB  /  DRY INPUT + PROCESSED", 52, 264, 340, 12, juce::Justification::left);
+#else
         g.drawText ("LIVE INPUT  /  OSCILLOSCOPE", 52, 264, 250, 12, juce::Justification::left);
+#endif
 #if defined(__x86_64__) && JUCE_MAC
         g.drawText ("VOICE ENGINE CONTROLS", 48, 515, 300, 14, juce::Justification::left);
         g.drawText ("SOURCE TEXTURE / RESONATOR", 48, 690, 360, 14, juce::Justification::left);
@@ -1790,8 +1975,14 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     cassetteButton.setVisible (currentPage == 0);
     place (voiceBypassButton, 1008, 174, 148, 30);
 #if defined(__x86_64__) && JUCE_MAC
+    voicePresetSelector.setVisible (currentPage == 1);
+    place (voicePresetSelector, 580, 174, 165, 30);
     voiceModeSelector.setVisible (currentPage == 1);
     place (voiceModeSelector, 758, 174, 236, 30);
+    voiceOutputLabel.setVisible (currentPage == 1);
+    voiceOutputSlider.setVisible (currentPage == 1);
+    place (voiceOutputLabel, 48 + 5 * 197 + 26, 515, 144, 18);
+    place (voiceOutputSlider, 48 + 5 * 197 + 30, 530, 136, 150);
 #endif
     place (freezeButton, 1090, 209, 112, 28);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
@@ -1884,8 +2075,8 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     for (int i = 0; i < static_cast<int> (voiceControlIndices.size()); ++i)
     {
         const int index = voiceControlIndices[(size_t) i];
-        const int row = i / 6;
-        const int col = i % 6;
+        const int row = i < 5 ? 0 : 1;
+        const int col = i < 5 ? i : i - 5;
         const int centre = 48 + col * 197 + 98;
         const int labelY = row == 0 ? 515 : 690;
         const int sliderY = row == 0 ? 530 : 705;
@@ -1925,6 +2116,14 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
     {
         voiceBypassButton.setToggleState (voiceEngineEnabled, juce::dontSendNotification);
         voiceBypassButton.setButtonText (voiceEngineEnabled ? "VOICE ON" : "VOICE OFF");
+        refreshKnobArtworkForBypass ("voiceBypass");
+    }
+    const int voiceMode = juce::jlimit (0, 3, juce::roundToInt (
+        audioProcessor.parameters.getRawParameterValue ("synthMode")->load()));
+    if (voiceMode != displayedVoiceMode)
+    {
+        voiceModeSelector.setSelectedItemIndex (voiceMode, juce::dontSendNotification);
+        if (voiceModeSelector.onChange) voiceModeSelector.onChange();
     }
     if (currentPage == 3 && tunerOpen)
         repaint (juce::Rectangle<int> (juce::roundToInt (330.0f * getWidth() / 1280.0f),
@@ -1944,6 +2143,11 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
     for (size_t i = 0; i < displayedVoiceWaveform.size(); ++i)
         displayedVoiceWaveform[i] =
             audioProcessor.voiceWaveform[i].load (std::memory_order_relaxed);
+#if defined(__x86_64__) && JUCE_MAC
+    for (size_t i = 0; i < displayedProcessedVoiceWaveform.size(); ++i)
+        displayedProcessedVoiceWaveform[i] =
+            audioProcessor.processedVoiceWaveform[i].load (std::memory_order_relaxed);
+#endif
     ++visualizerFrame;
 
     if (currentPage == 0 || currentPage == 1)

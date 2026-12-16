@@ -135,6 +135,14 @@ private:
     std::array<float, 2> displayedOutputLevel { 0.0f, 0.0f };
     std::array<float, 64> displayedVoiceWaveform {};
 #if defined(__x86_64__) && JUCE_MAC
+    std::array<float, 64> displayedProcessedVoiceWaveform {};
+    juce::ComboBox voicePresetSelector;
+    int displayedVoiceMode = -1;
+    juce::Slider voiceOutputSlider;
+    juce::Label voiceOutputLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> voiceOutputAttachment;
+#endif
+#if defined(__x86_64__) && JUCE_MAC
     juce::Slider transposeSlider;
     juce::Label transposeLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> transposeAttachment;

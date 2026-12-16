@@ -49,6 +49,9 @@ public:
     std::array<std::atomic<float>, 2> inputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 64> voiceWaveform {};
+#if defined(__x86_64__) && JUCE_MAC
+    std::array<std::atomic<float>, 64> processedVoiceWaveform {};
+#endif
     // Shared tuner state is available to every platform's editor. The current
     // pitch-analysis implementation remains platform-gated in PluginProcessor.cpp.
     std::atomic<float> tunerFrequencyHz { 0.0f };
@@ -193,6 +196,7 @@ private:
     std::atomic<float>* synthMix = nullptr;
 #if defined(__x86_64__) && JUCE_MAC
     std::atomic<float>* synthMode = nullptr;
+    std::atomic<float>* synthOutputGain = nullptr;
 #endif
     std::atomic<float>* delayCharacter = nullptr;
     std::atomic<float>* spaceCharacter = nullptr;
