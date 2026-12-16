@@ -1171,7 +1171,9 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         }
     }
 
-    // All modulation controls must exist before setSize triggers resized().
+    // Do not let JUCE lay out partially constructed child controls.
+    // The editor can receive resize notifications while controls are being built.
+    layoutReady = true;
     setSize (1067, 750);
     setPage (0);
 }
@@ -1887,6 +1889,22 @@ void NOCTURNEFXAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 
 void NOCTURNEFXAudioProcessorEditor::resized()
 {
+    if (! layoutReady)
+        return;
+
+    // Refuse to lay out a partially initialized control tree. This is a
+    // defensive barrier against null child components during host editor creation.
+    for (const auto& control : sliders) if (control == nullptr) return;
+    for (const auto& control : labels) if (control == nullptr) return;
+    for (const auto& control : bypassButtons) if (control == nullptr) return;
+    for (const auto& control : modeSelectors) if (control == nullptr) return;
+    for (const auto& control : heavySliders) if (control == nullptr) return;
+    for (const auto& control : heavyLabels) if (control == nullptr) return;
+    for (const auto& control : heavyBypassButtons) if (control == nullptr) return;
+    for (const auto& control : heavySelectors) if (control == nullptr) return;
+#if defined(__x86_64__) && JUCE_MAC
+    for (const auto& control : voiceTextureModeSelectors) if (control == nullptr) return;
+#endif
     const float sx = static_cast<float> (getWidth()) / 1280.0f;
     const float sy = static_cast<float> (getHeight()) / 900.0f;
     auto place = [sx, sy] (juce::Component& c, int x, int y, int w, int h)
