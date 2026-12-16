@@ -112,7 +112,14 @@ private:
     juce::ToggleButton freezeButton { "FREEZE" };
     juce::ToggleButton cassetteButton { "CASSETTE" };
     juce::ToggleButton voiceBypassButton { "VOICE OFF" };
+#if defined(__x86_64__) && JUCE_MAC
+    juce::ComboBox voiceModeSelector;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> voiceModeAttachment;
+    std::array<std::unique_ptr<juce::ComboBox>, 3> voiceTextureModeSelectors;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 3> voiceTextureModeAttachments;
+#else
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> voiceBypassAttachment;
+#endif
     juce::ComboBox modulationCharacterSelector;
     juce::ComboBox modulationTargetSelector;
     juce::Label modulationCharacterLabel;

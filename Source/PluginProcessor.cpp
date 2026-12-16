@@ -56,6 +56,9 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     synthRate = parameters.getRawParameterValue ("synthRate");
     synthDepth = parameters.getRawParameterValue ("synthDepth");
     synthMix = parameters.getRawParameterValue ("synthMix");
+#if defined(__x86_64__) && JUCE_MAC
+    synthMode = parameters.getRawParameterValue ("synthMode");
+#endif
     delayCharacter = parameters.getRawParameterValue ("delayCharacter");
     spaceCharacter = parameters.getRawParameterValue ("spaceCharacter");
     cabinetMode = parameters.getRawParameterValue ("cabinetMode");
@@ -136,7 +139,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("synthShape", "Voice Shape", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
     p.push_back (std::make_unique<Float> ("synthRate", "Voice LFO Rate", juce::NormalisableRange<float> (0.1f, 8.0f, 0.01f), 0.7f));
     p.push_back (std::make_unique<Float> ("synthDepth", "Voice LFO Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
-    p.push_back (std::make_unique<Float> ("synthMix", "Voice Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
+    p.push_back (std::make_unique<Float> ("synthMix", "Voice Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f),
+#if defined(__x86_64__) && JUCE_MAC
+        0.45f));
+#else
+        0.0f));
+#endif
 
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("delayCharacter", "Delay Character",
         juce::StringArray { "Digital", "Analog", "Tape" }, 2));
@@ -220,6 +228,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
 #if defined(__x86_64__) && JUCE_MAC
     // Intel macOS-only pitch transpose control; appended to preserve every existing host parameter ID.
     p.push_back (std::make_unique<Float> ("transposeSemitones", "Transpose", juce::NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("synthMode", "Synth / Vocal Engine",
+        juce::StringArray { "Sub Voice", "Ring Mod", "Vowel Formant", "Lo-Fi Stutter" }, 1));
 #endif
 
     return { p.begin(), p.end() };
@@ -321,6 +331,13 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     cabinetHighState = { 0.0f, 0.0f };
     tapeWowPhase = 0.0;
     tapeFlutterPhase = 0.0;
+#if defined(__x86_64__) && JUCE_MAC
+    voiceFormantStates = {};
+    voiceHoldSamples = { 0.0f, 0.0f };
+    voiceGateEnvelope = { 1.0f, 1.0f };
+    voiceHoldPhase = 0.0;
+    voiceStutterPhase = 0.0;
+#endif
     modulationPhase = 0.0;
     modulationSecondaryPhase = 0.0;
     modulationRandom = 0.0f;
@@ -783,10 +800,15 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         }
     }
 
-    // Modular Voice: a lightweight oscillator layer shaped by the guitar's amplitude envelope.
+    // Voice Lab: dedicated synth/vocal transformations, separate from amp effects.
     const float voiceMix = synthMix->load();
     if (voiceBypass->load() < 0.5f && voiceMix > 0.0001f)
     {
+#if defined(__x86_64__) && JUCE_MAC
+        const int voiceMode = juce::jlimit (0, 3, juce::roundToInt (synthMode->load()));
+#else
+        const int voiceMode = 0;
+#endif
         const float attack = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.008));
         const float release = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.180));
         const float baseFrequency = synthTune->load();
@@ -794,6 +816,21 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float lfoRate = synthRate->load();
         const float lfoDepth = synthDepth->load() * 7.0f;
         const float twoPi = juce::MathConstants<float>::twoPi;
+#if defined(__x86_64__) && JUCE_MAC
+        const int bitDepth = juce::roundToInt (juce::jmap (shape, 3.0f, 12.0f));
+        const float quantiseLevels = std::pow (2.0f, static_cast<float> (bitDepth - 1));
+        const float holdFrequency = juce::jlimit (40.0f, 440.0f, baseFrequency);
+        const float holdPhaseIncrement = holdFrequency / static_cast<float> (currentSampleRate);
+        const float stutterPhaseIncrement = lfoRate / static_cast<float> (currentSampleRate);
+        const float gateAttack = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.002));
+        const float gateRelease = std::exp (-1.0f / static_cast<float> (currentSampleRate * 0.006));
+        const float formantShift = juce::jmap (baseFrequency, 40.0f, 440.0f, 0.70f, 1.45f);
+        static constexpr float vowelFormants[5][3] {
+            { 400.0f, 800.0f, 2500.0f }, { 450.0f, 1100.0f, 2550.0f },
+            { 700.0f, 1200.0f, 2600.0f }, { 500.0f, 1900.0f, 2800.0f },
+            { 300.0f, 2400.0f, 3200.0f }
+        };
+#endif
         for (int i = 0; i < numSamples; ++i)
         {
             float detector = 0.0f;
@@ -802,21 +839,94 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             detector /= static_cast<float> (juce::jmax (1, numChannels));
             const float coefficient = detector > synthEnvelope ? attack : release;
             synthEnvelope = coefficient * synthEnvelope + (1.0f - coefficient) * detector;
-            const float amplitude = juce::jlimit (0.0f, 0.8f, synthEnvelope * 3.5f);
             const float lfo = std::sin (static_cast<float> (synthLfoPhase));
             synthLfoPhase += juce::MathConstants<double>::twoPi * lfoRate / currentSampleRate;
             if (synthLfoPhase >= juce::MathConstants<double>::twoPi)
                 synthLfoPhase -= juce::MathConstants<double>::twoPi;
+#if defined(__x86_64__) && JUCE_MAC
+            voiceHoldPhase += holdPhaseIncrement;
+            const bool captureLoFiSample = voiceHoldPhase >= 1.0;
+            if (captureLoFiSample) voiceHoldPhase -= 1.0;
+            voiceStutterPhase += stutterPhaseIncrement;
+            if (voiceStutterPhase >= 1.0) voiceStutterPhase -= 1.0;
+            const float stutterTarget = std::sin (static_cast<float> (voiceStutterPhase * twoPi)) >= 0.0f ? 1.0f : 0.0f;
+            const float formantPosition = juce::jlimit (0.0f, 4.0f,
+                shape * 4.0f + lfo * synthDepth->load() * 2.0f);
+            const int vowelA = juce::jlimit (0, 3, static_cast<int> (formantPosition));
+            const int vowelB = vowelA + 1;
+            const float vowelFraction = formantPosition - static_cast<float> (vowelA);
+            std::array<float, 3> formantFreqs {};
+            std::array<float, 3> formantB0 {}, formantB2 {}, formantA1 {}, formantA2 {};
+            for (int band = 0; band < 3; ++band)
+            {
+                formantFreqs[static_cast<size_t> (band)] = juce::jlimit (90.0f,
+                    static_cast<float> (currentSampleRate * 0.42),
+                    (vowelFormants[vowelA][band] * (1.0f - vowelFraction)
+                     + vowelFormants[vowelB][band] * vowelFraction) * formantShift);
+                const float omega = twoPi * formantFreqs[static_cast<size_t> (band)] / static_cast<float> (currentSampleRate);
+                const float alpha = std::sin (omega) / 8.0f; // Q = 4, broad vocal formants.
+                const float inverseA0 = 1.0f / (1.0f + alpha);
+                formantB0[static_cast<size_t> (band)] = alpha * inverseA0;
+                formantB2[static_cast<size_t> (band)] = -alpha * inverseA0;
+                formantA1[static_cast<size_t> (band)] = -2.0f * std::cos (omega) * inverseA0;
+                formantA2[static_cast<size_t> (band)] = (1.0f - alpha) * inverseA0;
+            }
             const float frequency = baseFrequency * std::pow (2.0f, (lfo * lfoDepth) / 12.0f);
             const float phaseIncrement = twoPi * frequency / static_cast<float> (currentSampleRate);
+#else
+            const float amplitude = juce::jlimit (0.0f, 0.8f, synthEnvelope * 3.5f);
+            const float frequency = baseFrequency * std::pow (2.0f, (lfo * lfoDepth) / 12.0f);
+            const float phaseIncrement = twoPi * frequency / static_cast<float> (currentSampleRate);
+#endif
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 double& phase = synthPhases[static_cast<size_t> (ch)];
                 const float sine = std::sin (static_cast<float> (phase));
                 const float saw = 2.0f * static_cast<float> (phase / juce::MathConstants<double>::twoPi) - 1.0f;
                 const float oscillator = sine * (1.0f - shape) + saw * shape;
+#if defined(__x86_64__) && JUCE_MAC
+                auto* data = buffer.getWritePointer (ch);
+                const float input = data[i];
+                float wet = input;
+                if (voiceMode == 0)
+                {
+                    const float amplitude = juce::jlimit (0.0f, 1.0f, synthEnvelope * 6.0f);
+                    wet = input + oscillator * amplitude * 0.7f;
+                }
+                else if (voiceMode == 1)
+                    wet = input * oscillator * 1.35f;
+                else if (voiceMode == 2)
+                {
+                    float vowelSignal = 0.0f;
+                    auto& states = voiceFormantStates[static_cast<size_t> (ch)];
+                    for (int band = 0; band < 3; ++band)
+                    {
+                        auto& state = states[static_cast<size_t> (band)];
+                        const float bandOutput = formantB0[static_cast<size_t> (band)] * input
+                            + formantB2[static_cast<size_t> (band)] * state.x2
+                            - formantA1[static_cast<size_t> (band)] * state.y1
+                            - formantA2[static_cast<size_t> (band)] * state.y2;
+                        state.x2 = state.x1; state.x1 = input;
+                        state.y2 = state.y1; state.y1 = bandOutput;
+                        vowelSignal += bandOutput * (band == 0 ? 0.85f : (band == 1 ? 0.60f : 0.32f));
+                    }
+                    wet = vowelSignal;
+                }
+                else
+                {
+                    if (captureLoFiSample)
+                        voiceHoldSamples[static_cast<size_t> (ch)] = std::round (input * quantiseLevels) / quantiseLevels;
+                    const float gateCoeff = stutterTarget > voiceGateEnvelope[static_cast<size_t> (ch)] ? gateAttack : gateRelease;
+                    voiceGateEnvelope[static_cast<size_t> (ch)] = gateCoeff * voiceGateEnvelope[static_cast<size_t> (ch)]
+                        + (1.0f - gateCoeff) * stutterTarget;
+                    const float gateGain = 1.0f - synthDepth->load() * (1.0f - voiceGateEnvelope[static_cast<size_t> (ch)]);
+                    wet = voiceHoldSamples[static_cast<size_t> (ch)] * gateGain;
+                }
+                data[i] = input * (1.0f - voiceMix) + wet * voiceMix;
+#else
                 const float voice = oscillator * amplitude * voiceMix * 0.35f;
                 buffer.getWritePointer (ch)[i] += voice;
+#endif
                 phase += phaseIncrement;
                 if (phase >= juce::MathConstants<double>::twoPi)
                     phase -= juce::MathConstants<double>::twoPi;

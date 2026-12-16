@@ -772,13 +772,64 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     voiceBypassButton.setColour (juce::ToggleButton::tickColourId, violet);
     voiceBypassButton.setColour (juce::ToggleButton::tickDisabledColourId, panelEdge);
     addAndMakeVisible (voiceBypassButton);
-    voiceBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "voiceBypass", voiceBypassButton);
+#if defined(__x86_64__) && JUCE_MAC
+    voiceModeSelector.addItemList (juce::StringArray { "SUB VOICE", "RING MOD", "VOWEL FORMANT", "LO-FI STUTTER" }, 1);
+    voiceModeSelector.setTooltip ("Select a synth or vocal transformation. The five main knobs change roles with the selected engine.");
+    addAndMakeVisible (voiceModeSelector);
+    voiceModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+        (audioProcessor.parameters, "synthMode", voiceModeSelector);
+    voiceModeSelector.onChange = [this]
+    {
+        const int mode = juce::jlimit (0, 3, voiceModeSelector.getSelectedItemIndex());
+        const std::array<std::array<juce::String, 5>, 4> names {{
+            {{ "TUNE", "SHAPE", "RATE", "DEPTH", "MIX" }},
+            {{ "CARRIER", "WAVE", "RATE", "DEPTH", "MIX" }},
+            {{ "TUNE", "VOWEL", "SWEEP", "DEPTH", "MIX" }},
+            {{ "SAMPLE RATE", "BITS", "STUTTER", "DEPTH", "MIX" }}
+        }};
+        for (int i = 0; i < 5; ++i)
+            labels[static_cast<size_t> (15 + i)]->setText (
+                names[static_cast<size_t> (mode)][static_cast<size_t> (i)], juce::dontSendNotification);
+    };
+    voiceModeSelector.onChange();
+    const std::array<juce::String, 3> voiceModeIDs { "bassMode", "combMode", "spaceTailMode" };
+    const std::array<juce::StringArray, 3> voiceModeItems {
+        juce::StringArray { "BASS VI OFF", "OCTAVE DOWN" },
+        juce::StringArray { "RESONATOR OFF", "ROOT", "FIFTH", "OCTAVE", "MANUAL" },
+        juce::StringArray { "STANDARD TAIL", "GATED TAIL", "REVERSE BLOOM" }
+    };
+    for (int i = 0; i < 3; ++i)
+    {
+        voiceTextureModeSelectors[static_cast<size_t> (i)] = std::make_unique<juce::ComboBox>();
+        auto& selector = *voiceTextureModeSelectors[static_cast<size_t> (i)];
+        selector.addItemList (voiceModeItems[static_cast<size_t> (i)], 1);
+        selector.setTooltip ("Quick access to the matching voice texture mode. The Settings page selector stays in place too.");
+        addAndMakeVisible (selector);
+        voiceTextureModeAttachments[static_cast<size_t> (i)] =
+            std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+                (audioProcessor.parameters, voiceModeIDs[static_cast<size_t> (i)], selector);
+    }
+    voiceBypassButton.onClick = [this]
+    {
+        const bool enableEngine = voiceBypassButton.getToggleState();
+        if (auto* parameter = audioProcessor.parameters.getParameter ("voiceBypass"))
+            parameter->setValueNotifyingHost (enableEngine ? 0.0f : 1.0f);
+        voiceBypassButton.setButtonText (enableEngine ? "VOICE ON" : "VOICE OFF");
+        refreshKnobArtworkForBypass ("voiceBypass");
+    };
+    const bool voiceEngineEnabled = audioProcessor.parameters.getRawParameterValue ("voiceBypass")->load() < 0.5f;
+    voiceBypassButton.setToggleState (voiceEngineEnabled, juce::dontSendNotification);
+    voiceBypassButton.setButtonText (voiceEngineEnabled ? "VOICE ON" : "VOICE OFF");
+#else
+    voiceBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (audioProcessor.parameters, "voiceBypass", voiceBypassButton);
     voiceBypassButton.onClick = [this]
     {
         voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
         refreshKnobArtworkForBypass ("voiceBypass");
     };
     voiceBypassButton.setButtonText (voiceBypassButton.getToggleState() ? "VOICE OFF" : "VOICE ON");
+#endif
 
     // Dedicated Heavy page controls. Their bypass parameters are true in the
     // processor layout, so none of these stages affects audio until enabled.
@@ -1177,11 +1228,20 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
+#if defined(__x86_64__) && JUCE_MAC
+        g.drawText ("SYNTH / VOX LAB", 58, 174, 430, 34, juce::Justification::left);
+#else
         g.drawText ("MODULAR VOICE", 58, 174, 430, 34, juce::Justification::left);
+#endif
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+#if defined(__x86_64__) && JUCE_MAC
+        g.drawText ("RING MODULATION  /  VOWEL FORMANTS  /  LO-FI MOVEMENT",
+                    60, 211, 650, 16, juce::Justification::left);
+#else
         g.drawText ("DYNAMICS-DRIVEN SYNTHESIS  /  SUB TEXTURE  /  ATMOSPHERIC MOVEMENT",
                     60, 211, 650, 16, juce::Justification::left);
+#endif
         g.setColour (violet.withAlpha (0.22f));
         g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
         // Framed, hardware-style oscilloscope inspired by the supplied reference.
@@ -1313,8 +1373,13 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
         g.drawText ("LIVE INPUT  /  OSCILLOSCOPE", 52, 264, 250, 12, juce::Justification::left);
+#if defined(__x86_64__) && JUCE_MAC
+        g.drawText ("VOICE ENGINE CONTROLS", 48, 515, 300, 14, juce::Justification::left);
+        g.drawText ("SOURCE TEXTURE / RESONATOR", 48, 690, 360, 14, juce::Justification::left);
+#else
         g.drawText ("SYNTHESIS PARAMETERS", 48, 515, 300, 14, juce::Justification::left);
         g.drawText ("PERFORMANCE / TEXTURE", 48, 690, 300, 14, juce::Justification::left);
+#endif
         g.setColour (violet.withAlpha (0.24f));
         g.drawLine (48.0f, 682.0f, w - 48.0f, 682.0f, 1.0f);
         return;
@@ -1704,6 +1769,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         place (*modeSelectors[(size_t) i], selectorX[(size_t) i], selectorY[(size_t) i], 310, 38);
     }
 #if defined(__x86_64__) && JUCE_MAC
+    for (int i = 0; i < 3; ++i)
+    {
+        voiceTextureModeSelectors[static_cast<size_t> (i)]->setVisible (currentPage == 1);
+        const std::array<int, 3> modeX { 580, 750, 920 };
+        place (*voiceTextureModeSelectors[static_cast<size_t> (i)], modeX[static_cast<size_t> (i)], 209, 155, 28);
+    }
     // Tuner occupies the former Bass VI slot; transpose occupies the former Space Tail slot.
     transposeLabel.setVisible (false);
     transposeSlider.setVisible (currentPage == 3 && ! tunerOpen);
@@ -1718,7 +1789,11 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     voiceBypassButton.setVisible (currentPage == 1);
     cassetteButton.setVisible (currentPage == 0);
     place (voiceBypassButton, 1008, 174, 148, 30);
-    place (freezeButton, 1050, 214, 112, 29);
+#if defined(__x86_64__) && JUCE_MAC
+    voiceModeSelector.setVisible (currentPage == 1);
+    place (voiceModeSelector, 758, 174, 236, 30);
+#endif
+    place (freezeButton, 1090, 209, 112, 28);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
     // Four navigation links are balanced beneath the central wordmark.
     place (effectsPageButton, 315, 88, 150, 32);
@@ -1845,6 +1920,12 @@ void NOCTURNEFXAudioProcessorEditor::refreshKnobArtworkForBypass (const juce::St
 void NOCTURNEFXAudioProcessorEditor::timerCallback()
 {
 #if defined(__x86_64__) && JUCE_MAC
+    const bool voiceEngineEnabled = audioProcessor.parameters.getRawParameterValue ("voiceBypass")->load() < 0.5f;
+    if (voiceBypassButton.getToggleState() != voiceEngineEnabled)
+    {
+        voiceBypassButton.setToggleState (voiceEngineEnabled, juce::dontSendNotification);
+        voiceBypassButton.setButtonText (voiceEngineEnabled ? "VOICE ON" : "VOICE OFF");
+    }
     if (currentPage == 3 && tunerOpen)
         repaint (juce::Rectangle<int> (juce::roundToInt (330.0f * getWidth() / 1280.0f),
                                        juce::roundToInt (330.0f * getHeight() / 900.0f),

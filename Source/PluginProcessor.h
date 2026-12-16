@@ -73,6 +73,12 @@ private:
 #if defined(__x86_64__) && JUCE_MAC
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     float smoothedDelayTimeSamples = 0.0f;
+    struct FormantBiquadState { float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f; };
+    std::array<std::array<FormantBiquadState, 3>, 2> voiceFormantStates {};
+    std::array<float, 2> voiceHoldSamples { 0.0f, 0.0f };
+    std::array<float, 2> voiceGateEnvelope { 1.0f, 1.0f };
+    double voiceHoldPhase = 0.0;
+    double voiceStutterPhase = 0.0;
 #endif
     std::array<std::vector<float>, 2> flangerLines;
     std::array<int, 2> flangerWritePositions { 0, 0 };
@@ -185,6 +191,9 @@ private:
     std::atomic<float>* synthRate = nullptr;
     std::atomic<float>* synthDepth = nullptr;
     std::atomic<float>* synthMix = nullptr;
+#if defined(__x86_64__) && JUCE_MAC
+    std::atomic<float>* synthMode = nullptr;
+#endif
     std::atomic<float>* delayCharacter = nullptr;
     std::atomic<float>* spaceCharacter = nullptr;
     std::atomic<float>* cabinetMode = nullptr;
