@@ -279,6 +279,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     delayWritePositions = { 0, 0 };
 #if defined(__x86_64__) && JUCE_MAC
     delayToneState = { 0.0f, 0.0f };
+    smoothedDelayTimeSamples = static_cast<float> (sampleRate * (*delayTime) / 1000.0f);
 #endif
     const auto flangerCapacity = static_cast<size_t> (sampleRate * 0.012) + 8;
     for (auto& line : flangerLines) line.assign (flangerCapacity, 0.0f);
@@ -956,28 +957,53 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float saturation = *tapeSaturation;
     const float characterWow = delayMode == 0 ? 0.0f : (delayMode == 1 ? 0.35f : 1.0f);
     const float characterDepth = modCharacter == 0 ? 1.0f : (modCharacter == 1 ? 0.72f : (modCharacter == 2 ? 1.15f : (modCharacter == 3 ? 1.65f : 1.25f)));
+#if ! (defined(__x86_64__) && JUCE_MAC)
     const float macroWow = modToDelay ? modAmount * characterDepth * static_cast<float> (currentSampleRate * 0.0018) : 0.0f;
     const float wowDepth = *tapeWow * characterWow * static_cast<float> (currentSampleRate * 0.012) + macroWow;
     const float flutterDepth = *tapeFlutter * characterWow * static_cast<float> (currentSampleRate * 0.002) + (modToDelay ? modAmount * characterDepth * static_cast<float> (currentSampleRate * 0.00035) : 0.0f);
+#endif
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
 #if defined(__x86_64__) && JUCE_MAC
-    // Intel macOS: tape and analog repeats lose top end on every pass.
+    // Slower tape transport has a softer playback head response. The same
+    // record/playback bandwidth is applied to new input and every feedback pass.
+    const float referenceDelaySamples = static_cast<float> (currentSampleRate * 0.380);
+    const float speedToneScale = juce::jlimit (0.65f, 1.35f,
+        std::sqrt (referenceDelaySamples / juce::jmax (1.0f, baseDelaySamples)));
     const float repeatCutoff = delayMode == 0 ? 20000.0f
         : (delayMode == 1 ? 8500.0f - saturation * 1800.0f
-                          : 5800.0f - saturation * 2200.0f);
+                          : 5800.0f - saturation * 2200.0f) * speedToneScale;
     const float repeatToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi
                                                    * repeatCutoff / static_cast<float> (currentSampleRate));
+    // A moving playback point ramps in time like changing a transport speed,
+    // avoiding the abrupt pitch jump of an instantaneous delay-time change.
+    const float delaySlewCoeff = 1.0f - std::exp (-1.0f
+        / (static_cast<float> (currentSampleRate) * 0.075f));
+    const float effectiveFeedback = delayMode == 2
+        ? feedback + 0.20f * feedback * feedback : feedback;
 #endif
 
     if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
     {
         const float macroMotion = modToDelay ? modulationBuffer[static_cast<size_t> (i)] * modAmount * characterDepth : 0.0f;
+#if defined(__x86_64__) && JUCE_MAC
+        smoothedDelayTimeSamples += delaySlewCoeff * (baseDelaySamples - smoothedDelayTimeSamples);
+        const float wowWave = std::sin (static_cast<float> (tapeWowPhase)) * 0.76f
+            + std::sin (static_cast<float> (tapeWowPhase * 0.67 + 1.13)) * 0.24f;
+        const float flutterWave = std::sin (static_cast<float> (tapeFlutterPhase)) * 0.78f
+            + std::sin (static_cast<float> (tapeFlutterPhase * 1.43 + 0.71)) * 0.22f;
+        const float speedVariation = *tapeWow * characterWow * 0.010f * wowWave
+            + *tapeFlutter * characterWow * 0.002f * flutterWave
+            + macroMotion * 0.0018f;
+        const float modulatedDelay = juce::jlimit (1.0f, static_cast<float> (capacity - 2),
+            smoothedDelayTimeSamples / juce::jmax (0.90f, 1.0f + speedVariation));
+#else
         const float wow = std::sin (static_cast<float> (tapeWowPhase)) * wowDepth + macroMotion * static_cast<float> (currentSampleRate * 0.0007);
         const float flutter = std::sin (static_cast<float> (tapeFlutterPhase)) * flutterDepth;
         const float modulatedDelay = juce::jlimit (1.0f, static_cast<float> (capacity - 2),
                                                    baseDelaySamples + wow + flutter);
+#endif
         tapeWowPhase += juce::MathConstants<double>::twoPi * 0.23 / currentSampleRate;
         tapeFlutterPhase += juce::MathConstants<double>::twoPi * 6.1 / currentSampleRate;
         if (tapeWowPhase > juce::MathConstants<double>::twoPi) tapeWowPhase -= juce::MathConstants<double>::twoPi;
@@ -1009,21 +1035,28 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const float feedbackSource = delayedSamples[static_cast<size_t> (sourceChannel)];
 #if defined(__x86_64__) && JUCE_MAC
             auto& toneState = delayToneState[static_cast<size_t> (ch)];
-            toneState += repeatToneCoeff * (feedbackSource - toneState);
+            const float recordAndFeedback = drySamples[static_cast<size_t> (ch)]
+                + feedbackSource * effectiveFeedback;
+            toneState += repeatToneCoeff * (recordAndFeedback - toneState);
 #endif
             const float tapeLevel = 1.0f + saturation * 3.0f;
             const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.35f : 1.8f);
 #if defined(__x86_64__) && JUCE_MAC
-            const float saturatedRepeat = delayMode == 0 ? feedbackSource
-                : std::tanh (toneState * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
+            const float tapeDrive = tapeLevel * modeDrive;
+            const float recordedSignal = delayMode == 0 ? recordAndFeedback
+                : std::tanh (toneState * tapeDrive) / tapeDrive;
 #else
             const float saturatedRepeat = delayMode == 0 ? feedbackSource
                 : std::tanh (feedbackSource * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
 #endif
             auto& line = delayLines[static_cast<size_t> (ch)];
             int& writePos = delayWritePositions[static_cast<size_t> (ch)];
+#if defined(__x86_64__) && JUCE_MAC
+            line[static_cast<size_t> (writePos)] = recordedSignal;
+#else
             line[static_cast<size_t> (writePos)] =
                 drySamples[static_cast<size_t> (ch)] + saturatedRepeat * feedback;
+#endif
             float duckGain = 1.0f;
             if (duckSelection == 1 || duckSelection == 3)
             {
