@@ -645,7 +645,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
     effectsPageButton.setTooltip ("Open the effects page: Drive, modulation, tape echo and reverb.");
     voicePageButton.getProperties().set ("pageArtworkButton", true);
-    voicePageButton.setTooltip ("Open the modular voice page for synthesis and texture controls.");
+    voicePageButton.setTooltip ("Open the six-module audio modulation matrix.");
     tonePageButton.getProperties().set ("pageArtworkButton", true);
     tonePageButton.setTooltip ("Open the tone page for compressor, tremolo, EQ and pick attack.");
     heavyPageButton.getProperties().set ("pageArtworkButton", true);
@@ -1127,7 +1127,6 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     // Smaller initial footprint, with proportional resizing for desktop and laptop displays.
     setResizable (true, true);
     setResizeLimits (900, 650, 1600, 1125);
-    setSize (1067, 750);
 #if defined(__x86_64__) && JUCE_MAC
     transposeSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     transposeSlider.getProperties().set ("knobScale", 0.58f);
@@ -1140,6 +1139,40 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     transposeLabel.setText ("", juce::dontSendNotification);
     transposeLabel.setVisible (false);
 #endif
+    // New Modulation page: six independently bypassable processors with depth/rate controls.
+    const std::array<juce::String, 6> moduleNames { "stereo", "analog", "rhythm", "filter", "organic", "drift" };
+    const std::array<juce::String, 6> moduleTitles { "STEREO", "ANALOG", "RHYTHM", "FILTER", "ORGANIC", "DRIFT" };
+    for (size_t i = 0; i < moduleNames.size(); ++i)
+    {
+        modulationModuleButtons[i].setButtonText (moduleTitles[i]);
+        modulationModuleButtons[i].setClickingTogglesState (true);
+        modulationModuleButtons[i].setTooltip (moduleTitles[i] + " modulation module enable/bypass.");
+        addAndMakeVisible (modulationModuleButtons[i]);
+        modulationModuleButtonAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+            (audioProcessor.parameters, moduleNames[i] + "Enabled", modulationModuleButtons[i]);
+        const std::array<juce::String, 2> suffixes { "Amount", "Rate" };
+        const std::array<juce::String, 2> captions { "DEPTH", "RATE" };
+        for (size_t j = 0; j < 2; ++j)
+        {
+            modulationModuleSliders[i][j] = std::make_unique<juce::Slider>();
+            auto& slider = *modulationModuleSliders[i][j];
+            slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 58, 18);
+            slider.setColour (juce::Slider::textBoxTextColourId, bright);
+            addAndMakeVisible (slider);
+            modulationModuleAttachments[i][j] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+                (audioProcessor.parameters, moduleNames[i] + suffixes[j], slider);
+            modulationModuleLabels[i][j] = std::make_unique<juce::Label>();
+            modulationModuleLabels[i][j]->setText (captions[j], juce::dontSendNotification);
+            modulationModuleLabels[i][j]->setJustificationType (juce::Justification::centred);
+            modulationModuleLabels[i][j]->setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+            modulationModuleLabels[i][j]->setColour (juce::Label::textColourId, muted);
+            addAndMakeVisible (*modulationModuleLabels[i][j]);
+        }
+    }
+
+    // All modulation controls must exist before setSize triggers resized().
+    setSize (1067, 750);
     setPage (0);
 }
 
@@ -1431,18 +1464,18 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (bright);
         g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
 #if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("SYNTH / VOX LAB", 58, 174, 430, 34, juce::Justification::left);
+        g.drawText ("MODULATION MATRIX", 58, 174, 430, 34, juce::Justification::left);
 #else
-        g.drawText ("MODULAR VOICE", 58, 174, 430, 34, juce::Justification::left);
+        g.drawText ("MODULATION MATRIX", 58, 174, 430, 34, juce::Justification::left);
 #endif
         g.setColour (muted);
         g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
 #if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("RING MODULATION  /  VOWEL FORMANTS  /  LO-FI MOVEMENT",
-                    60, 211, 650, 16, juce::Justification::left);
+        g.drawText ("STEREO MOVEMENT  /  ANALOG INSTABILITY  /  RHYTHMIC MOTION  /  FILTER SWEEPS",
+                    60, 211, 850, 16, juce::Justification::left);
 #else
-        g.drawText ("DYNAMICS-DRIVEN SYNTHESIS  /  SUB TEXTURE  /  ATMOSPHERIC MOVEMENT",
-                    60, 211, 650, 16, juce::Justification::left);
+        g.drawText ("STEREO MOVEMENT  /  ANALOG INSTABILITY  /  RHYTHMIC MOTION  /  FILTER SWEEPS",
+                    60, 211, 850, 16, juce::Justification::left);
 #endif
         g.setColour (violet.withAlpha (0.22f));
         g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
@@ -1848,6 +1881,7 @@ void NOCTURNEFXAudioProcessorEditor::mouseDrag (const juce::MouseEvent& event)
 void NOCTURNEFXAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 {
     draggingStandaloneWindow = false;
+
 }
 #endif
 
@@ -2054,6 +2088,45 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 #endif
     place (freezeButton, 1090, 209, 112, 28);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
+
+    // Replace the former voice-generation controls on this page only.
+    for (int index : { 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 })
+    {
+        labels[(size_t) index]->setVisible (false);
+        sliders[(size_t) index]->setVisible (false);
+    }
+    freezeButton.setVisible (false);
+    voiceBypassButton.setVisible (false);
+#if defined(__x86_64__) && JUCE_MAC
+    voicePresetSelector.setVisible (false);
+    voiceModeSelector.setVisible (false);
+    voiceOutputLabel.setVisible (false);
+    voiceOutputSlider.setVisible (false);
+    for (auto& selector : voiceTextureModeSelectors) selector->setVisible (false);
+#endif
+    for (int module = 0; module < 6; ++module)
+    {
+        const int x = 38 + module * 201;
+        modulationModuleButtons[(size_t) module].setVisible (currentPage == 1);
+        place (modulationModuleButtons[(size_t) module], x + 12, 518, 174, 30);
+        for (int control = 0; control < 2; ++control)
+        {
+            auto& labelPtr = modulationModuleLabels[(size_t) module][(size_t) control];
+            auto& sliderPtr = modulationModuleSliders[(size_t) module][(size_t) control];
+            // Defensive: resized() can run during construction; never dereference
+            // a modulation control before its unique_ptr has been populated.
+            if (labelPtr == nullptr || sliderPtr == nullptr)
+                continue;
+            auto& label = *labelPtr;
+            auto& slider = *sliderPtr;
+            label.setVisible (currentPage == 1);
+            slider.setVisible (currentPage == 1);
+            const int cx = x + (control == 0 ? 50 : 128);
+            place (label, cx - 36, 562, 72, 16);
+            place (slider, cx - 39, 576, 78, 138);
+        }
+    }
+
     // Four navigation links are balanced beneath the central wordmark.
     place (effectsPageButton, 315, 88, 150, 32);
     place (voicePageButton, 475, 88, 170, 32);
