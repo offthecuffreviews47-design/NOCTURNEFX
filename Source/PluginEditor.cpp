@@ -2142,22 +2142,22 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     {
         const int x = 38 + module * 201;
         modulationModuleButtons[(size_t) module].setVisible (currentPage == 1);
-        place (modulationModuleButtons[(size_t) module], x + 12, 518, 174, 30);
+        // One dedicated vertical module strip per effect, with its own bypass at the top.
+        place (modulationModuleButtons[(size_t) module], x + 8, 535, 174, 32);
         for (int control = 0; control < 2; ++control)
         {
             auto& labelPtr = modulationModuleLabels[(size_t) module][(size_t) control];
             auto& sliderPtr = modulationModuleSliders[(size_t) module][(size_t) control];
-            // Defensive: resized() can run during construction; never dereference
-            // a modulation control before its unique_ptr has been populated.
             if (labelPtr == nullptr || sliderPtr == nullptr)
                 continue;
             auto& label = *labelPtr;
             auto& slider = *sliderPtr;
             label.setVisible (currentPage == 1);
             slider.setVisible (currentPage == 1);
-            const int cx = x + (control == 0 ? 50 : 128);
-            place (label, cx - 36, 562, 72, 16);
-            place (slider, cx - 39, 576, 78, 138);
+            const int labelY = control == 0 ? 579 : 724;
+            const int sliderY = control == 0 ? 592 : 737;
+            place (label, x + 38, labelY, 114, 16);
+            place (slider, x + 32, sliderY, 126, 112);
         }
     }
 
