@@ -492,6 +492,7 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
                 if (xml != nullptr && xml->hasTagName ("PARAMETERS"))
                 {
                     audioProcessor.parameters.replaceState (juce::ValueTree::fromXml (*xml));
+                    audioProcessor.parameters.state.setProperty ("selectedPreset", "user:" + presetFiles[static_cast<size_t> (index)].getFullPathName(), nullptr);
                     audioProcessor.restoreAuxiliaryAssetsFromState();
                     cabinetIrNameLabel.setText (audioProcessor.getCabinetImpulseResponseName(), juce::dontSendNotification);
                     namModelNameLabel.setText (audioProcessor.getNamModelName(), juce::dontSendNotification);
@@ -2342,12 +2343,32 @@ void NOCTURNEFXAudioProcessorEditor::refreshPresetList()
     // Backwards-compatible: XML presets saved in the original root folder
     // continue to appear under USER PRESETS.
     addPresetFiles ("USER PRESETS", presetFolder);
-    presetSelector.setSelectedId (1, juce::dontSendNotification);
+    // Restore the preset identity saved with the processor state. User preset IDs
+    // are rebuilt from the current library, so persist their full path instead.
+    const auto savedPreset = audioProcessor.parameters.state.getProperty ("selectedPreset").toString();
+    int restoredPresetId = 1;
+    if (savedPreset.startsWith ("factory:"))
+        restoredPresetId = 1 + savedPreset.substring (8).getIntValue();
+    else if (savedPreset.startsWith ("bass:"))
+        restoredPresetId = 20 + savedPreset.substring (5).getIntValue();
+    else if (savedPreset.startsWith ("user:"))
+    {
+        const juce::File savedFile (savedPreset.substring (5));
+        for (size_t i = 0; i < presetFiles.size(); ++i)
+            if (presetFiles[i] == savedFile)
+            {
+                restoredPresetId = 1000 + static_cast<int> (i);
+                break;
+            }
+    }
+    presetSelector.setSelectedId (restoredPresetId, juce::dontSendNotification);
     changingPresetList = false;
 }
 
 void NOCTURNEFXAudioProcessorEditor::loadFactoryPreset (int index)
 {
+    if (! juce::isPositiveAndBelow (index, 9)) return;
+    audioProcessor.parameters.state.setProperty ("selectedPreset", "factory:" + juce::String (index), nullptr);
     applyFactoryPresetBaseline (audioProcessor.parameters);
 
     if (index == 8)
@@ -2422,6 +2443,7 @@ void NOCTURNEFXAudioProcessorEditor::loadBassPreset (int index)
     if (! juce::isPositiveAndBelow (index, static_cast<int> (presets.size())))
         return;
 
+    audioProcessor.parameters.state.setProperty ("selectedPreset", "bass:" + juce::String (index), nullptr);
     applyFactoryPresetBaseline (audioProcessor.parameters);
     const auto& p = presets[static_cast<size_t> (index)];
     auto setFloat = [this] (const char* id, float value)
@@ -2488,6 +2510,7 @@ void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
             const auto destination = selectedFile.hasFileExtension ("xml")
                 ? selectedFile : selectedFile.withFileExtension ("xml");
 
+            audioProcessor.parameters.state.setProperty ("selectedPreset", "user:" + destination.getFullPathName(), nullptr);
             auto state = audioProcessor.parameters.copyState();
             state.setProperty ("cabinetIrPath", audioProcessor.parameters.state.getProperty ("cabinetIrPath"), nullptr);
             state.setProperty ("namModelPath", audioProcessor.parameters.state.getProperty ("namModelPath"), nullptr);
@@ -2500,11 +2523,5 @@ void NOCTURNEFXAudioProcessorEditor::saveUserPreset()
             }
 
             refreshPresetList();
-            for (size_t i = 0; i < presetFiles.size(); ++i)
-                if (presetFiles[i] == destination)
-                {
-                    presetSelector.setSelectedId (1000 + static_cast<int> (i), juce::dontSendNotification);
-                    break;
-                }
         });
 }
