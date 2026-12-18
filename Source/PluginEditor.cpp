@@ -2046,7 +2046,7 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         repaint (juce::roundToInt (24.0f * sx), juce::roundToInt (710.0f * sy),
                  juce::roundToInt (1232.0f * sx), juce::roundToInt (150.0f * sy));
     }
-}}
+}
 
 void NOCTURNEFXAudioProcessorEditor::setPage (int page)
 {
