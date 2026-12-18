@@ -416,6 +416,17 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                                                    std::memory_order_relaxed);
 
     const int inputChannels = juce::jmin (2, getTotalNumInputChannels());
+    if (numSamples > 0 && inputChannels > 0)
+        for (int point = 0; point < 64; ++point)
+        {
+            const int sampleIndex = point * (numSamples - 1) / 63;
+            float sample = 0.0f;
+            for (int ch = 0; ch < inputChannels; ++ch)
+                sample += buffer.getReadPointer (ch)[sampleIndex];
+            sample /= static_cast<float> (inputChannels);
+            inputWaveform[static_cast<size_t> (point)].store (
+                juce::jlimit (-1.0f, 1.0f, sample), std::memory_order_relaxed);
+        }
 #if ! (defined(__x86_64__) && JUCE_MAC)
     // Preserve the original non-Intel modulation page input trace.
     constexpr int waveformPoints = 64;
@@ -1476,6 +1487,17 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int ch = 0; ch < 2; ++ch)
         outputLevel[static_cast<size_t> (ch)].store (outputBlockLevels[static_cast<size_t> (ch)],
                                                     std::memory_order_relaxed);
+    if (numSamples > 0 && numChannels > 0)
+        for (int point = 0; point < 64; ++point)
+        {
+            const int sampleIndex = point * (numSamples - 1) / 63;
+            float sample = 0.0f;
+            for (int ch = 0; ch < numChannels; ++ch)
+                sample += buffer.getReadPointer (ch)[sampleIndex];
+            sample /= static_cast<float> (numChannels);
+            outputWaveform[static_cast<size_t> (point)].store (
+                juce::jlimit (-1.0f, 1.0f, sample), std::memory_order_relaxed);
+        }
 }
 
 juce::AudioProcessorEditor* NOCTURNEFXAudioProcessor::createEditor()
