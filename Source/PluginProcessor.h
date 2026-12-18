@@ -48,6 +48,8 @@ public:
     // Current per-block signal levels published atomically for the editor meters.
     std::array<std::atomic<float>, 2> inputLevel { 0.0f, 0.0f };
     std::array<std::atomic<float>, 2> outputLevel { 0.0f, 0.0f };
+    std::array<std::atomic<float>, 64> inputWaveform {};
+    std::array<std::atomic<float>, 64> outputWaveform {};
     std::array<std::atomic<float>, 64> voiceWaveform {};
 #if defined(__x86_64__) && JUCE_MAC
     std::array<std::atomic<float>, 64> processedVoiceWaveform {};
