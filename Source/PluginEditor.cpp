@@ -644,23 +644,18 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (savePresetButton);
     addAndMakeVisible (settingsPageButton);
     effectsPageButton.getProperties().set ("pageArtworkButton", true);
-    effectsPageButton.setTooltip ("Open the effects page: Drive, modulation, tape echo and reverb.");
-    voicePageButton.getProperties().set ("pageArtworkButton", true);
-    voicePageButton.setTooltip ("Open the modular voice page for synthesis and texture controls.");
+    effectsPageButton.setTooltip ("Open the effects page: Drive, chorus, tape echo and reverb.");
     tonePageButton.getProperties().set ("pageArtworkButton", true);
     tonePageButton.setTooltip ("Open the tone page for compressor, tremolo, EQ and pick attack.");
     heavyPageButton.getProperties().set ("pageArtworkButton", true);
     heavyPageButton.setTooltip ("Open the dedicated high-gain amp, fuzz, cabinet and doom-shaping page.");
     effectsPageButton.setClickingTogglesState (false);
-    voicePageButton.setClickingTogglesState (false);
     effectsPageButton.onClick = [this] { setPage (0); };
-    voicePageButton.onClick = [this] { setPage (1); };
     tonePageButton.setClickingTogglesState (false);
     tonePageButton.onClick = [this] { setPage (2); };
     heavyPageButton.setClickingTogglesState (false);
     heavyPageButton.onClick = [this] { setPage (4); };
     addAndMakeVisible (effectsPageButton);
-    addAndMakeVisible (voicePageButton);
     addAndMakeVisible (tonePageButton);
     addAndMakeVisible (heavyPageButton);
 #if defined(__x86_64__) && JUCE_MAC
@@ -784,27 +779,6 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     reverbTypeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
         (audioProcessor.parameters, "reverbType", reverbTypeSelector);
 
-    // Dedicated macro modulation controls live in the Chorus bay.
-    modulationCharacterSelector.addItemList (juce::StringArray { "Smooth", "Vintage", "Unstable", "Warped", "Random" }, 1);
-    modulationTargetSelector.addItemList (juce::StringArray { "Chorus", "Delay", "Reverb", "Filter", "Combined" }, 1);
-    modulationCharacterSelector.setJustificationType (juce::Justification::centred);
-    modulationTargetSelector.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (modulationCharacterSelector);
-    addAndMakeVisible (modulationTargetSelector);
-    modulationCharacterLabel.setText ("CHARACTER", juce::dontSendNotification);
-    modulationTargetLabel.setText ("TARGET", juce::dontSendNotification);
-    modulationCharacterLabel.setJustificationType (juce::Justification::centredLeft);
-    modulationTargetLabel.setJustificationType (juce::Justification::centredLeft);
-    modulationCharacterLabel.setColour (juce::Label::textColourId, muted);
-    modulationTargetLabel.setColour (juce::Label::textColourId, muted);
-    modulationCharacterLabel.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold)));
-    modulationTargetLabel.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold)));
-    addAndMakeVisible (modulationCharacterLabel);
-    addAndMakeVisible (modulationTargetLabel);
-    modulationCharacterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
-        (audioProcessor.parameters, "modulationCharacter", modulationCharacterSelector);
-    modulationTargetAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
-        (audioProcessor.parameters, "modulationTarget", modulationTargetSelector);
     addAndMakeVisible (freezeButton);
     addAndMakeVisible (cassetteButton);
     freezeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (audioProcessor.parameters, "freezeEnabled", freezeButton);
@@ -1415,222 +1389,6 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
 
-    if (currentPage == 1)
-    {
-        juce::Rectangle<float> voicePage (22.0f, 150.0f, w - 44.0f, 724.0f);
-        // Keep the Voice page completely transparent; only its outline frames the controls.
-        juce::ColourGradient voiceMetal (juce::Colour::fromRGB (58, 43, 76).withAlpha (0.0f), 22.0f, 150.0f,
-                                         juce::Colour::fromRGB (8, 13, 23).withAlpha (0.0f), w - 22.0f, 874.0f, false);
-        g.setGradientFill (voiceMetal);
-        g.setColour (juce::Colour::fromRGB (3, 5, 10));
-        g.drawRoundedRectangle (voicePage, 10.0f, 2.0f);
-        if (voiceTextureArtwork != nullptr)
-            voiceTextureArtwork->drawWithin (g, voicePage.reduced (3.0f),
-                                              juce::RectanglePlacement::stretchToFit, 0.0f);
-        g.setColour (lavender.withAlpha (0.85f));
-        g.fillRoundedRectangle (42.0f, 174.0f, 3.0f, 52.0f, 1.5f);
-        g.setColour (bright);
-        g.setFont (juce::Font (juce::FontOptions ("Copperplate", 24.0f, juce::Font::bold)));
-#if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("SYNTH / VOX LAB", 58, 174, 430, 34, juce::Justification::left);
-#else
-        g.drawText ("MODULAR VOICE", 58, 174, 430, 34, juce::Justification::left);
-#endif
-        g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
-#if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("RING MODULATION  /  VOWEL FORMANTS  /  LO-FI MOVEMENT",
-                    60, 211, 650, 16, juce::Justification::left);
-#else
-        g.drawText ("DYNAMICS-DRIVEN SYNTHESIS  /  SUB TEXTURE  /  ATMOSPHERIC MOVEMENT",
-                    60, 211, 650, 16, juce::Justification::left);
-#endif
-        g.setColour (violet.withAlpha (0.22f));
-        g.drawLine (42.0f, 242.0f, w - 42.0f, 242.0f, 1.0f);
-        // Framed, hardware-style oscilloscope inspired by the supplied reference.
-        const juce::Rectangle<float> housing (38.0f, 250.0f, w - 76.0f, 244.0f);
-        juce::ColourGradient frameMetal (juce::Colour::fromRGB (125, 126, 139), housing.getX(), housing.getY(),
-                                         juce::Colour::fromRGB (24, 26, 36), housing.getRight(), housing.getBottom(), false);
-        g.setColour (juce::Colours::black.withAlpha (0.95f));
-        g.fillRoundedRectangle (housing.translated (0.0f, 5.0f), 12.0f);
-        g.setGradientFill (frameMetal);
-        g.fillRoundedRectangle (housing, 12.0f);
-        g.setColour (juce::Colour::fromRGB (7, 9, 16));
-        g.drawRoundedRectangle (housing, 12.0f, 3.0f);
-        g.setColour (juce::Colour::fromRGB (190, 184, 205).withAlpha (0.28f));
-        g.drawRoundedRectangle (housing.reduced (4.0f), 9.0f, 1.0f);
-        auto bezel = housing.reduced (18.0f, 15.0f);
-        juce::ColourGradient bezelMetal (juce::Colour::fromRGB (7, 8, 15), bezel.getX(), bezel.getY(),
-                                         juce::Colour::fromRGB (36, 36, 49), bezel.getRight(), bezel.getBottom(), false);
-        g.setGradientFill (bezelMetal);
-        g.fillRoundedRectangle (bezel, 9.0f);
-        g.setColour (juce::Colour::fromRGB (3, 4, 10));
-        g.drawRoundedRectangle (bezel, 9.0f, 2.0f);
-
-        const juce::Rectangle<float> display (bezel.getX() + 12.0f, bezel.getY() + 10.0f,
-                                               bezel.getWidth() - 24.0f, bezel.getHeight() - 20.0f);
-        juce::ColourGradient screen (juce::Colour::fromRGB (17, 8, 30), display.getX(), display.getY(),
-                                     juce::Colour::fromRGB (3, 5, 13), display.getRight(), display.getBottom(), false);
-        g.setGradientFill (screen);
-        g.fillRoundedRectangle (display, 5.0f);
-        g.setColour (violet.withAlpha (0.8f));
-        g.drawRoundedRectangle (display, 5.0f, 1.2f);
-
-        const float waveLeft = display.getX() + 8.0f;
-        const float waveWidth = display.getWidth() - 16.0f;
-        const float waveCentre = display.getCentreY() + 2.0f;
-        const float waveHeight = display.getHeight() * 0.34f;
-        const float top = display.getY() + 8.0f;
-        const float bottom = display.getBottom() - 8.0f;
-        juce::Path clip;
-        clip.addRoundedRectangle (display.reduced (1.0f), 4.0f);
-        g.saveState();
-        g.reduceClipRegion (clip);
-
-        // Fine oscilloscope graticule and central time/voltage axes.
-        for (int i = 0; i <= 12; ++i)
-        {
-            const float x = waveLeft + waveWidth * (float) i / 12.0f;
-            g.setColour (lavender.withAlpha (i == 6 ? 0.28f : 0.10f));
-            g.drawVerticalLine (juce::roundToInt (x), top, bottom);
-        }
-        for (int i = 0; i <= 6; ++i)
-        {
-            const float y = top + (bottom - top) * (float) i / 6.0f;
-            g.setColour (lavender.withAlpha (i == 3 ? 0.32f : 0.10f));
-            g.drawHorizontalLine (juce::roundToInt (y), waveLeft, waveLeft + waveWidth);
-        }
-        g.setColour (lavender.withAlpha (0.25f));
-        for (int tick = 0; tick <= 60; ++tick)
-        {
-            const float x = waveLeft + waveWidth * (float) tick / 60.0f;
-            g.drawLine (x, waveCentre - (tick % 5 == 0 ? 5.0f : 2.0f),
-                        x, waveCentre + (tick % 5 == 0 ? 5.0f : 2.0f), 0.7f);
-        }
-
-        // Compare the incoming dry signal with the actual modulation output.
-        juce::Path mainWave, smoothWave, detailWave;
-        float energy = 0.0f;
-        for (int i = 0; i < 64; ++i)
-        {
-            const float dry = juce::jlimit (-1.0f, 1.0f, displayedVoiceWaveform[(size_t) i]);
-#if defined(__x86_64__) && JUCE_MAC
-            const float processed = juce::jlimit (-1.0f, 1.0f, displayedProcessedVoiceWaveform[(size_t) i]);
-            const float difference = juce::jlimit (-1.0f, 1.0f, processed - dry);
-            energy += std::abs (dry);
-            const float x = waveLeft + waveWidth * (float) i / 63.0f;
-            const float yMain = waveCentre - dry * waveHeight;
-            const float ySmooth = waveCentre - processed * waveHeight;
-            const float yDetail = waveCentre - difference * waveHeight * 0.70f;
-#else
-            const float prev = displayedVoiceWaveform[(size_t) juce::jmax (0, i - 1)];
-            const float next = displayedVoiceWaveform[(size_t) juce::jmin (63, i + 1)];
-            const float smooth = (prev + dry * 2.0f + next) * 0.25f;
-            const float detail = dry - smooth;
-            energy += std::abs (dry);
-            const float x = waveLeft + waveWidth * (float) i / 63.0f;
-            const float yMain = waveCentre - dry * waveHeight;
-            const float ySmooth = waveCentre - smooth * waveHeight * 0.78f;
-            const float yDetail = waveCentre - (smooth + detail * 2.2f) * waveHeight * 0.66f;
-#endif
-            if (i == 0)
-            {
-                mainWave.startNewSubPath (x, yMain);
-                smoothWave.startNewSubPath (x, ySmooth);
-                detailWave.startNewSubPath (x, yDetail);
-            }
-            else
-            {
-                mainWave.lineTo (x, yMain);
-                smoothWave.lineTo (x, ySmooth);
-                detailWave.lineTo (x, yDetail);
-            }
-        }
-        energy /= 64.0f;
-        const float glowAlpha = 0.35f + juce::jmin (0.55f, energy * 1.8f);
-        g.setColour (juce::Colour::fromRGB (177, 67, 255).withAlpha (0.22f + energy * 0.45f));
-        g.strokePath (mainWave, juce::PathStrokeType (13.0f));
-        g.setColour (juce::Colour::fromRGB (194, 105, 255).withAlpha (0.30f));
-        g.strokePath (mainWave, juce::PathStrokeType (7.0f));
-        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (glowAlpha));
-        g.strokePath (mainWave, juce::PathStrokeType (2.7f));
-#if defined(__x86_64__) && JUCE_MAC
-        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.88f));
-#else
-        g.setColour (juce::Colour::fromRGB (218, 133, 255).withAlpha (0.78f));
-#endif
-        g.strokePath (smoothWave, juce::PathStrokeType (1.4f));
-#if defined(__x86_64__) && JUCE_MAC
-        g.setColour (juce::Colour::fromRGB (180, 92, 255).withAlpha (0.58f));
-        g.strokePath (detailWave, juce::PathStrokeType (0.9f));
-        g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold)));
-        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (0.9f));
-        g.drawText ("DRY", juce::Rectangle<int> (juce::roundToInt (display.getRight() - 102.0f),
-                                                    juce::roundToInt (display.getY() + 7.0f), 34, 12),
-                    juce::Justification::right);
-        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.95f));
-        g.drawText ("VOICE OUT", juce::Rectangle<int> (juce::roundToInt (display.getRight() - 64.0f),
-                                                          juce::roundToInt (display.getY() + 7.0f), 56, 12),
-                    juce::Justification::right);
-#else
-        g.setColour (juce::Colour::fromRGB (180, 92, 255).withAlpha (0.72f));
-        g.strokePath (detailWave, juce::PathStrokeType (1.0f));
-#endif
-
-        // A narrow luminous sweep and tiny hardware indicator lamps.
-        const float scanX = waveLeft + (float) (visualizerFrame % 192) / 192.0f * waveWidth;
-        g.setColour (lavender.withAlpha (0.08f));
-        g.fillRect (scanX - 8.0f, top, 16.0f, bottom - top);
-        g.setColour (lavender.withAlpha (0.52f));
-        g.drawVerticalLine (juce::roundToInt (scanX), top, bottom);
-        g.restoreState();
-
-        auto drawBolt = [&g] (float x, float y)
-        {
-            g.setColour (juce::Colour::fromRGB (8, 9, 14));
-            g.fillEllipse (x - 3.4f, y - 3.4f, 6.8f, 6.8f);
-            g.setColour (juce::Colour::fromRGB (175, 174, 190).withAlpha (0.75f));
-            g.drawEllipse (x - 2.3f, y - 2.3f, 4.6f, 4.6f, 0.8f);
-            g.drawLine (x - 1.2f, y + 1.0f, x + 1.2f, y - 1.0f, 0.7f);
-        };
-        drawBolt (housing.getX() + 11.0f, housing.getY() + 12.0f);
-        drawBolt (housing.getRight() - 11.0f, housing.getY() + 12.0f);
-        drawBolt (housing.getX() + 11.0f, housing.getBottom() - 12.0f);
-        drawBolt (housing.getRight() - 11.0f, housing.getBottom() - 12.0f);
-        g.setColour (lavender.withAlpha (0.22f));
-        g.fillEllipse (housing.getX() + 9.0f, housing.getCentreY() - 5.0f, 10.0f, 10.0f);
-        g.setColour (juce::Colour::fromRGB (205, 115, 255).withAlpha (0.95f));
-        g.fillEllipse (housing.getX() + 12.0f, housing.getCentreY() - 2.0f, 4.0f, 4.0f);
-        for (const auto& controlBay : { juce::Rectangle<float> (38.0f, 500.0f, w - 76.0f, 174.0f),
-                                        juce::Rectangle<float> (38.0f, 686.0f, w - 76.0f, 174.0f) })
-        {
-            juce::ColourGradient controlShade (juce::Colour::fromRGB (29, 25, 43).withAlpha (0.17f),
-                                                controlBay.getX(), controlBay.getY(),
-                                                juce::Colour::fromRGB (7, 10, 19).withAlpha (0.30f),
-                                                controlBay.getRight(), controlBay.getBottom(), false);
-            g.setGradientFill (controlShade);
-            g.fillRoundedRectangle (controlBay, 7.0f);
-            g.setColour (lavender.withAlpha (0.24f));
-            g.drawRoundedRectangle (controlBay, 7.0f, 0.8f);
-        }
-        g.setColour (muted);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-#if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("VOICE LAB  /  DRY INPUT + PROCESSED", 52, 264, 340, 12, juce::Justification::left);
-#else
-        g.drawText ("LIVE INPUT  /  OSCILLOSCOPE", 52, 264, 250, 12, juce::Justification::left);
-#endif
-#if defined(__x86_64__) && JUCE_MAC
-        g.drawText ("VOICE ENGINE CONTROLS", 48, 515, 300, 14, juce::Justification::left);
-        g.drawText ("SOURCE TEXTURE / RESONATOR", 48, 690, 360, 14, juce::Justification::left);
-#else
-        g.drawText ("SYNTHESIS PARAMETERS", 48, 515, 300, 14, juce::Justification::left);
-        g.drawText ("PERFORMANCE / TEXTURE", 48, 690, 300, 14, juce::Justification::left);
-#endif
-        g.setColour (violet.withAlpha (0.24f));
-        g.drawLine (48.0f, 682.0f, w - 48.0f, 682.0f, 1.0f);
-        return;
-    }
 
     if (currentPage == 2)
     {
@@ -1716,7 +1474,7 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         const float x = bayX[(size_t) i];
         const float y = 150.0f;
         const float pw = bayW[(size_t) i];
-        const float ph = 700.0f;
+        const float ph = 565.0f;
         const auto accent = accents[(size_t) i];
         juce::Rectangle<float> bay (x, y, pw, ph);
 
@@ -1783,38 +1541,79 @@ void NOCTURNEFXAudioProcessorEditor::paint (juce::Graphics& g)
         drawScrew (x + pw - 12.0f, y + ph - 12.0f);
     }
 
-    // Live stereo input/output meters are drawn last so the bay artwork cannot cover them.
-    if (currentPage == 0)
+    // Compact dual-trace oscilloscope: dry input and processed output share one display.
     {
-        auto drawMeter = [&g] (float x, float y, const juce::String& name,
-                               const std::array<float, 2>& levels, juce::Colour accent)
+        const juce::Rectangle<float> housing (38.0f, 718.0f, w - 76.0f, 136.0f);
+        juce::ColourGradient frameMetal (juce::Colour::fromRGB (125, 126, 139), housing.getX(), housing.getY(),
+                                         juce::Colour::fromRGB (24, 26, 36), housing.getRight(), housing.getBottom(), false);
+        g.setColour (juce::Colours::black.withAlpha (0.94f));
+        g.fillRoundedRectangle (housing.translated (0.0f, 3.0f), 9.0f);
+        g.setGradientFill (frameMetal);
+        g.fillRoundedRectangle (housing, 9.0f);
+        g.setColour (juce::Colour::fromRGB (7, 9, 16));
+        g.drawRoundedRectangle (housing, 9.0f, 2.0f);
+        const auto display = housing.reduced (13.0f, 11.0f);
+        juce::ColourGradient screen (juce::Colour::fromRGB (17, 8, 30), display.getX(), display.getY(),
+                                     juce::Colour::fromRGB (3, 5, 13), display.getRight(), display.getBottom(), false);
+        g.setGradientFill (screen);
+        g.fillRoundedRectangle (display, 5.0f);
+        g.setColour (violet.withAlpha (0.76f));
+        g.drawRoundedRectangle (display, 5.0f, 1.0f);
+
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (0.95f));
+        g.drawText ("INPUT", juce::Rectangle<int> ((int) display.getX() + 9, (int) display.getY() + 5, 42, 12),
+                    juce::Justification::left);
+        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.98f));
+        g.drawText ("OUTPUT", juce::Rectangle<int> ((int) display.getX() + 58, (int) display.getY() + 5, 52, 12),
+                    juce::Justification::left);
+        const float left = display.getX() + 8.0f;
+        const float right = display.getRight() - 8.0f;
+        const float centre = display.getCentreY() + 7.0f;
+        const float amplitude = display.getHeight() * 0.31f;
+        for (int tick = 0; tick <= 12; ++tick)
         {
-            g.setColour (juce::Colour::fromRGB (7, 8, 15).withAlpha (0.96f));
-            g.fillRoundedRectangle (x, y, 168.0f, 43.0f, 5.0f);
-            g.setColour (accent.withAlpha (0.95f));
-            g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
-            g.drawText (name, (int) x + 7, (int) y + 3, 40, 12, juce::Justification::left);
-            for (int ch = 0; ch < 2; ++ch)
+            const float x = left + (right - left) * (float) tick / 12.0f;
+            g.setColour (lavender.withAlpha (tick == 6 ? 0.24f : 0.08f));
+            g.drawVerticalLine (juce::roundToInt (x), display.getY() + 18.0f, display.getBottom() - 5.0f);
+        }
+        g.setColour (lavender.withAlpha (0.20f));
+        g.drawHorizontalLine (juce::roundToInt (centre), left, right);
+
+        juce::Path inputWave, outputWave;
+        float energy = 0.0f;
+        for (int i = 0; i < 64; ++i)
+        {
+            const float x = left + (right - left) * (float) i / 63.0f;
+            const float input = juce::jlimit (-1.0f, 1.0f, displayedInputWaveform[(size_t) i]);
+            const float output = juce::jlimit (-1.0f, 1.0f, displayedOutputWaveform[(size_t) i]);
+            energy += std::abs (input) + std::abs (output);
+            if (i == 0)
             {
-                const float barY = y + 17.0f + ch * 10.0f;
-                const float db = levels[(size_t) ch] > 0.00001f
-                    ? juce::Decibels::gainToDecibels (levels[(size_t) ch], -48.0f) : -48.0f;
-                const float amount = juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f);
-                g.setColour (juce::Colour::fromRGB (35, 34, 47));
-                g.fillRoundedRectangle (x + 48.0f, barY, 111.0f, 5.0f, 2.0f);
-                const float fillWidth = 111.0f * amount;
-                g.setColour (accent.withAlpha (0.28f));
-                g.fillRoundedRectangle (x + 48.0f, barY - 1.0f, fillWidth, 7.0f, 2.0f);
-                g.setColour (accent);
-                g.fillRoundedRectangle (x + 48.0f, barY, fillWidth, 5.0f, 2.0f);
+                inputWave.startNewSubPath (x, centre - input * amplitude);
+                outputWave.startNewSubPath (x, centre - output * amplitude);
             }
-            g.setColour (muted.withAlpha (0.95f));
-            g.setFont (juce::Font (juce::FontOptions (6.5f)));
-            g.drawText ("L", (int) x + 39, (int) y + 15, 8, 8, juce::Justification::centred);
-            g.drawText ("R", (int) x + 39, (int) y + 25, 8, 8, juce::Justification::centred);
-        };
-        drawMeter (454.0f, 826.0f, "INPUT", displayedInputLevel, juce::Colour::fromRGB (126, 202, 190));
-        drawMeter (636.0f, 826.0f, "OUTPUT", displayedOutputLevel, juce::Colour::fromRGB (179, 132, 255));
+            else
+            {
+                inputWave.lineTo (x, centre - input * amplitude);
+                outputWave.lineTo (x, centre - output * amplitude);
+            }
+        }
+        energy /= 128.0f;
+        g.setColour (juce::Colour::fromRGB (177, 67, 255).withAlpha (0.18f + energy * 0.22f));
+        g.strokePath (inputWave, juce::PathStrokeType (8.0f));
+        g.setColour (juce::Colour::fromRGB (245, 207, 255).withAlpha (0.92f));
+        g.strokePath (inputWave, juce::PathStrokeType (1.8f));
+        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.20f + energy * 0.22f));
+        g.strokePath (outputWave, juce::PathStrokeType (8.0f));
+        g.setColour (juce::Colour::fromRGB (111, 214, 198).withAlpha (0.96f));
+        g.strokePath (outputWave, juce::PathStrokeType (1.8f));
+
+        const float scanX = left + (float) (visualizerFrame % 192) / 192.0f * (right - left);
+        g.setColour (lavender.withAlpha (0.07f));
+        g.fillRect (scanX - 5.0f, display.getY() + 18.0f, 10.0f, display.getHeight() - 23.0f);
+        g.setColour (lavender.withAlpha (0.38f));
+        g.drawVerticalLine (juce::roundToInt (scanX), display.getY() + 18.0f, display.getBottom() - 5.0f);
     }
 
     // Minimal etched legends below the signal bays.
@@ -2055,18 +1854,16 @@ void NOCTURNEFXAudioProcessorEditor::resized()
 #endif
     place (freezeButton, 1090, 209, 112, 28);
     place (cassetteButton, bayX[4] + bayW[4] - 99, panelTop + 17 + 27 + 8, 86, 27);
-    // Four navigation links are balanced beneath the central wordmark.
-    place (effectsPageButton, 315, 88, 150, 32);
-    place (voicePageButton, 475, 88, 170, 32);
-    place (tonePageButton, 655, 88, 150, 32);
-    place (heavyPageButton, 815, 88, 150, 32);
+    // Three navigation links are balanced beneath the central wordmark.
+    place (effectsPageButton, 420, 88, 145, 32);
+    place (tonePageButton, 568, 88, 145, 32);
+    place (heavyPageButton, 716, 88, 145, 32);
     place (settingsPageButton, 1000, 66, 76, 76);
     place (savePresetButton, 1110, 66, 76, 76);
 #if JucePlugin_Build_Standalone
     place (exitStandaloneButton, 1202, 88, 60, 32);
 #endif
     effectsPageButton.setToggleState (currentPage == 0, juce::dontSendNotification);
-    voicePageButton.setToggleState (currentPage == 1, juce::dontSendNotification);
     tonePageButton.setToggleState (currentPage == 2, juce::dontSendNotification);
     heavyPageButton.setToggleState (currentPage == 4, juce::dontSendNotification);
 
@@ -2122,15 +1919,10 @@ void NOCTURNEFXAudioProcessorEditor::resized()
                sliderY, controlWidth, sliderHeight);
     }
 
-    // Modulation macro selectors belong to the Effects page.
-    modulationCharacterLabel.setVisible (currentPage == 0);
-    modulationCharacterSelector.setVisible (currentPage == 0);
-    modulationTargetLabel.setVisible (currentPage == 0);
-    modulationTargetSelector.setVisible (currentPage == 0);
-    place (modulationCharacterLabel, 282, 548, 216, 15);
-    place (modulationCharacterSelector, 282, 564, 216, 32);
-    place (modulationTargetLabel, 282, 603, 216, 15);
-    place (modulationTargetSelector, 282, 619, 216, 32);
+    modulationCharacterLabel.setVisible (false);
+    modulationCharacterSelector.setVisible (false);
+    modulationTargetLabel.setVisible (false);
+    modulationTargetSelector.setVisible (false);
 
     for (int i = 32; i <= 36; ++i)
     {
@@ -2232,6 +2024,11 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
         displayedOutputLevel[(size_t) ch] =
             audioProcessor.outputLevel[(size_t) ch].exchange (0.0f, std::memory_order_relaxed);
     }
+    for (size_t i = 0; i < displayedInputWaveform.size(); ++i)
+    {
+        displayedInputWaveform[i] = audioProcessor.inputWaveform[i].load (std::memory_order_relaxed);
+        displayedOutputWaveform[i] = audioProcessor.outputWaveform[i].load (std::memory_order_relaxed);
+    }
     for (size_t i = 0; i < displayedVoiceWaveform.size(); ++i)
         displayedVoiceWaveform[i] =
             audioProcessor.voiceWaveform[i].load (std::memory_order_relaxed);
@@ -2242,22 +2039,12 @@ void NOCTURNEFXAudioProcessorEditor::timerCallback()
 #endif
     ++visualizerFrame;
 
-    if (currentPage == 0 || currentPage == 1)
+    if (currentPage == 0)
     {
-        // paint() uses a 1280x900 design-space transform, but repaint()
-        // expects coordinates in the actual resized component space.
         const float sx = static_cast<float> (getWidth()) / 1280.0f;
         const float sy = static_cast<float> (getHeight()) / 900.0f;
-        if (currentPage == 0)
-        {
-            repaint (juce::roundToInt (20.0f * sx), juce::roundToInt (790.0f * sy),
-                     juce::roundToInt (190.0f * sx), juce::roundToInt (75.0f * sy));
-            repaint (juce::roundToInt (440.0f * sx), juce::roundToInt (818.0f * sy),
-                     juce::roundToInt (372.0f * sx), juce::roundToInt (58.0f * sy));
-        }
-        else
-            repaint (juce::roundToInt (35.0f * sx), juce::roundToInt (245.0f * sy),
-                     juce::roundToInt (1210.0f * sx), juce::roundToInt (255.0f * sy));
+        repaint (juce::roundToInt (24.0f * sx), juce::roundToInt (710.0f * sy),
+                 juce::roundToInt (1232.0f * sx), juce::roundToInt (150.0f * sy));
     }
 }
 

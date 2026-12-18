@@ -89,7 +89,6 @@ private:
     juce::TextButton savePresetButton;
     juce::TextButton settingsPageButton { "" };
     juce::TextButton effectsPageButton { "EFFECTS" };
-    juce::TextButton voicePageButton { "MODULATION" };
     juce::TextButton tonePageButton { "TONE" };
     juce::TextButton heavyPageButton { "HEAVY" };
     juce::TextButton tunerButton { "OPEN TUNER" };
@@ -134,6 +133,8 @@ private:
     bool changingPresetList = false;
     std::array<float, 2> displayedInputLevel { 0.0f, 0.0f };
     std::array<float, 2> displayedOutputLevel { 0.0f, 0.0f };
+    std::array<float, 64> displayedInputWaveform {};
+    std::array<float, 64> displayedOutputWaveform {};
     std::array<float, 64> displayedVoiceWaveform {};
 #if defined(__x86_64__) && JUCE_MAC
     std::array<float, 64> displayedProcessedVoiceWaveform {};
