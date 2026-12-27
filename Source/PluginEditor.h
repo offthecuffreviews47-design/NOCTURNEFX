@@ -106,6 +106,8 @@ private:
     void setPage (int page);
     std::array<std::unique_ptr<juce::ComboBox>, 6> modeSelectors;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> modeAttachments;
+    juce::ComboBox chorusModeSelector;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> chorusModeAttachment;
     juce::ComboBox reverbTypeSelector;
     juce::Label reverbTypeLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> reverbTypeAttachment;
