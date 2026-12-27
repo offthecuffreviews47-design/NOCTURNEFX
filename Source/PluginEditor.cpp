@@ -658,6 +658,12 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
     addAndMakeVisible (effectsPageButton);
     addAndMakeVisible (tonePageButton);
     addAndMakeVisible (heavyPageButton);
+
+    chorusModeSelector.addItemList ({ "CE-2 STANDARD", "CE-1 CHORUS", "CE-1 VIBRATO" }, 1);
+    chorusModeSelector.setTooltip ("Choose the chorus voice: warm CE-2-style chorus, deeper CE-1 chorus, or pitch-only CE-1 vibrato.");
+    chorusModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+        (audioProcessor.parameters, "chorusMode", chorusModeSelector);
+    addAndMakeVisible (chorusModeSelector);
 #if defined(__x86_64__) && JUCE_MAC
     tunerButton.onClick = [this] { tunerOpen = ! tunerOpen; audioProcessor.tunerAnalysisEnabled.store (tunerOpen, std::memory_order_relaxed); tunerButton.setButtonText (tunerOpen ? "CLOSE TUNER" : "OPEN TUNER"); resized(); repaint(); };
     tunerButton.setTooltip ("Open the chromatic guitar tuner.");
@@ -1785,6 +1791,9 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     reverbTypeSelector.setVisible (currentPage == 0);
     place (reverbTypeLabel, bayX[4] + 20, 548, 212, 15);
     place (reverbTypeSelector, bayX[4] + 18, 564, 216, 32);
+
+    chorusModeSelector.setVisible (currentPage == 0);
+    place (chorusModeSelector, bayX[1] + 20, panelTop + 62, bayW[1] - 40, 30);
 
     // Ping-pong belongs to the Tape Echo bay on the Effects page only.
     pingPongButton.setVisible (currentPage == 0);
