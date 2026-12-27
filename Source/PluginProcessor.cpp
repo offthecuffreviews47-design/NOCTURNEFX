@@ -810,7 +810,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                 auto& toneState = chorusToneState[static_cast<size_t> (ch)];
                 toneState += filterCoefficient * (delayed - toneState);
                 const float wet = toneState;
-                const float dryGain = mode == 2 ? 1.0f - mix : 1.0f - mix;
+                const float dryGain = mode == 2 ? 0.0f : 1.0f - mix;
                 buffer.setSample (ch, i, input * dryGain + wet * mix);
             }
             chorusPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rate)
