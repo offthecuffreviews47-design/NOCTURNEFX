@@ -61,7 +61,11 @@ public:
     std::atomic<float> compressorGainReductionDb { 0.0f };
 
 private:
-    juce::dsp::Chorus<float> chorus;
+    juce::dsp::Chorus<float> chorus; // Retained for state/layout compatibility; the CE-2W-style engine below is used for processing.
+    std::array<std::vector<float>, 2> chorusDelayLines;
+    std::array<int, 2> chorusWritePositions { 0, 0 };
+    std::array<float, 2> chorusToneState { 0.0f, 0.0f };
+    double chorusPhase = 0.0;
     juce::dsp::Compressor<float> compressor;
     juce::dsp::Reverb reverb;
     juce::dsp::Convolution cabinetConvolution;
@@ -157,6 +161,7 @@ private:
     std::atomic<float>* chorusRate = nullptr;
     std::atomic<float>* chorusDepth = nullptr;
     std::atomic<float>* chorusMix = nullptr;
+    std::atomic<float>* chorusMode = nullptr;
     std::atomic<float>* flangerRate = nullptr;
     std::atomic<float>* flangerDepth = nullptr;
     std::atomic<float>* flangerFeedback = nullptr;
