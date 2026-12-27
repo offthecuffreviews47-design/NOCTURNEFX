@@ -1,4 +1,4 @@
-; NOCTURNE FX Windows x64 installer
+; NOCTURNE FX Windows x64 plugin-only installer
 ; Built by Inno Setup in the Windows GitHub Actions workflow.
 
 #define MyAppName "NOCTURNE FX"
@@ -25,25 +25,13 @@ WizardStyle=modern
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
-UninstallDisplayName=NOCTURNE FX
+UninstallDisplayName=NOCTURNE FX VST3
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-
-[Components]
-Name: "vst3"; Description: "VST3 plugin"; Types: full compact
-Name: "standalone"; Description: "Standalone application"; Types: full
-
 [Files]
-Source: "..\artifacts\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: vst3
-Source: "..\artifacts\Standalone\NOCTURNE FX.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
+Source: "..\artifacts\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[Icons]
-Name: "{group}\NOCTURNE FX"; Filename: "{app}\NOCTURNE FX.exe"; Components: standalone
-Name: "{autodesktop}\NOCTURNE FX"; Filename: "{app}\NOCTURNE FX.exe"; Tasks: desktopicon; Components: standalone
-
-[Run]
-Filename: "{app}\NOCTURNE FX.exe"; Description: "Launch NOCTURNE FX"; Flags: postinstall nowait skipifsilent; Components: standalone
+[UninstallDelete]
+Type: filesandordirs; Name: "{commoncf}\VST3\NOCTURNE FX.vst3"
