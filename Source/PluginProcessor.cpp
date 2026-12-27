@@ -17,6 +17,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     chorusRate = parameters.getRawParameterValue ("chorusRate");
     chorusDepth = parameters.getRawParameterValue ("chorusDepth");
     chorusMix = parameters.getRawParameterValue ("chorusMix");
+    chorusMode = parameters.getRawParameterValue ("chorusMode");
     flangerRate = parameters.getRawParameterValue ("flangerRate");
     flangerDepth = parameters.getRawParameterValue ("flangerDepth");
     flangerFeedback = parameters.getRawParameterValue ("flangerFeedback");
@@ -121,6 +122,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     p.push_back (std::make_unique<Float> ("chorusRate", "Chorus Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.001f), 0.32f));
     p.push_back (std::make_unique<Float> ("chorusDepth", "Chorus Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f));
     p.push_back (std::make_unique<Float> ("chorusMix", "Chorus Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.28f));
+    // Appended as a new parameter so all existing automation IDs and presets remain valid.
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("chorusMode", "Chorus Mode",
+        juce::StringArray { "CE-2 Standard", "CE-1 Chorus", "CE-1 Vibrato" }, 0));
     p.push_back (std::make_unique<Float> ("delayTime", "Delay Time", juce::NormalisableRange<float> (40.0f, 1200.0f, 1.0f), 380.0f));
     p.push_back (std::make_unique<Float> ("delayFeedback", "Delay Feedback", juce::NormalisableRange<float> (0.0f, 0.88f, 0.001f), 0.32f));
     p.push_back (std::make_unique<Float> ("delayMix", "Delay Mix", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.18f));
@@ -280,6 +284,13 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     chorus.setRate (*chorusRate);
     chorus.setDepth (*chorusDepth);
     chorus.setMix (*chorusMix);
+    // BBD-inspired dual delay lines. The 50 ms capacity covers the full sweep
+    // with headroom while keeping the engine allocation-free during playback.
+    const auto chorusCapacity = static_cast<size_t> (sampleRate * 0.05) + 8;
+    for (auto& line : chorusDelayLines) line.assign (chorusCapacity, 0.0f);
+    chorusWritePositions = { 0, 0 };
+    chorusToneState = { 0.0f, 0.0f };
+    chorusPhase = 0.0;
 
     reverb.reset();
     reverbParameters.roomSize = *reverbSize;
@@ -754,15 +765,59 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     if (chorusBypass->load() < 0.5f)
     {
-        const float modAtBlockStart = modulationBuffer.empty() ? 0.0f : modulationBuffer.front();
+        const int mode = juce::jlimit (0, 2, juce::roundToInt (chorusMode->load() * 2.0f));
         const float characterDepth = modCharacter == 0 ? 1.0f : (modCharacter == 1 ? 0.72f : (modCharacter == 2 ? 1.15f : (modCharacter == 3 ? 1.65f : 1.25f)));
-        const float macroRate = modToChorus ? modAtBlockStart * modAmount * characterDepth * 0.22f : 0.0f;
-        chorus.setRate (*chorusRate * (1.0f + modLink * blockDrive * 1.8f + macroRate));
-        chorus.setDepth (juce::jlimit (0.0f, 1.0f, *chorusDepth + (modToChorus ? modAmount * characterDepth * 0.12f : 0.0f)));
-        chorus.setMix (*chorusMix);
-        juce::dsp::AudioBlock<float> block (buffer);
-        juce::dsp::ProcessContextReplacing<float> context (block);
-        chorus.process (context);
+        const float baseRate = *chorusRate * (1.0f + modLink * blockDrive * 1.8f);
+        const float baseDepth = juce::jlimit (0.0f, 1.0f, *chorusDepth);
+        const float mix = juce::jlimit (0.0f, 1.0f, *chorusMix);
+        const float centreDelayMs = mode == 0 ? 18.0f : 20.0f;
+        const float sweepMs = (mode == 0 ? 2.4f : (mode == 1 ? 6.2f : 7.6f)) * baseDepth;
+        const float bbdCutoff = mode == 0 ? 6800.0f : 6200.0f;
+        const float filterCoefficient = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * bbdCutoff
+                                                         / static_cast<float> (currentSampleRate));
+        const int capacity = static_cast<int> (chorusDelayLines[0].size());
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float macro = modulationBuffer.empty() ? 0.0f : modulationBuffer[static_cast<size_t> (i)];
+            const float macroRate = modToChorus ? macro * modAmount * characterDepth * 0.22f : 0.0f;
+            const float rate = juce::jlimit (0.05f, 5.0f, baseRate * (1.0f + macroRate));
+            const float depth = juce::jlimit (0.0f, 1.0f,
+                baseDepth + (modToChorus ? macro * modAmount * characterDepth * 0.12f : 0.0f));
+            const float phase = static_cast<float> (chorusPhase);
+            for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
+            {
+                auto& line = chorusDelayLines[static_cast<size_t> (ch)];
+                int& write = chorusWritePositions[static_cast<size_t> (ch)];
+                const float channelPhase = phase + (ch == 0 ? 0.0f : juce::MathConstants<float>::halfPi);
+                const float lfo = std::sin (channelPhase);
+                const float delayMs = centreDelayMs + lfo * sweepMs * depth;
+                const float delaySamples = juce::jlimit (2.0f, static_cast<float> (capacity - 3),
+                    delayMs * 0.001f * static_cast<float> (currentSampleRate));
+                const float readPosition = static_cast<float> (write) - delaySamples;
+                float wrapped = readPosition;
+                while (wrapped < 0.0f) wrapped += static_cast<float> (capacity);
+                const int indexA = static_cast<int> (wrapped) % capacity;
+                const int indexB = (indexA + 1) % capacity;
+                const float fraction = wrapped - std::floor (wrapped);
+                const float delayed = line[static_cast<size_t> (indexA)] * (1.0f - fraction)
+                                    + line[static_cast<size_t> (indexB)] * fraction;
+                const float input = buffer.getSample (ch, i);
+                line[static_cast<size_t> (write)] = input;
+                write = (write + 1) % capacity;
+
+                // A gentle BBD-style bandwidth limit rounds the top end without
+                // adding feedback or the metallic combing of a flanger.
+                auto& toneState = chorusToneState[static_cast<size_t> (ch)];
+                toneState += filterCoefficient * (delayed - toneState);
+                const float wet = toneState;
+                const float dryGain = mode == 2 ? 1.0f - mix : 1.0f - mix;
+                buffer.setSample (ch, i, input * dryGain + wet * mix);
+            }
+            chorusPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rate)
+                         / currentSampleRate;
+            if (chorusPhase >= juce::MathConstants<double>::twoPi)
+                chorusPhase -= juce::MathConstants<double>::twoPi;
+        }
     }
 
     // Independent stereo flanger: short modulated delay with regenerative feedback.
