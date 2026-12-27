@@ -771,7 +771,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         const float baseDepth = juce::jlimit (0.0f, 1.0f, *chorusDepth);
         const float mix = juce::jlimit (0.0f, 1.0f, *chorusMix);
         const float centreDelayMs = mode == 0 ? 18.0f : 20.0f;
-        const float sweepMs = (mode == 0 ? 2.4f : (mode == 1 ? 6.2f : 7.6f)) * baseDepth;
+        const float sweepMs = mode == 0 ? 2.4f : (mode == 1 ? 6.2f : 7.6f);
         const float bbdCutoff = mode == 0 ? 6800.0f : 6200.0f;
         const float filterCoefficient = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * bbdCutoff
                                                          / static_cast<float> (currentSampleRate));
