@@ -1,9 +1,9 @@
-name: Build Windows VST3, Standalone, and Installer
+name: Build Windows VST3, Standalone, and Plugin Installer
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feature/ce-2w-chorus-emulation-waveform-base ]
 
 jobs:
   build:
@@ -24,7 +24,7 @@ jobs:
       - name: Test NAM capture loading
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Stage Windows plugin artifacts
+      - name: Stage Windows plugin and standalone artifacts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -32,22 +32,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $artifactRoot | Out-Null
 
           $vst3Bundles = Get-ChildItem -Path "build" -Directory -Filter "NOCTURNE FX.vst3" -Recurse
-          if (-not $vst3Bundles) {
-            throw "NOCTURNE FX.vst3 was not produced by the build."
-          }
-          if ($vst3Bundles.Count -ne 1) {
-            throw "Expected exactly one NOCTURNE FX.vst3 bundle; found $($vst3Bundles.Count)."
-          }
+          if (-not $vst3Bundles) { throw "NOCTURNE FX.vst3 was not produced by the build." }
+          if ($vst3Bundles.Count -ne 1) { throw "Expected exactly one VST3 bundle; found $($vst3Bundles.Count)." }
           Copy-Item -Path $vst3Bundles[0].FullName -Destination (Join-Path $artifactRoot "NOCTURNE FX.vst3") -Recurse -Force
 
           $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "NOCTURNE FX.exe" -Recurse |
             Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" }
-          if (-not $standaloneExecutables) {
-            throw "NOCTURNE FX.exe standalone application was not produced by the build."
-          }
-          if ($standaloneExecutables.Count -ne 1) {
-            throw "Expected exactly one standalone executable; found $($standaloneExecutables.Count)."
-          }
+          if (-not $standaloneExecutables) { throw "NOCTURNE FX.exe standalone was not produced." }
+          if ($standaloneExecutables.Count -ne 1) { throw "Expected exactly one standalone executable; found $($standaloneExecutables.Count)." }
 
           $standaloneDir = Join-Path $artifactRoot "Standalone"
           New-Item -ItemType Directory -Force -Path $standaloneDir | Out-Null
@@ -62,7 +54,7 @@ jobs:
           choco install innosetup --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
 
-      - name: Build Windows installer
+      - name: Build Windows plugin-only installer
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -74,18 +66,16 @@ jobs:
           if (-not (Test-Path $installer)) { throw "Installer output was not created." }
           Get-Item $installer | Format-List FullName,Length
 
-      - name: Upload Windows installer
+      - name: Upload Windows plugin installer
         uses: actions/upload-artifact@v4
         with:
-          name: NOCTURNE-FX-Windows-x64-Installer
+          name: NOCTURNE-FX-Windows-x64-Plugin-Installer
           path: artifacts/NOCTURNE-FX-Setup-x64.exe
           if-no-files-found: error
 
-      - name: Upload Windows plugin files
+      - name: Upload Windows standalone application
         uses: actions/upload-artifact@v4
         with:
-          name: NOCTURNE-FX-Windows-x64-VST3-Standalone
-          path: |
-            artifacts/NOCTURNE FX.vst3/
-            artifacts/Standalone/
+          name: NOCTURNE-FX-Windows-x64-Standalone
+          path: artifacts/Standalone/NOCTURNE FX.exe
           if-no-files-found: error
