@@ -767,9 +767,9 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     {
         const int mode = juce::jlimit (0, 2, juce::roundToInt (chorusMode->load() * 2.0f));
         const float characterDepth = modCharacter == 0 ? 1.0f : (modCharacter == 1 ? 0.72f : (modCharacter == 2 ? 1.15f : (modCharacter == 3 ? 1.65f : 1.25f)));
-        const float baseRate = *chorusRate * (1.0f + modLink * blockDrive * 1.8f);
-        const float baseDepth = juce::jlimit (0.0f, 1.0f, *chorusDepth);
-        const float mix = juce::jlimit (0.0f, 1.0f, *chorusMix);
+        const float baseRate = chorusRate->load() * (1.0f + modLink * blockDrive * 1.8f);
+        const float baseDepth = juce::jlimit (0.0f, 1.0f, chorusDepth->load());
+        const float mix = juce::jlimit (0.0f, 1.0f, chorusMix->load());
         const float centreDelayMs = mode == 0 ? 18.0f : 20.0f;
         const float sweepMs = mode == 0 ? 2.4f : (mode == 1 ? 6.2f : 7.6f);
         const float bbdCutoff = mode == 0 ? 6800.0f : 6200.0f;
