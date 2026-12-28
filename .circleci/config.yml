@@ -67,6 +67,34 @@ jobs:
             echo "Packaged outputs:"
             ls -lah artifacts
 
+      - run:
+          name: Build Intel macOS plugin installer PKG
+          command: |
+            set -euo pipefail
+            VST3_BUNDLE="$(find build -type d -name '*.vst3' -print -quit)"
+            AU_BUNDLE="$(find build -type d -name '*.component' -print -quit)"
+            test -n "$VST3_BUNDLE" || { echo "Intel VST3 bundle was not found"; exit 1; }
+            test -n "$AU_BUNDLE" || { echo "Intel AU component was not found"; exit 1; }
+
+            PKG_ROOT="$PWD/pkg-root-intel"
+            mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/VST3"
+            mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/Components"
+            ditto "$VST3_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/VST3/$(basename "$VST3_BUNDLE")"
+            ditto "$AU_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/Components/$(basename "$AU_BUNDLE")"
+
+            pkgbuild \
+              --root "$PKG_ROOT" \
+              --identifier "com.offthecuffreviews.nocturnefx.intel" \
+              --version "0.1.0" \
+              --install-location "/" \
+              --ownership recommended \
+              "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
+
+            test -s "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
+            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Intel.pkg" | grep -E 'NOCTURNE FX\\.(vst3|component)' >/dev/null
+            echo "Intel PKG created and payload checked:"
+            ls -lh "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
+
       - store_artifacts:
           path: artifacts
           destination: NOCTURNE-FX-macOS-Intel
@@ -136,6 +164,34 @@ jobs:
 
             echo "Packaged outputs:"
             ls -lah artifacts
+
+      - run:
+          name: Build Apple Silicon macOS plugin installer PKG
+          command: |
+            set -euo pipefail
+            VST3_BUNDLE="$(find build -type d -name '*.vst3' -print -quit)"
+            AU_BUNDLE="$(find build -type d -name '*.component' -print -quit)"
+            test -n "$VST3_BUNDLE" || { echo "Apple Silicon VST3 bundle was not found"; exit 1; }
+            test -n "$AU_BUNDLE" || { echo "Apple Silicon AU component was not found"; exit 1; }
+
+            PKG_ROOT="$PWD/pkg-root-apple-silicon"
+            mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/VST3"
+            mkdir -p "$PKG_ROOT/Library/Audio/Plug-Ins/Components"
+            ditto "$VST3_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/VST3/$(basename "$VST3_BUNDLE")"
+            ditto "$AU_BUNDLE" "$PKG_ROOT/Library/Audio/Plug-Ins/Components/$(basename "$AU_BUNDLE")"
+
+            pkgbuild \
+              --root "$PKG_ROOT" \
+              --identifier "com.offthecuffreviews.nocturnefx.apple-silicon" \
+              --version "0.1.0" \
+              --install-location "/" \
+              --ownership recommended \
+              "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
+
+            test -s "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
+            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg" | grep -E 'NOCTURNE FX\\.(vst3|component)' >/dev/null
+            echo "Apple Silicon PKG created and payload checked:"
+            ls -lh "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
 
       - store_artifacts:
           path: artifacts
