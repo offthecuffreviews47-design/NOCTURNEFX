@@ -91,7 +91,7 @@ jobs:
               "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
 
             test -s "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
-            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Intel.pkg" | grep -E 'NOCTURNE FX\\.(vst3|component)' >/dev/null
+            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Intel.pkg" | grep -E 'NOCTURNE FX\.(vst3|component)' >/dev/null
             echo "Intel PKG created and payload checked:"
             ls -lh "artifacts/NOCTURNE-FX-macOS-Intel.pkg"
 
@@ -189,7 +189,7 @@ jobs:
               "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
 
             test -s "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
-            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg" | grep -E 'NOCTURNE FX\\.(vst3|component)' >/dev/null
+            pkgutil --payload-files "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg" | grep -E 'NOCTURNE FX\.(vst3|component)' >/dev/null
             echo "Apple Silicon PKG created and payload checked:"
             ls -lh "artifacts/NOCTURNE-FX-macOS-Apple-Silicon.pkg"
 
