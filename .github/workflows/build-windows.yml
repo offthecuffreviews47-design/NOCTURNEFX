@@ -35,15 +35,49 @@ jobs:
           if (-not $vst3Bundles) { throw "NOCTURNE FX.vst3 was not produced by the build." }
           if ($vst3Bundles.Count -ne 1) { throw "Expected exactly one VST3 bundle; found $($vst3Bundles.Count)." }
 
-          # Stage the VST3 bundle at the artifact root. GitHub Actions
-          # packages uploaded directories as the downloadable ZIP, so upload
-          # this folder directly rather than nesting a ZIP inside an artifact ZIP.
-          # A Windows VST3 is itself a .vst3 directory bundle.
+          # Stage the complete Windows VST3 bundle, preserving the .vst3
+          # directory as the top-level folder inside the downloadable ZIP.
           $pluginZipRoot = Join-Path $PWD "plugin-zip-root"
-          New-Item -ItemType Directory -Force -Path $pluginZipRoot | Out-Null
-          Copy-Item -Path $vst3Bundles[0].FullName -Destination (Join-Path $pluginZipRoot "NOCTURNE FX.vst3") -Recurse -Force
-          if (-not (Test-Path (Join-Path $pluginZipRoot "NOCTURNE FX.vst3\Contents"))) {
-            throw "Staged VST3 bundle is missing its Contents directory."
+          if (Test-Path -LiteralPath $pluginZipRoot) {
+            Remove-Item -LiteralPath $pluginZipRoot -Recurse -Force
+          }
+          $stagedBundle = Join-Path $pluginZipRoot "NOCTURNE FX.vst3"
+          New-Item -ItemType Directory -Force -Path $stagedBundle | Out-Null
+          Get-ChildItem -LiteralPath $vst3Bundles[0].FullName -Force |
+            Copy-Item -Destination $stagedBundle -Recurse -Force
+
+          $pluginBinary = Join-Path $stagedBundle "Contents\x86_64-win\NOCTURNE FX.vst3"
+          if (-not (Test-Path -LiteralPath $pluginBinary -PathType Leaf)) {
+            throw "Windows VST3 binary is missing from the staged bundle: $pluginBinary"
+          }
+          $pluginLength = (Get-Item -LiteralPath $pluginBinary).Length
+          if ($pluginLength -lt 1MB) {
+            throw "Windows VST3 binary is unexpectedly small ($pluginLength bytes)."
+          }
+
+          # Create and inspect a real ZIP rather than relying on the Actions
+          # artifact wrapper to package a directory with the correct layout.
+          $pluginZip = Join-Path $artifactRoot "NOCTURNE-FX-Windows-x64-VST3.zip"
+          if (Test-Path -LiteralPath $pluginZip) {
+            Remove-Item -LiteralPath $pluginZip -Force
+          }
+          Compress-Archive -LiteralPath $stagedBundle -DestinationPath $pluginZip -CompressionLevel Optimal
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($pluginZip)
+          try {
+            $expectedEntry = "NOCTURNE FX.vst3/Contents/x86_64-win/NOCTURNE FX.vst3"
+            $binaryEntry = $archive.Entries | Where-Object { $_.FullName -eq $expectedEntry } | Select-Object -First 1
+            if (-not $binaryEntry -or $binaryEntry.Length -lt 1MB) {
+              throw "Validated ZIP does not contain the complete VST3 binary at $expectedEntry"
+            }
+            Write-Host "Validated Windows VST3 ZIP entries:"
+            $archive.Entries | ForEach-Object {
+              Write-Host ("{0} ({1} bytes)" -f $_.FullName, $_.Length)
+            }
+          }
+          finally {
+            $archive.Dispose()
           }
 
           $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "NOCTURNE FX.exe" -Recurse |
@@ -85,9 +119,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NOCTURNE-FX-Windows-x64-VST3-ZIP
-          path: plugin-zip-root/NOCTURNE FX.vst3
+          path: artifacts/NOCTURNE-FX-Windows-x64-VST3.zip
           if-no-files-found: error
-          include-hidden-files: true
 
       - name: Upload Windows standalone application
         uses: actions/upload-artifact@v4
