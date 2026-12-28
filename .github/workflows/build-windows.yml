@@ -35,12 +35,16 @@ jobs:
           if (-not $vst3Bundles) { throw "NOCTURNE FX.vst3 was not produced by the build." }
           if ($vst3Bundles.Count -ne 1) { throw "Expected exactly one VST3 bundle; found $($vst3Bundles.Count)." }
 
-          # Keep the VST3 bundle at the ZIP root. A Windows VST3 is itself
-          # a .vst3 directory bundle; do not add another enclosing folder.
+          # Stage the VST3 bundle at the artifact root. GitHub Actions
+          # packages uploaded directories as the downloadable ZIP, so upload
+          # this folder directly rather than nesting a ZIP inside an artifact ZIP.
+          # A Windows VST3 is itself a .vst3 directory bundle.
           $pluginZipRoot = Join-Path $PWD "plugin-zip-root"
           New-Item -ItemType Directory -Force -Path $pluginZipRoot | Out-Null
           Copy-Item -Path $vst3Bundles[0].FullName -Destination (Join-Path $pluginZipRoot "NOCTURNE FX.vst3") -Recurse -Force
-          Compress-Archive -Path (Join-Path $pluginZipRoot "NOCTURNE FX.vst3") -DestinationPath (Join-Path $artifactRoot "NOCTURNE-FX-Windows-x64-VST3.zip") -Force
+          if (-not (Test-Path (Join-Path $pluginZipRoot "NOCTURNE FX.vst3\Contents"))) {
+            throw "Staged VST3 bundle is missing its Contents directory."
+          }
 
           $standaloneExecutables = Get-ChildItem -Path "build" -File -Filter "NOCTURNE FX.exe" -Recurse |
             Where-Object { $_.FullName -match "[\\/]Standalone[\\/]" }
@@ -51,8 +55,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path $standaloneDir | Out-Null
           Copy-Item -Path $standaloneExecutables[0].FullName -Destination (Join-Path $standaloneDir "NOCTURNE FX.exe") -Force
 
-          Write-Host "Created plugin ZIP contents:"
-          tar -tf (Join-Path $artifactRoot "NOCTURNE-FX-Windows-x64-VST3.zip")
 
       - name: Install Inno Setup
         shell: pwsh
@@ -83,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NOCTURNE-FX-Windows-x64-VST3-ZIP
-          path: artifacts/NOCTURNE-FX-Windows-x64-VST3.zip
+          path: plugin-zip-root/NOCTURNE FX.vst3
           if-no-files-found: error
 
       - name: Upload Windows standalone application
