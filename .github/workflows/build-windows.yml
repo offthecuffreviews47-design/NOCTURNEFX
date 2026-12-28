@@ -87,6 +87,7 @@ jobs:
           name: NOCTURNE-FX-Windows-x64-VST3-ZIP
           path: plugin-zip-root/NOCTURNE FX.vst3
           if-no-files-found: error
+          include-hidden-files: true
 
       - name: Upload Windows standalone application
         uses: actions/upload-artifact@v4
