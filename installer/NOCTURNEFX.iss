@@ -31,7 +31,8 @@ UninstallDisplayName=NOCTURNE FX VST3
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\artifacts\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The VST3 bundle is staged in plugin-zip-root and also archived from there.
+Source: "..\plugin-zip-root\NOCTURNE FX.vst3\*"; DestDir: "{commoncf}\VST3\NOCTURNE FX.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{commoncf}\VST3\NOCTURNE FX.vst3"
