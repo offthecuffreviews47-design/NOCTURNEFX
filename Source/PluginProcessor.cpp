@@ -263,6 +263,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
 
     chorus.prepare (spec);
     cabinetConvolution.prepare (spec);
+    cabinetIrDryBuffer.setSize (2, samplesPerBlock, false, false, true);
     if (cabinetIrPath.startsWith ("factory:"))
         loadFactoryCabinetImpulseResponse (cabinetIrPath.substring (8).getIntValue());
     else if (cabinetIrPath.isNotEmpty() && juce::File (cabinetIrPath).existsAsFile())
@@ -1593,11 +1594,29 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     if (heavyAfterEffects)
         processHeavyInsert();
 
-    if (cabinetIrEnabled->load (std::memory_order_relaxed) >= 0.5f)
+    // A cabinet IR belongs to the Heavy cabinet stage. Do not let it color
+    // unrelated signal paths or remain active when Heavy/cabinet is bypassed.
+    if (heavyEnabled->load (std::memory_order_relaxed) >= 0.5f
+        && heavyCabinetBypass->load (std::memory_order_relaxed) < 0.5f
+        && cabinetIrEnabled->load (std::memory_order_relaxed) >= 0.5f)
     {
+        const int copySamples = juce::jmin (numSamples, cabinetIrDryBuffer.getNumSamples());
+        for (int ch = 0; ch < numChannels; ++ch)
+            cabinetIrDryBuffer.copyFrom (ch, 0, buffer, ch, 0, copySamples);
         juce::dsp::AudioBlock<float> block (buffer);
         juce::dsp::ProcessContextReplacing<float> context (block);
         cabinetConvolution.process (context);
+
+        // Keep a small amount of the un-convolved transient for pick attack and
+        // presence. This avoids an overly dark/soft result from a strongly voiced IR.
+        constexpr float irWet = 0.82f;
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            auto* out = buffer.getWritePointer (ch);
+            const auto* dry = cabinetIrDryBuffer.getReadPointer (ch);
+            for (int i = 0; i < copySamples; ++i)
+                out[i] = dry[i] * (1.0f - irWet) + out[i] * irWet;
+        }
     }
 
     buffer.applyGain (outputGain);

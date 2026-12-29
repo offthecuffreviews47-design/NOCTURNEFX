@@ -73,6 +73,7 @@ private:
     std::array<std::array<float, 8>, 2> vintageReverbDampingState {};
     double vintageReverbModPhase = 0.0;
     juce::dsp::Convolution cabinetConvolution;
+    juce::AudioBuffer<float> cabinetIrDryBuffer;
     NamModelHost namModelHost;
     juce::AudioBuffer<float> namModelBuffer;
     juce::String namModelPath;
