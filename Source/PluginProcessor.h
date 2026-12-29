@@ -67,7 +67,11 @@ private:
     std::array<float, 2> chorusToneState { 0.0f, 0.0f };
     double chorusPhase = 0.0;
     juce::dsp::Compressor<float> compressor;
-    juce::dsp::Reverb reverb;
+    juce::dsp::Reverb reverb; // Retained for compatibility; the vintage FDN engine below performs reverb processing.
+    std::array<std::array<std::vector<float>, 8>, 2> vintageReverbLines;
+    std::array<std::array<int, 8>, 2> vintageReverbWritePositions {};
+    std::array<std::array<float, 8>, 2> vintageReverbDampingState {};
+    double vintageReverbModPhase = 0.0;
     juce::dsp::Convolution cabinetConvolution;
     NamModelHost namModelHost;
     juce::AudioBuffer<float> namModelBuffer;

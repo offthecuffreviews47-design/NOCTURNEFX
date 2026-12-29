@@ -293,13 +293,15 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     chorusPhase = 0.0;
 
     reverb.reset();
-    reverbParameters.roomSize = *reverbSize;
-    reverbParameters.damping = *reverbDamping;
-    reverbParameters.wetLevel = *reverbMix;
-    reverbParameters.dryLevel = 1.0f - *reverbMix;
-    reverbParameters.width = 1.0f;
-    reverbParameters.freezeMode = 0.0f;
-    reverb.setParameters (reverbParameters);
+    // Allocate the vintage hall network outside the audio callback. Each channel
+    // has eight mutually-coupled delay lines with independent prime-length taps.
+    constexpr size_t maxReverbDelay = 8192;
+    for (auto& channel : vintageReverbLines)
+        for (auto& line : channel)
+            line.assign (maxReverbDelay, 0.0f);
+    vintageReverbWritePositions = {};
+    vintageReverbDampingState = {};
+    vintageReverbModPhase = 0.0;
 
     const auto delayCapacity = static_cast<size_t> (sampleRate * 1.5) + 2;
     for (auto& line : delayLines)
@@ -383,6 +385,11 @@ void NOCTURNEFXAudioProcessor::releaseResources()
     chorus.reset();
     compressor.reset();
     reverb.reset();
+    for (auto& channel : vintageReverbLines)
+        for (auto& line : channel)
+            std::fill (line.begin(), line.end(), 0.0f);
+    vintageReverbWritePositions = {};
+    vintageReverbDampingState = {};
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
 #if defined(__x86_64__) && JUCE_MAC
@@ -1323,40 +1330,117 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     dryBuffer.makeCopyOf (buffer, true); // Post-delay signal is the reverb's parallel dry path.
     if (spaceBypass->load() < 0.5f)
     {
-        // Voiced room profiles shape JUCE's stereo algorithmic reverb while retaining
-        // the Size and Damping knobs as meaningful user controls.
+        // NOCTURNE Vintage Hall: an eight-line, stereo feedback-delay network.
+        // The exposed controls remain Size, Damping, Mix and Type; all time,
+        // diffusion, modulation and voicing constants are internal design choices.
+        static constexpr std::array<float, 8> baseDelayMs {
+            29.7f, 37.1f, 41.1f, 43.7f, 53.1f, 59.3f, 67.1f, 71.3f
+        };
+        static constexpr std::array<float, 8> profileDecay {
+            1.25f, 2.35f, 1.85f, 4.00f, 6.20f, 5.10f, 1.55f, 0.85f
+        };
         static constexpr std::array<float, 8> profileSize {
-            0.62f, 0.78f, 0.92f, 1.00f, 1.16f, 1.08f, 0.68f, 0.42f
+            0.78f, 0.92f, 0.88f, 1.00f, 1.24f, 1.12f, 0.72f, 0.48f
         };
         static constexpr std::array<float, 8> profileDamping {
-            0.78f, 0.62f, 0.30f, 0.48f, 0.34f, 0.86f, 0.22f, 0.82f
+            0.72f, 0.56f, 0.30f, 0.52f, 0.42f, 0.84f, 0.24f, 0.78f
         };
         static constexpr std::array<float, 8> profileWidth {
-            0.78f, 0.90f, 1.00f, 1.00f, 1.00f, 0.96f, 0.62f, 0.84f
+            0.78f, 0.92f, 1.00f, 1.00f, 1.00f, 0.98f, 0.66f, 0.86f
         };
         const int reverbProfile = juce::jlimit (0, 7, juce::roundToInt (reverbType->load()));
-        reverbParameters.roomSize = juce::jlimit (0.0f, 1.0f,
-            *reverbSize * profileSize[static_cast<size_t> (reverbProfile)]);
-        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
-            *reverbDamping * 0.55f + profileDamping[static_cast<size_t> (reverbProfile)] * 0.45f);
-        reverbParameters.wetLevel = 1.0f;
-        reverbParameters.dryLevel = 0.0f;
-        reverbParameters.width = profileWidth[static_cast<size_t> (reverbProfile)];
-        reverbParameters.freezeMode = freezeEnabled->load() > 0.5f ? 1.0f : 0.0f;
+        const auto profile = static_cast<size_t> (reverbProfile);
+        const float sizeControl = juce::jlimit (0.0f, 1.0f, *reverbSize);
+        const float dampingControl = juce::jlimit (0.0f, 1.0f, *reverbDamping);
+        const float decaySeconds = profileDecay[profile] * (0.58f + sizeControl * 0.54f);
+        const float sizeScale = profileSize[profile] * (0.72f + sizeControl * 0.56f);
+        const float profileDamp = juce::jlimit (0.0f, 1.0f,
+            dampingControl * 0.72f + profileDamping[profile] * 0.28f);
+        const float dampingCutoff = 12500.0f * std::pow (1800.0f / 12500.0f, profileDamp);
+        const float dampingCoeff = std::exp (-juce::MathConstants<float>::twoPi
+            * dampingCutoff / static_cast<float> (currentSampleRate));
         const float reverbMotion = modToReverb && ! modulationBuffer.empty()
-            ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount * (modCharacter == 3 ? 0.24f : 0.12f) : 0.0f;
-#if defined(__x86_64__) && JUCE_MAC
-        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
-            (*reverbDamping * 0.55f + profileDamping[static_cast<size_t> (reverbProfile)] * 0.45f)
-            - modLink * blockDrive * 0.35f - reverbMotion);
-#else
-        reverbParameters.damping = juce::jlimit (0.0f, 1.0f,
-            *reverbDamping - modLink * blockDrive * 0.35f - reverbMotion);
-#endif
-        reverb.setParameters (reverbParameters);
-        juce::dsp::AudioBlock<float> reverbBlock (buffer);
-        juce::dsp::ProcessContextReplacing<float> reverbContext (reverbBlock);
-        reverb.process (reverbContext);
+            ? modulationBuffer[static_cast<size_t> (numSamples - 1)] * modAmount
+                * (modCharacter == 3 ? 0.24f : 0.12f) : 0.0f;
+        const float modRate = 2.53f + reverbMotion * 0.35f;
+        const float modDepthSamples = static_cast<float> (currentSampleRate) * 0.0012f
+            * (0.38f + std::abs (reverbMotion) * 0.20f);
+        const float feedbackScale = freezeEnabled->load() > 0.5f ? 0.9995f : 1.0f;
+        const int reverbCapacity = static_cast<int> (vintageReverbLines[0][0].size());
+        const float stereoWidth = profileWidth[profile];
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            vintageReverbModPhase += static_cast<double> (modRate / currentSampleRate);
+            if (vintageReverbModPhase >= 1.0)
+                vintageReverbModPhase -= 1.0;
+            const float lfo = std::sin (juce::MathConstants<float>::twoPi
+                * static_cast<float> (vintageReverbModPhase));
+            std::array<float, 2> wetOut { 0.0f, 0.0f };
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                const auto channel = static_cast<size_t> (ch);
+                std::array<float, 8> taps {};
+                float tapSum = 0.0f;
+                for (size_t lineIndex = 0; lineIndex < taps.size(); ++lineIndex)
+                {
+                    auto& line = vintageReverbLines[channel][lineIndex];
+                    int& write = vintageReverbWritePositions[channel][lineIndex];
+                    const float channelOffset = ch == 0 ? 0.0f : 0.37f;
+                    const float delaySamples = juce::jlimit (8.0f,
+                        static_cast<float> (reverbCapacity - 4),
+                        static_cast<float> (currentSampleRate) * baseDelayMs[lineIndex]
+                            * 0.001f * sizeScale
+                            + std::sin (juce::MathConstants<float>::twoPi
+                                * (static_cast<float> (vintageReverbModPhase) + channelOffset
+                                    + static_cast<float> (lineIndex) * 0.113f))
+                                * modDepthSamples);
+                    float readPosition = static_cast<float> (write) - delaySamples;
+                    while (readPosition < 0.0f)
+                        readPosition += static_cast<float> (reverbCapacity);
+                    const int readA = static_cast<int> (readPosition) % reverbCapacity;
+                    const int readB = (readA + 1) % reverbCapacity;
+                    const float fraction = readPosition - std::floor (readPosition);
+                    const float delayed = line[static_cast<size_t> (readA)] * (1.0f - fraction)
+                        + line[static_cast<size_t> (readB)] * fraction;
+                    auto& damped = vintageReverbDampingState[channel][lineIndex];
+                    damped = dampingCoeff * damped + (1.0f - dampingCoeff) * delayed;
+                    taps[lineIndex] = damped;
+                    tapSum += damped;
+                }
+
+                // A Householder-style feedback mix keeps energy circulating while
+                // preventing the eight delay lines from collapsing into one echo.
+                const float input = buffer.getReadPointer (ch)[i];
+                float outputSum = 0.0f;
+                for (size_t lineIndex = 0; lineIndex < taps.size(); ++lineIndex)
+                {
+                    auto& line = vintageReverbLines[channel][lineIndex];
+                    int& write = vintageReverbWritePositions[channel][lineIndex];
+                    const float delaySeconds = baseDelayMs[lineIndex] * 0.001f * sizeScale;
+                    const float feedback = freezeEnabled->load() > 0.5f ? 0.9995f
+                        : std::pow (10.0f, -3.0f * delaySeconds / juce::jmax (0.25f, decaySeconds));
+                    const float householder = taps[lineIndex] - 0.25f * tapSum;
+                    const float polarity = (lineIndex & 1u) == 0u ? 1.0f : -1.0f;
+                    line[static_cast<size_t> (write)] = input * (0.105f * polarity)
+                        + householder * feedback * feedbackScale;
+                    write = (write + 1) % reverbCapacity;
+                    outputSum += taps[lineIndex];
+                }
+                wetOut[channel] = outputSum * 0.105f;
+            }
+
+            if (numChannels == 2)
+            {
+                const float mid = 0.5f * (wetOut[0] + wetOut[1]);
+                const float side = 0.5f * (wetOut[0] - wetOut[1]) * stereoWidth;
+                wetOut[0] = mid + side;
+                wetOut[1] = mid - side;
+            }
+            for (int ch = 0; ch < numChannels; ++ch)
+                buffer.getWritePointer (ch)[i] = wetOut[static_cast<size_t> (ch)];
+        }
 
         const int spaceMode = juce::roundToInt (spaceCharacter->load() * 3.0f);
         const int pitchCapacity = static_cast<int> (pitchLines[0].size());
