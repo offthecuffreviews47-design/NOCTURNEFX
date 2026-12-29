@@ -1350,8 +1350,8 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         };
         const int reverbProfile = juce::jlimit (0, 7, juce::roundToInt (reverbType->load()));
         const auto profile = static_cast<size_t> (reverbProfile);
-        const float sizeControl = juce::jlimit (0.0f, 1.0f, *reverbSize);
-        const float dampingControl = juce::jlimit (0.0f, 1.0f, *reverbDamping);
+        const float sizeControl = juce::jlimit (0.0f, 1.0f, reverbSize->load());
+        const float dampingControl = juce::jlimit (0.0f, 1.0f, reverbDamping->load());
         const float decaySeconds = profileDecay[profile] * (0.58f + sizeControl * 0.54f);
         const float sizeScale = profileSize[profile] * (0.72f + sizeControl * 0.56f);
         const float profileDamp = juce::jlimit (0.0f, 1.0f,
@@ -1374,8 +1374,6 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             vintageReverbModPhase += static_cast<double> (modRate / currentSampleRate);
             if (vintageReverbModPhase >= 1.0)
                 vintageReverbModPhase -= 1.0;
-            const float lfo = std::sin (juce::MathConstants<float>::twoPi
-                * static_cast<float> (vintageReverbModPhase));
             std::array<float, 2> wetOut { 0.0f, 0.0f };
 
             for (int ch = 0; ch < numChannels; ++ch)
@@ -1419,12 +1417,12 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
                     auto& line = vintageReverbLines[channel][lineIndex];
                     int& write = vintageReverbWritePositions[channel][lineIndex];
                     const float delaySeconds = baseDelayMs[lineIndex] * 0.001f * sizeScale;
-                    const float feedback = freezeEnabled->load() > 0.5f ? 0.9995f
+                    const float reverbFeedback = freezeEnabled->load() > 0.5f ? 0.9995f
                         : std::pow (10.0f, -3.0f * delaySeconds / juce::jmax (0.25f, decaySeconds));
                     const float householder = taps[lineIndex] - 0.25f * tapSum;
                     const float polarity = (lineIndex & 1u) == 0u ? 1.0f : -1.0f;
                     line[static_cast<size_t> (write)] = input * (0.105f * polarity)
-                        + householder * feedback * feedbackScale;
+                        + householder * reverbFeedback * feedbackScale;
                     write = (write + 1) % reverbCapacity;
                     outputSum += taps[lineIndex];
                 }
