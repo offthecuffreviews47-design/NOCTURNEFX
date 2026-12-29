@@ -295,7 +295,7 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     reverb.reset();
     // Allocate the vintage hall network outside the audio callback. Each channel
     // has eight mutually-coupled delay lines with independent prime-length taps.
-    constexpr size_t maxReverbDelay = 8192;
+    const size_t maxReverbDelay = static_cast<size_t> (sampleRate * 0.18) + 4;
     for (auto& channel : vintageReverbLines)
         for (auto& line : channel)
             line.assign (maxReverbDelay, 0.0f);
