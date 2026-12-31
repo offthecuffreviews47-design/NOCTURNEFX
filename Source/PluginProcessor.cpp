@@ -23,6 +23,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     flangerMix = parameters.getRawParameterValue ("flangerMix");
     flangerBypass = parameters.getRawParameterValue ("flangerBypass");
     compressorAmount = parameters.getRawParameterValue ("compressorAmount");
+    compressorMakeup = parameters.getRawParameterValue ("compressorMakeup");
     compressorBypass = parameters.getRawParameterValue ("compressorBypass");
     tremoloRate = parameters.getRawParameterValue ("tremoloRate");
     tremoloDepth = parameters.getRawParameterValue ("tremoloDepth");
@@ -195,6 +196,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     // Simple one-knob compressor; bypassed by default to preserve existing presets.
     p.push_back (std::make_unique<Float> ("compressorAmount", "Compressor Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("compressorBypass", "Compressor Bypass", true));
+    // Post-compression gain compensation; appended to preserve existing parameter IDs.
+    p.push_back (std::make_unique<Float> ("compressorMakeup", "Compressor Makeup", juce::NormalisableRange<float> (0.0f, 18.0f, 0.1f), 0.0f));
     // Additional effects are appended to preserve every existing host parameter ID and index.
     p.push_back (std::make_unique<Float> ("tremoloRate", "Tremolo Rate", juce::NormalisableRange<float> (0.1f, 12.0f, 0.01f), 4.0f));
     p.push_back (std::make_unique<Float> ("tremoloDepth", "Tremolo Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
@@ -706,6 +709,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         juce::dsp::AudioBlock<float> compressorBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> compressorContext (compressorBlock);
         compressor.process (compressorContext);
+
+        // Makeup gain is applied after compression so it restores level without
+        // changing the compressor threshold, ratio, attack or release behavior.
+        const float makeupGain = juce::Decibels::decibelsToGain (
+            compressorMakeup->load (std::memory_order_relaxed));
+        if (makeupGain != 1.0f)
+            for (int ch = 0; ch < numChannels; ++ch)
+                buffer.applyGain (ch, 0, numSamples, makeupGain);
 
         double outputEnergy = 0.0;
         for (int ch = 0; ch < numChannels; ++ch)
