@@ -294,8 +294,8 @@ void NOCTURNEFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerB
     for (auto& line : delayLines)
         line.assign (delayCapacity, 0.0f);
     delayWritePositions = { 0, 0 };
-#if defined(__x86_64__) && JUCE_MAC
     delayToneState = { 0.0f, 0.0f };
+#if defined(__x86_64__) && JUCE_MAC
     smoothedDelayTimeSamples = static_cast<float> (sampleRate * (*delayTime) / 1000.0f);
 #endif
     const auto flangerCapacity = static_cast<size_t> (sampleRate * 0.012) + 8;
@@ -374,9 +374,7 @@ void NOCTURNEFXAudioProcessor::releaseResources()
     reverb.reset();
     for (auto& line : delayLines)
         std::fill (line.begin(), line.end(), 0.0f);
-#if defined(__x86_64__) && JUCE_MAC
     delayToneState = { 0.0f, 0.0f };
-#endif
     for (auto& line : flangerLines)
         std::fill (line.begin(), line.end(), 0.0f);
     flangerWritePositions = { 0, 0 };
@@ -1155,24 +1153,20 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 #endif
     const bool pingPong = tapePingPong->load() > 0.5f;
     const auto capacity = static_cast<int> (delayLines[0].size());
-#if defined(__x86_64__) && JUCE_MAC
-    // Slower tape transport has a softer playback head response. The same
-    // record/playback bandwidth is applied to new input and every feedback pass.
+    // Boss DM-2W-inspired BBD playback path: bandwidth-limited repeats,
+    // progressively softened feedback, and gentle compander-style saturation.
+    // The delay remains a native DSP effect; no NAM model or NAM runtime is used.
     const float referenceDelaySamples = static_cast<float> (currentSampleRate * 0.380);
-    const float speedToneScale = juce::jlimit (0.65f, 1.35f,
+    const float speedToneScale = juce::jlimit (0.78f, 1.18f,
         std::sqrt (referenceDelaySamples / juce::jmax (1.0f, baseDelaySamples)));
-    const float repeatCutoff = delayMode == 0 ? 20000.0f
-        : (delayMode == 1 ? 8500.0f - saturation * 1800.0f
-                          : 5800.0f - saturation * 2200.0f) * speedToneScale;
+    const float repeatCutoff = delayMode == 0 ? 18000.0f
+        : (delayMode == 1 ? 3900.0f - saturation * 450.0f
+                          : 5100.0f - saturation * 700.0f) * speedToneScale;
     const float repeatToneCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi
                                                    * repeatCutoff / static_cast<float> (currentSampleRate));
-    // A moving playback point ramps in time like changing a transport speed,
-    // avoiding the abrupt pitch jump of an instantaneous delay-time change.
-    const float delaySlewCoeff = 1.0f - std::exp (-1.0f
-        / (static_cast<float> (currentSampleRate) * 0.075f));
     const float effectiveFeedback = delayMode == 2
-        ? feedback + 0.20f * feedback * feedback : feedback;
-#endif
+        ? juce::jlimit (0.0f, 0.92f, feedback + 0.12f * feedback * feedback)
+        : feedback;
 
     if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
@@ -1224,30 +1218,18 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const int sourceChannel = (pingPong && numChannels == 2) ? 1 - ch : ch;
             const float delayed = delayedSamples[static_cast<size_t> (ch)];
             const float feedbackSource = delayedSamples[static_cast<size_t> (sourceChannel)];
-#if defined(__x86_64__) && JUCE_MAC
             auto& toneState = delayToneState[static_cast<size_t> (ch)];
             const float recordAndFeedback = drySamples[static_cast<size_t> (ch)]
                 + feedbackSource * effectiveFeedback;
             toneState += repeatToneCoeff * (recordAndFeedback - toneState);
-#endif
-            const float tapeLevel = 1.0f + saturation * 3.0f;
-            const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.35f : 1.8f);
-#if defined(__x86_64__) && JUCE_MAC
+            const float tapeLevel = 1.0f + saturation * 2.4f;
+            const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.30f : 1.48f);
             const float tapeDrive = tapeLevel * modeDrive;
             const float recordedSignal = delayMode == 0 ? recordAndFeedback
-                : std::tanh (toneState * tapeDrive) / tapeDrive;
-#else
-            const float saturatedRepeat = delayMode == 0 ? feedbackSource
-                : std::tanh (feedbackSource * tapeLevel * modeDrive) / std::tanh (tapeLevel * modeDrive);
-#endif
+                : std::tanh (toneState * tapeDrive) / juce::jmax (0.001f, tapeDrive);
             auto& line = delayLines[static_cast<size_t> (ch)];
             int& writePos = delayWritePositions[static_cast<size_t> (ch)];
-#if defined(__x86_64__) && JUCE_MAC
             line[static_cast<size_t> (writePos)] = recordedSignal;
-#else
-            line[static_cast<size_t> (writePos)] =
-                drySamples[static_cast<size_t> (ch)] + saturatedRepeat * feedback;
-#endif
             float duckGain = 1.0f;
             if (duckSelection == 1 || duckSelection == 3)
             {
