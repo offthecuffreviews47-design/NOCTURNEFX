@@ -75,8 +75,9 @@ private:
     juce::dsp::Reverb::Parameters reverbParameters;
 
     std::array<std::vector<float>, 2> delayLines;
-#if defined(__x86_64__) && JUCE_MAC
+    // Shared BBD-style delay playback/feedback bandwidth state (all platforms).
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
+#if defined(__x86_64__) && JUCE_MAC
     float smoothedDelayTimeSamples = 0.0f;
     struct FormantBiquadState { float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f; };
     std::array<std::array<FormantBiquadState, 3>, 2> voiceFormantStates {};
