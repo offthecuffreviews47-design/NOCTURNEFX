@@ -1231,7 +1231,7 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             const float modeDrive = delayMode == 0 ? 1.0f : (delayMode == 1 ? 1.30f : 1.48f);
             const float tapeDrive = tapeLevel * modeDrive;
             const float recordedSignal = delayMode == 0 ? recordAndFeedback
-                : std::tanh (toneState * tapeDrive) / juce::jmax (0.001f, tapeDrive);
+                : std::tanh (toneState * tapeDrive) / juce::jmax (0.001f, std::tanh (tapeDrive));
             auto& line = delayLines[static_cast<size_t> (ch)];
             int& writePos = delayWritePositions[static_cast<size_t> (ch)];
             line[static_cast<size_t> (writePos)] = recordedSignal;
