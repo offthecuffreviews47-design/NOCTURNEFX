@@ -15,7 +15,7 @@ namespace
     const juce::Colour muted       = juce::Colour::fromRGB (139, 145, 143);
     const juce::Colour bright      = juce::Colour::fromRGB (225, 224, 214);
 
-    constexpr std::array<const char*, 39> parameterIDs {
+    constexpr std::array<const char*, 42> parameterIDs {
         "drive", "tone",
         "modulationAmount", "modulationSpeed", "chorusMix",
         "delayTime", "delayFeedback", "delayMix", "tapeSaturation", "tapeWow", "tapeFlutter",
@@ -24,10 +24,11 @@ namespace
         "synthTune", "synthShape", "synthRate", "synthDepth", "synthMix",
         "bassMix", "combMix", "gateThreshold", "transientAmount", "bassDrive", "combTune", "gateHold",
         "flangerRate", "flangerDepth", "flangerFeedback", "flangerMix", "compressorAmount",
-        "tremoloRate", "tremoloDepth", "eqLow", "eqMid", "eqHigh", "overdriveGain", "overdriveTone"
+        "tremoloRate", "tremoloDepth", "eqLow", "eqMid", "eqHigh", "overdriveGain", "overdriveTone",
+        "overdriveShape", "overdriveLevel", "compressorMakeup"
     };
 
-    constexpr std::array<const char*, 39> parameterNames {
+    constexpr std::array<const char*, 42> parameterNames {
         "DRIVE", "TONE",
         "AMOUNT", "SPEED", "MIX",
         "TIME", "FEEDBACK", "MIX", "SATURATION", "WOW", "FLUTTER",
@@ -36,7 +37,7 @@ namespace
         "TUNE", "SHAPE", "LFO RATE", "LFO DEPTH", "MIX",
         "BASS MIX", "RESONATOR", "GATE", "PICK ATTACK", "BASS DRIVE", "RESONATOR TUNE", "GATE HOLD",
         "RATE", "DEPTH", "FEEDBACK", "MIX", "COMP AMOUNT",
-        "RATE", "DEPTH", "LOW", "MID", "HIGH", "DRIVE", "TONE"
+        "RATE", "DEPTH", "LOW", "MID", "HIGH", "DRIVE", "WARMTH", "SHAPE", "LEVEL", "MAKEUP"
     };
 
     juce::Image boostWordmarkOpacity (juce::Image source, float alphaBoost)
@@ -669,14 +670,15 @@ NOCTURNEFXAudioProcessorEditor::NOCTURNEFXAudioProcessorEditor (NOCTURNEFXAudioP
         sliders[static_cast<size_t> (i)] = std::make_unique<juce::Slider>();
         auto& slider = *sliders[static_cast<size_t> (i)];
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        static const std::array<const char*, 39> knobBypassIDs {
+        static const std::array<const char*, 42> knobBypassIDs {
             "", "", "chorusBypass", "chorusBypass", "chorusBypass",
             "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass", "delayBypass",
             "spaceBypass", "spaceBypass", "spaceBypass", "",
             "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass", "voiceBypass",
             "voiceBypass", "voiceBypass", "voiceBypass", "", "voiceBypass", "voiceBypass", "voiceBypass",
             "flangerBypass", "flangerBypass", "flangerBypass", "flangerBypass", "compressorBypass",
-            "tremoloBypass", "tremoloBypass", "eqBypass", "eqBypass", "eqBypass", "overdriveBypass", "overdriveBypass"
+            "tremoloBypass", "tremoloBypass", "eqBypass", "eqBypass", "eqBypass", "overdriveBypass", "overdriveBypass",
+            "overdriveBypass", "overdriveBypass", "compressorBypass"
         };
         slider.getProperties().set ("bypassParameterID", knobBypassIDs[static_cast<size_t> (i)]);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, (i >= 27 || i == 23) ? 52 : 68, 20);
@@ -1702,10 +1704,15 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
     place (*bypassButtons[7], bayX[0] + bayW[0] - 99, panelTop + 17, 86, 27);
     // Drive controls use the wider first bay with balanced spacing.
-    place (*labels[37], bayX[0] + 20, panelTop + 205, 88, 18);
-    place (*sliders[37], bayX[0] + 20, panelTop + 223, 88, 150);
-    place (*labels[38], bayX[0] + 122, panelTop + 205, 88, 18);
-    place (*sliders[38], bayX[0] + 122, panelTop + 223, 88, 150);
+    const std::array<int, 4> driveIndices { 37, 38, 39, 40 };
+    const std::array<int, 4> driveX { bayX[0] + 20, bayX[0] + 122, bayX[0] + 20, bayX[0] + 122 };
+    const std::array<int, 4> driveY { panelTop + 205, panelTop + 205, panelTop + 405, panelTop + 405 };
+    for (int j = 0; j < 4; ++j)
+    {
+        const int index = driveIndices[(size_t) j];
+        place (*labels[(size_t) index], driveX[(size_t) j], driveY[(size_t) j], 88, 18);
+        place (*sliders[(size_t) index], driveX[(size_t) j], driveY[(size_t) j] + 18, 88, 142);
+    }
     place (*labels[32], bayX[1] + 26, panelTop + 506, 78, 18); place (*sliders[32], bayX[1] + 26, panelTop + 524, 78, 142);
     place (*labels[33], bayX[1] + 148, panelTop + 506, 78, 18); place (*sliders[33], bayX[1] + 148, panelTop + 524, 78, 142);
 
@@ -1731,7 +1738,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     }
 
     // Overdrive replaces Pick Attack in the first Effects bay.
-    for (int i = 37; i <= 38; ++i)
+    for (int i = 37; i <= 40; ++i)
     {
         labels[(size_t) i]->setVisible (currentPage == 0);
         sliders[(size_t) i]->setVisible (currentPage == 0);
@@ -1775,8 +1782,12 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // The complete compressor module now sits inside the Pick Attack card.
     labels[31]->setVisible (currentPage == 2);
     sliders[31]->setVisible (currentPage == 2);
-    place (*labels[31], 1080, 438, 116, 20);
-    place (*sliders[31], 1080, 458, 116, 190);
+    place (*labels[31], 1000, 438, 78, 20);
+    place (*sliders[31], 1000, 458, 78, 132);
+    labels[41]->setVisible (currentPage == 2);
+    sliders[41]->setVisible (currentPage == 2);
+    place (*labels[41], 1100, 438, 78, 20);
+    place (*sliders[41], 1100, 458, 78, 132);
     compressorButton.setVisible (currentPage == 2);
     place (compressorButton, 900, 716, 306, 30);
 

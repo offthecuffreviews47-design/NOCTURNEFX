@@ -164,6 +164,7 @@ private:
     std::atomic<float>* flangerMix = nullptr;
     std::atomic<float>* flangerBypass = nullptr;
     std::atomic<float>* compressorAmount = nullptr;
+    std::atomic<float>* compressorMakeup = nullptr;
     std::atomic<float>* compressorBypass = nullptr;
     std::atomic<float>* tremoloRate = nullptr;
     std::atomic<float>* tremoloDepth = nullptr;
@@ -174,6 +175,8 @@ private:
     std::atomic<float>* eqBypass = nullptr;
     std::atomic<float>* overdriveGain = nullptr;
     std::atomic<float>* overdriveTone = nullptr;
+    std::atomic<float>* overdriveShape = nullptr;
+    std::atomic<float>* overdriveLevel = nullptr;
     std::atomic<float>* overdriveBypass = nullptr;
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
