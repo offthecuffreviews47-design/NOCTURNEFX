@@ -171,6 +171,8 @@ private:
     std::atomic<float>* eqBypass = nullptr;
     std::atomic<float>* overdriveGain = nullptr;
     std::atomic<float>* overdriveTone = nullptr;
+    std::atomic<float>* overdriveShape = nullptr;
+    std::atomic<float>* overdriveLevel = nullptr;
     std::atomic<float>* overdriveBypass = nullptr;
     std::atomic<float>* delayTime = nullptr;
     std::atomic<float>* delayFeedback = nullptr;
