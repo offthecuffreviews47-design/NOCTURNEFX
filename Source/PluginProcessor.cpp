@@ -24,6 +24,7 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     flangerMix = parameters.getRawParameterValue ("flangerMix");
     flangerBypass = parameters.getRawParameterValue ("flangerBypass");
     compressorAmount = parameters.getRawParameterValue ("compressorAmount");
+    compressorMakeup = parameters.getRawParameterValue ("compressorMakeup");
     compressorBypass = parameters.getRawParameterValue ("compressorBypass");
     tremoloRate = parameters.getRawParameterValue ("tremoloRate");
     tremoloDepth = parameters.getRawParameterValue ("tremoloDepth");
@@ -34,6 +35,8 @@ NOCTURNEFXAudioProcessor::NOCTURNEFXAudioProcessor()
     eqBypass = parameters.getRawParameterValue ("eqBypass");
     overdriveGain = parameters.getRawParameterValue ("overdriveGain");
     overdriveTone = parameters.getRawParameterValue ("overdriveTone");
+    overdriveShape = parameters.getRawParameterValue ("overdriveShape");
+    overdriveLevel = parameters.getRawParameterValue ("overdriveLevel");
     overdriveBypass = parameters.getRawParameterValue ("overdriveBypass");
     delayTime = parameters.getRawParameterValue ("delayTime");
     delayFeedback = parameters.getRawParameterValue ("delayFeedback");
@@ -197,6 +200,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     // Simple one-knob compressor; bypassed by default to preserve existing presets.
     p.push_back (std::make_unique<Float> ("compressorAmount", "Compressor Amount", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
     p.push_back (std::make_unique<juce::AudioParameterBool> ("compressorBypass", "Compressor Bypass", true));
+    // Post-compression gain compensation; appended to preserve existing parameter IDs.
+    p.push_back (std::make_unique<Float> ("compressorMakeup", "Compressor Makeup", juce::NormalisableRange<float> (0.0f, 18.0f, 0.1f), 0.0f));
     // Additional effects are appended to preserve every existing host parameter ID and index.
     p.push_back (std::make_unique<Float> ("tremoloRate", "Tremolo Rate", juce::NormalisableRange<float> (0.1f, 12.0f, 0.01f), 4.0f));
     p.push_back (std::make_unique<Float> ("tremoloDepth", "Tremolo Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
@@ -235,6 +240,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout NOCTURNEFXAudioProcessor::cr
     // Appended to preserve all existing Heavy parameter IDs and automation.
     p.push_back (std::make_unique<Float> ("heavyFuzzTone", "Heavy Fuzz Tone", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.42f));
     p.push_back (std::make_unique<Float> ("heavyFuzzTightness", "Heavy Fuzz Tightness", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
+    // Shoeless-inspired Drive controls; appended to preserve existing host parameter IDs.
+    p.push_back (std::make_unique<Float> ("overdriveShape", "Overdrive Shape", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
+    p.push_back (std::make_unique<Float> ("overdriveLevel", "Overdrive Level", juce::NormalisableRange<float> (-12.0f, 6.0f, 0.1f), -1.0f));
 #if defined(__x86_64__) && JUCE_MAC
     // Intel macOS-only pitch transpose control; appended to preserve every existing host parameter ID.
     p.push_back (std::make_unique<Float> ("transposeSemitones", "Transpose", juce::NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f));
@@ -671,24 +679,32 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     if (! heavyAfterEffects)
         processHeavyInsert();
 
-    // Legacy Preamp saturation and its injected hiss have been removed from the signal path.
-    // Amp-style overdrive: stronger soft clipping as Drive rises, with a restrained speaker-like top end.
-    // This stage adds no noise; its tone filter smooths high-frequency clipping fizz.
+    // Four-control, Shoeless-inspired overdrive: Drive, Shape, Warmth and Level.
+    // Shape blends symmetric clipping with a bias-corrected asymmetric curve, adding
+    // controllable even-harmonic bite without introducing DC offset.
     if (overdriveBypass->load() < 0.5f)
     {
-        const float amount = overdriveGain->load();
+        const float amount = overdriveGain->load (std::memory_order_relaxed);
+        const float shape = overdriveShape->load (std::memory_order_relaxed);
+        const float warmth = overdriveTone->load (std::memory_order_relaxed);
         const float gain = 1.0f + amount * 34.0f;
-        const float toneHz = 1900.0f + overdriveTone->load() * 4300.0f;
+        const float asymmetry = (shape - 0.5f) * 1.35f;
+        const float biasCorrection = std::tanh (asymmetry * gain);
+        const float asymmetricBlend = std::abs (shape - 0.5f) * 2.0f;
+        const float toneHz = 1250.0f + warmth * 6100.0f;
         const float coeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * toneHz / static_cast<float> (currentSampleRate));
+        const float level = juce::Decibels::decibelsToGain (overdriveLevel->load (std::memory_order_relaxed));
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const auto c = static_cast<size_t> (ch);
             auto* data = buffer.getWritePointer (ch);
             for (int i = 0; i < numSamples; ++i)
             {
-                const float driven = std::tanh (data[i] * gain);
-                overdriveToneState[c] += coeff * (driven - overdriveToneState[c]);
-                data[i] = overdriveToneState[c] * 0.94f;
+                const float symmetric = std::tanh (data[i] * gain);
+                const float asymmetric = std::tanh ((data[i] + asymmetry) * gain) - biasCorrection;
+                const float clipped = symmetric + (asymmetric - symmetric) * asymmetricBlend;
+                overdriveToneState[c] += coeff * (clipped - overdriveToneState[c]);
+                data[i] = overdriveToneState[c] * 0.94f * level;
             }
         }
     }
@@ -715,6 +731,14 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         juce::dsp::AudioBlock<float> compressorBlock (buffer);
         juce::dsp::ProcessContextReplacing<float> compressorContext (compressorBlock);
         compressor.process (compressorContext);
+
+        // Makeup gain is applied after compression so it restores level without
+        // changing the compressor threshold, ratio, attack or release behavior.
+        const float makeupGain = juce::Decibels::decibelsToGain (
+            compressorMakeup->load (std::memory_order_relaxed));
+        if (makeupGain != 1.0f)
+            for (int ch = 0; ch < numChannels; ++ch)
+                buffer.applyGain (ch, 0, numSamples, makeupGain);
 
         double outputEnergy = 0.0;
         for (int ch = 0; ch < numChannels; ++ch)
