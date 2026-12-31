@@ -1167,6 +1167,11 @@ void NOCTURNEFXAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float effectiveFeedback = delayMode == 2
         ? juce::jlimit (0.0f, 0.92f, feedback + 0.12f * feedback * feedback)
         : feedback;
+#if defined(__x86_64__) && JUCE_MAC
+    // Smooth playback-head movement on Intel macOS to avoid abrupt pitch jumps.
+    const float delaySlewCoeff = 1.0f - std::exp (-1.0f
+        / (static_cast<float> (currentSampleRate) * 0.075f));
+#endif
 
     if (delayBypass->load() < 0.5f)
     for (int i = 0; i < numSamples; ++i)
