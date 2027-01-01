@@ -1782,7 +1782,7 @@ void NOCTURNEFXAudioProcessorEditor::resized()
     // Three evenly spaced, matching controls in the Pick Attack card.
     // Keep Pick Attack, Compressor Amount and Makeup the same size and align their centres.
     const std::array<int, 3> compressorControlIndices { 23, 31, 41 };
-    const std::array<int, 3> compressorControlX { 892, 980, 1068 };
+    const std::array<int, 3> compressorControlX { 904, 992, 1080 };
     for (int i = 0; i < 3; ++i)
     {
         const int index = compressorControlIndices[(size_t) i];
