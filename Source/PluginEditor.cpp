@@ -1779,15 +1779,18 @@ void NOCTURNEFXAudioProcessorEditor::resized()
         labels[(size_t) index]->setVisible (currentPage == 2);
         sliders[(size_t) index]->setVisible (currentPage == 2);
     }
-    // The complete compressor module now sits inside the Pick Attack card.
-    labels[31]->setVisible (currentPage == 2);
-    sliders[31]->setVisible (currentPage == 2);
-    place (*labels[31], 1000, 438, 78, 20);
-    place (*sliders[31], 1000, 458, 78, 132);
-    labels[41]->setVisible (currentPage == 2);
-    sliders[41]->setVisible (currentPage == 2);
-    place (*labels[41], 1100, 438, 78, 20);
-    place (*sliders[41], 1100, 458, 78, 132);
+    // Three evenly spaced, matching controls in the Pick Attack card.
+    // Keep Pick Attack, Compressor Amount and Makeup the same size and align their centres.
+    const std::array<int, 3> compressorControlIndices { 23, 31, 41 };
+    const std::array<int, 3> compressorControlX { 892, 980, 1068 };
+    for (int i = 0; i < 3; ++i)
+    {
+        const int index = compressorControlIndices[(size_t) i];
+        labels[(size_t) index]->setVisible (currentPage == 2);
+        sliders[(size_t) index]->setVisible (currentPage == 2);
+        place (*labels[(size_t) index], compressorControlX[(size_t) i], 438, 84, 20);
+        place (*sliders[(size_t) index], compressorControlX[(size_t) i], 458, 84, 142);
+    }
     compressorButton.setVisible (currentPage == 2);
     place (compressorButton, 900, 716, 306, 30);
 
